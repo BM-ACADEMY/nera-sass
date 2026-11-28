@@ -417,6 +417,8 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .contact-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; margin-top: 40px; }
 .contact-links a { display: inline-flex; align-items: center; gap: 8px; color: var(--on-dark); text-decoration: none; font-weight: 600; opacity: 0.85; transition: opacity 0.2s, color 0.2s; }
 .contact-links a:hover { opacity: 1; color: var(--accent-2); }
+.contact-links a { padding: 6px 12px; border-radius: 10px; }
+.contact-links a:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; opacity: 1; }
 @media (max-width: 600px) {
   .contact { padding: 80px 0; }
   .contact-card { padding: 70px 20px; border-radius: 28px; }
