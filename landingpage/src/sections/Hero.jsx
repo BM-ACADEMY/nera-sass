@@ -66,7 +66,7 @@ export default function Hero() {
           </motion.p>
           <motion.div className="hero-actions" {...fade(1)}>
             <Magnetic>
-              <a className="btn btn-primary" href="mailto:support@getnera.in?subject=Getnera%20demo">
+              <a className="btn btn-primary" href="#contact">
                 Request a demo <IconArrow width={18} height={18} />
               </a>
             </Magnetic>
