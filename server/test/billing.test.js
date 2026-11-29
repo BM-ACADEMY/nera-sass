@@ -31,6 +31,8 @@ test.before(async () => {
   process.env.RAZORPAY_SECRET = KEY_SECRET;
   process.env.RAZORPAY_WEBHOOK_SECRET = WEBHOOK_SECRET;
   delete process.env.BILLING_REQUIRE_PLAN;
+  // Top-ups are closed by default (TU1 covers that); the rest of the suite needs them.
+  process.env.WALLET_TOPUP_ENABLED = 'true';
   // The N1 per-number send limit (60 a minute) is not what this suite tests;
   // A2 sends over a hundred AI replies in a few seconds.
   process.env.WA_SEND_PER_MINUTE = '100000';
@@ -294,6 +296,33 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     const number = await request(app).post('/api/billing/extras').set(bearer(ws.owner)).send({ kind: 'number', quantity: 1 });
     assert.strictEqual(number.status, 200, JSON.stringify(number.body));
     assert.strictEqual(gatewayCalls.length, callsBefore + 2);
+  });
+
+  await t.test('TU1. Wallet top-ups stay closed unless WALLET_TOPUP_ENABLED is exactly true; plan payments still work', async () => {
+    const ws = await workspace(1);
+    process.env.BILLING_PAYMENTS_ENABLED = 'true';
+    const callsBefore = gatewayCalls.length;
+    try {
+      for (const value of [undefined, '', 'false', 'TRUE', '1', ' true']) {
+        if (value === undefined) delete process.env.WALLET_TOPUP_ENABLED; else process.env.WALLET_TOPUP_ENABLED = value;
+        const res = await request(app).post('/api/billing/orders').set(bearer(ws.owner)).send({ purpose: 'wallet_topup', amount_inr: 500 });
+        assert.strictEqual(res.status, 403, `top-up with ${JSON.stringify(value)}`);
+        assert.strictEqual(res.body.code, 'TOPUP_OFF');
+        assert.strictEqual(res.body.error, 'Adding money to the wallet is not available yet.');
+        const summary = await request(app).get('/api/billing/summary').set(bearer(ws.owner));
+        assert.strictEqual(summary.body.wallet_topup_enabled, false);
+        assert.strictEqual(summary.body.payments_enabled, true, 'plan payments stay open');
+      }
+      assert.strictEqual(gatewayCalls.length, callsBefore, 'no Razorpay order for a closed top-up');
+      const plan = await request(app).post('/api/billing/orders').set(bearer(ws.owner)).send({ purpose: 'subscription', plan_code: 'desk' });
+      assert.strictEqual(plan.status, 201, JSON.stringify(plan.body));
+
+      process.env.WALLET_TOPUP_ENABLED = 'true';
+      assert.strictEqual((await request(app).get('/api/billing/summary').set(bearer(ws.owner))).body.wallet_topup_enabled, true);
+      assert.strictEqual((await request(app).post('/api/billing/orders').set(bearer(ws.owner)).send({ purpose: 'wallet_topup', amount_inr: 500 })).status, 201);
+    } finally {
+      process.env.WALLET_TOPUP_ENABLED = 'true';
+    }
   });
 
   // ── Orders and checkout ──────────────────────────────────
