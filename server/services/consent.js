@@ -90,15 +90,18 @@ async function recordOptIn({ phone, leadId, source, text, by = null, at = new Da
 /**
  * Records that the contact asked us to stop. Every queued marketing message
  * for the number is cancelled and the AI follow-up schedule is cleared.
+ * reason: 'stop' (keyword) or 'refused' (plain "No", "not interested").
+ * Re-enable: the contact sends START (recordOptIn). That clears the opt-out but
+ * NOT the used-up follow-up allowance, so no follow-up restarts.
  */
-async function recordOptOut({ phone, leadId, source, text, by = null, at = new Date() }) {
+async function recordOptOut({ phone, leadId, source, text, by = null, at = new Date(), reason = 'stop' }) {
   const { digits, key, leadId: resolvedLeadId } = await resolvePhone({ phone, leadId });
   const event = { type: 'opt_out', source: cleanSource(source, 'inbound_keyword'), text: cleanText(text), at, by: by ?? null };
   const consent = await upsertConsent(key, {
     status: 'opted_out', opt_out_source: event.source, opt_out_at: at, opt_out_text: event.text, opt_out_by: event.by,
   }, event, resolvedLeadId, digits);
   await Leads.updateMany({ phone: phoneTailRegex(key) }, {
-    $set: { whatsapp_opt_out: true, whatsapp_opt_out_at: at, opted_out: true, opted_out_at: at, ai_followup_due: null, updated_at: at },
+    $set: { whatsapp_opt_out: true, whatsapp_opt_out_at: at, opted_out: true, opted_out_at: at, opt_out_reason: reason, ai_followup_due: null, updated_at: at },
   });
   const cancelled = await CampaignMessageQueue.updateMany(
     { phone: phoneTailRegex(key), kind: 'marketing', status: { $in: ['pending', 'processing'] } },

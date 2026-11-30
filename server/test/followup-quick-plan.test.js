@@ -18,10 +18,13 @@ test.before(async () => {
   process.env.EMAIL_DELIVERY = 'memory';
   process.env.MFA_ENFORCED = 'false';
   process.env.AI_SENDING_HOURS = '0-24';
+  // These cases cover the multi-step schedules, which exist only when the lifetime cap is raised.
+  // The default of ONE follow-up per lead is covered in followup-refusal-cap.test.js (#208).
+  process.env.AI_FOLLOWUP_MAX_TOTAL = '3';
   await startTestDb();
   ({ app } = require('../server'));
 });
-test.after(async () => { await stopTestDb(); });
+test.after(async () => { delete process.env.AI_FOLLOWUP_MAX_TOTAL; await stopTestDb(); });
 test.beforeEach(async () => { await clearCollections(); });
 
 test('quick follow-up plan', async (t) => {
@@ -148,13 +151,13 @@ test('quick follow-up plan', async (t) => {
     assert.deepStrictEqual([items[0].lead_id, items[0].step, items[0].in_window], [l2.id, 3, false]);
   });
 
-  await t.test('quick: a reply resets the cycle (step 0, next nudge 2h later)', async () => {
+  await t.test('quick: a reply keeps the count (step 1) and restarts the wait (next nudge 2h later)', async () => {
     await seed();
     const l = await lead(1, { ai_followup_step: 1, ai_followup_due: new Date(Date.now() + HOUR) });
     const at = new Date();
     await runAsTenant(1, () => ai.recordInbound(l.id, at));
     const saved = await get(1, l.id);
-    assert.strictEqual(saved.ai_followup_step, 0);
+    assert.strictEqual(saved.ai_followup_step, 1);
     assert.strictEqual(saved.ai_followup_due.getTime(), at.getTime() + 2 * HOUR);
   });
 
