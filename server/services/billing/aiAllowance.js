@@ -30,6 +30,27 @@ const REASONS = Object.freeze({
 
 const startOfMonth = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
+/**
+ * The plan month that `now` falls in. A paid plan runs one month, so this is
+ * the period start. A longer period (a staff grant or extension) is cut into
+ * months counted from the plan start date, so the allowance resets every
+ * month instead of once per period. Months keep the start's day of month,
+ * clamped to shorter months (31 Jan -> 28 Feb -> 31 Mar).
+ */
+function planMonthStart(periodStart, now = new Date()) {
+  const start = new Date(periodStart);
+  const nth = (k) => {
+    const y = start.getUTCFullYear();
+    const m = start.getUTCMonth() + k;
+    const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m, Math.min(start.getUTCDate(), lastDay),
+      start.getUTCHours(), start.getUTCMinutes(), start.getUTCSeconds(), start.getUTCMilliseconds()));
+  };
+  let k = 0;
+  while (nth(k + 1) <= now) k += 1;
+  return nth(k);
+}
+
 async function aiRepliesSince(from) {
   return Messages.countDocuments({ direction: 'outbound', is_ai: true, sent_at: { $gte: from } });
 }
@@ -55,7 +76,7 @@ async function check(tenant, now = new Date()) {
   }
 
   const { plan, subscription } = live;
-  const periodStart = new Date(subscription.current_period_start);
+  const periodStart = planMonthStart(subscription.current_period_start, now);
   const allowance = Number(plan.ai_replies_month);
   const used = await aiRepliesSince(periodStart);
   const base = { source: 'plan', used, allowance, period_start: periodStart, plan, subscription };
@@ -148,4 +169,4 @@ async function warnWalletLow(balancePaise, gate) {
   });
 }
 
-module.exports = { REASONS, WARN_FRACTION, requirePlan, check, settle, notifyBlocked, aiRepliesSince };
+module.exports = { planMonthStart, REASONS, WARN_FRACTION, requirePlan, check, settle, notifyBlocked, aiRepliesSince };

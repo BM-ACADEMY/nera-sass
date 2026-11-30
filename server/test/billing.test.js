@@ -562,6 +562,40 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     assert.strictEqual(await balance(1), 9500);
   });
 
+  await t.test('A5. A plan period longer than a month resets the AI allowance every month from the plan start; one-month plans are unchanged', async () => {
+    const pm = billing.aiAllowance.planMonthStart;
+    const start = new Date('2026-11-21T06:02:39Z');
+    assert.strictEqual(pm(start, new Date('2026-11-30T00:00:00Z')).toISOString(), start.toISOString());
+    assert.strictEqual(pm(start, new Date('2026-12-21T06:02:38Z')).toISOString(), start.toISOString(), 'one second before the month ends');
+    assert.strictEqual(pm(start, new Date('2026-12-21T06:02:39Z')).toISOString(), '2026-12-21T06:02:39.000Z');
+    assert.strictEqual(pm(start, new Date('2027-03-20T00:00:00Z')).toISOString(), '2027-02-21T06:02:39.000Z');
+    const endOfMonth = new Date('2027-01-31T10:00:00Z');
+    assert.strictEqual(pm(endOfMonth, new Date('2027-03-01T00:00:00Z')).toISOString(), '2027-02-28T10:00:00.000Z', 'clamped to a short month');
+    assert.strictEqual(pm(endOfMonth, new Date('2027-04-01T00:00:00Z')).toISOString(), '2027-03-31T10:00:00.000Z', 'and back to the 31st');
+
+    const ws = await aiWorkspace(1);
+    await subscribe(ws.owner, 'desk');
+    const tenant = await tenantOf(1);
+    const setPeriod = (from, to) => runAsTenant(1, () => Subscriptions.updateOne({}, { $set: { current_period_start: new Date(from), current_period_end: new Date(to), status: 'active' } }));
+    const aiSent = (when) => runAsTenant(1, () => Messages.create({ conversation_id: ws.conversation.id, direction: 'outbound', is_ai: true, content: 'reply', msg_type: 'text', sent_at: new Date(when) }));
+    const check = (when) => runAsTenant(1, () => billing.aiAllowance.check(tenant, new Date(when)));
+
+    // A four-month staff grant from 10 Jan: three replies in January, one in February.
+    await setPeriod('2026-01-10T00:00:00Z', '2026-05-10T00:00:00Z');
+    for (const when of ['2026-01-15T00:00:00Z', '2026-01-20T00:00:00Z', '2026-01-25T00:00:00Z', '2026-02-12T00:00:00Z']) await aiSent(when);
+    const feb = await check('2026-02-20T00:00:00Z');
+    assert.strictEqual(feb.source, 'plan');
+    assert.strictEqual(feb.period_start.toISOString(), '2026-02-10T00:00:00.000Z');
+    assert.strictEqual(feb.used, 1, 'January replies no longer count in February');
+    assert.strictEqual(feb.left, Math.max(feb.allowance - 1, 0));
+
+    // A paid one-month plan counts from its own start, as before.
+    await setPeriod('2026-02-12T00:00:00Z', '2026-03-12T00:00:00Z');
+    const paid = await check('2026-03-01T00:00:00Z');
+    assert.strictEqual(paid.period_start.toISOString(), '2026-02-12T00:00:00.000Z');
+    assert.strictEqual(paid.used, 1);
+  });
+
   await t.test('A4. No plan: existing workspaces keep working (legacy quota or no limit) unless BILLING_REQUIRE_PLAN=true', async () => {
     const ws = await aiWorkspace(1);
     assert.strictEqual((await aiReply(1, ws, 'hi')).body.sent, true, 'launch day: no plan, no block');
