@@ -8,6 +8,7 @@ const openRouter = require('./openrouter');
 const ai = require('./aiAutomation');
 const prompts = require('./brainPrompt');
 const brandRouter = require('./brandRouter');
+const brandLabels = require('./brandLabels');
 const booking = require('./brainBooking');
 const appointments = require('./appointments');
 const appointmentFlow = require('./appointmentFlow');
@@ -230,6 +231,8 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
       return { sent: true, brand_question: true };
     }
     if (route.persist && brand) await brandRouter.fixBrand(lead.id, brand.client_id);
+    // The brand is clear (ad, words or earlier in this chat): label the lead with it.
+    if (brand && ['ad', 'keywords', 'conversation'].includes(route.reason)) await brandLabels.tagLead({ leadId: lead.id, brandName: brand.name, why: `brand rule: ${route.reason}` });
     // The brand has no brain yet or its AI is off: people answer, at no cost.
     if (!brain?.ai_enabled) {
       const reason = brand ? `Left alone: AI is off for ${brand.name}` : 'Left alone: no brand on this number has AI on';
@@ -251,6 +254,14 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
     if (decision === 'skip') {
       await finish({ status: 'no_send', handoff: false, handoff_reason: 'Left alone: another brand on this number (keyword rule)', language: language.code, ...NO_COST });
       return { sent: false, reason: 'This chat is for another brand on this number: left for the team', out_of_scope: true };
+    }
+    // Only the customer's own words count (not "the AI already replied"): they name this brain's brand, so label the lead.
+    if (decision === 'answer' && brand?.name && prompts.brandDecision(brain.profile, {
+      message: message.content,
+      earlierInbound: earlierInbound.map((m) => m.content || ''),
+      adText: [lead.campaign_name, lead.ad_name].filter(Boolean).join(' '),
+    }) === 'answer') {
+      await brandLabels.tagLead({ leadId: lead.id, brandName: brand.name, why: 'brand rule: keywords' });
     }
   }
 
