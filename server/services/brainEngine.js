@@ -6,6 +6,7 @@
  */
 const openRouter = require('./openrouter');
 const ai = require('./aiAutomation');
+const optOutKeywords = require('./optOutKeywords');
 const prompts = require('./brainPrompt');
 const brandRouter = require('./brandRouter');
 const brandLabels = require('./brandLabels');
@@ -202,6 +203,13 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
     return { sent: false, reason };
   };
   const NO_COST = { model: null, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, cost_usd: 0, cost_basis: 'none' };
+
+  // A plain "No" / "not interested": do-not-contact, and the AI sends nothing back.
+  if (!OPT_OUT_MESSAGE.test(message.content || '') && optOutKeywords.isRefusal(message.content, { shortOnly: true })) {
+    await markOptedOut(lead.id, now, 'refused');
+    await finish({ status: 'no_send', handoff: false, handoff_reason: 'Customer refused: do not contact', opt_out: true, language: language.code, ...NO_COST });
+    return { sent: false, opt_out: true, refused: true, reason: 'Customer refused: no reply sent' };
+  }
 
   if (OPT_OUT_MESSAGE.test(message.content || '')) {
     const sentId = await send(say('optOut', systemLanguage(message.content)));
@@ -434,9 +442,12 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
   return { sent: true, handoff: output.handoff, opt_out: output.opt_out, ...(routed && { brand_client_id: brand.client_id }) };
 }
 
-const markOptedOut = (leadId, at) => Leads.updateOne({ id: leadId }, {
-  $set: { opted_out: true, opted_out_at: at, whatsapp_opt_out: true, whatsapp_opt_out_at: at, ai_followup_due: null, updated_at: at },
-});
+const markOptedOut = async (leadId, at, reason = 'stop') => {
+  await Leads.updateOne({ id: leadId }, {
+    $set: { opted_out: true, opted_out_at: at, whatsapp_opt_out: true, whatsapp_opt_out_at: at, opt_out_reason: reason, ai_followup_due: null, updated_at: at },
+  });
+  await ai.cancelFollowups(leadId);
+};
 
 /** Brain screen sandbox: drafts a reply and never sends or stores anything. */
 async function sandbox({ brain, clientId, message, history = [], keywordRule = true, now = new Date() }) {

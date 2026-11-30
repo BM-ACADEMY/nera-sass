@@ -531,9 +531,6 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               }
               console.log(`[Webhook] ✅ Saved inbound ${msgType} → lead ${lead.id}, msg_id ${savedRows[0].id} (tenant ${client.tenant_id})`);
 
-              // The customer wrote: the AI follow-up schedule starts again from now.
-              await aiAutomation.recordInbound(lead.id);
-
               // STOP / unsubscribe (English and Tamil) ends all marketing to this
               // contact at once; START opts them back in. Both are confirmed in
               // the customer's language inside the window they just opened.
@@ -549,13 +546,17 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
                 const stop = keywordChange.kind === 'opt_out' ? { matched: true, keyword: keywordChange.keyword, language: keywordChange.language } : { matched: false };
                 const start = keywordChange.kind === 'opt_in' ? { matched: true, keyword: keywordChange.keyword, language: keywordChange.language } : { matched: false };
                 if (keywordChange.ignoredOptIn) console.log(`[Webhook] Opt-in keyword "${keywordChange.keyword}" from lead ${lead.id} ignored: the contact is not opted out`);
-                if (stop.matched) {
-                  const result = await consent.recordOptOut({ leadId: lead.id, phone: phoneDigits, source: 'inbound_keyword', text });
-                  consentChange = { kind: 'opt_out', language: stop.language, keyword: stop.keyword, cancelled: result.cancelled_queued };
+                // A plain "No" / "not interested" is a refusal: same do-not-contact path as STOP,
+                // but silent (no confirmation, no AI reply) and tagged opt_out_reason 'refused'.
+                const refused = !stop.matched && !start.matched && !aiAutomation.optedOut(lead) && optOutKeywords.isRefusal(text);
+                if (stop.matched || refused) {
+                  const result = await consent.recordOptOut({ leadId: lead.id, phone: phoneDigits, source: refused ? 'inbound_refusal' : 'inbound_keyword', text, reason: refused ? 'refused' : 'stop' });
+                  await aiAutomation.cancelFollowups(lead.id);
+                  consentChange = { kind: 'opt_out', language: stop.language, keyword: stop.keyword || text, cancelled: result.cancelled_queued, silent: refused };
                   lead = { ...lead, opted_out: true, whatsapp_opt_out: true };
                   if (aiReplyQueue.has(lead.id)) { clearTimeout(aiReplyQueue.get(lead.id)); aiReplyQueue.delete(lead.id); }
                   io.emit('ai_typing', { lead_id: String(lead.id), typing: false });
-                  console.log(`[Webhook] Opt-out keyword "${stop.keyword}" from lead ${lead.id}: ${result.cancelled_queued} queued marketing message(s) cancelled`);
+                  console.log(`[Webhook] ${refused ? 'Refusal' : 'Opt-out keyword'} "${stop.keyword || text}" from lead ${lead.id}: ${result.cancelled_queued} queued marketing message(s) cancelled`);
                 } else if (start.matched) {
                   await consent.recordOptIn({ leadId: lead.id, phone: phoneDigits, source: 'inbound_keyword', text });
                   consentChange = { kind: 'opt_in', language: start.language, keyword: start.keyword };
@@ -564,9 +565,13 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
                 }
                 if (consentChange) {
                   io.emit('contact_consent_changed', { lead_id: String(lead.id), status: consentChange.kind === 'opt_out' ? 'opted_out' : 'opted_in', source: 'inbound_keyword' });
-                  await sendConsentConfirmation({ client, to: phoneDigits, kind: consentChange.kind, language: consentChange.language });
+                  if (!consentChange.silent) await sendConsentConfirmation({ client, to: phoneDigits, kind: consentChange.kind, language: consentChange.language });
                 }
               }
+
+              // The customer wrote: the AI follow-up schedule restarts from now, unless
+              // they opted out or refused (above) or the one-follow-up cap is used.
+              await aiAutomation.recordInbound(lead.id);
 
               const shouldTriggerAI = ['text', 'button', 'interactive', 'audio'].includes(msg.type) && consentChange?.kind !== 'opt_out';
               const aiWanted = shouldTriggerAI && process.env.N8N_WEBHOOK_URL && process.env.NODE_ENV !== 'test';

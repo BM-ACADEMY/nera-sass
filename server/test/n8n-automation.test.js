@@ -181,6 +181,9 @@ test('n8n AI automation', async (t) => {
   });
 
   await t.test('F3. Mark schedules the next step (day 5, day 10) and stops after step 3; a new message restarts', async () => {
+    // The multi-step schedule only exists when the lifetime cap is raised (default is ONE follow-up, #208).
+    process.env.AI_FOLLOWUP_MAX_TOTAL = '5';
+    t.after(() => { delete process.env.AI_FOLLOWUP_MAX_TOTAL; });
     const { lead } = await seed();
     const mark = (step) => request(app).post('/api/internal/followups/mark').set(service(1)).send({ lead_id: lead.id, step });
     assert.strictEqual((await mark(1)).status, 200);
@@ -193,7 +196,8 @@ test('n8n AI automation', async (t) => {
     assert.strictEqual((await mark(9)).status, 400);
     await runAsTenant(1, () => ai.recordInbound(lead.id));
     saved = await runAsTenant(1, () => Leads.findOne({ id: lead.id }).lean());
-    assert.strictEqual(saved.ai_followup_step, 0);
+    // #208: a reply never resets the follow-up count; with allowance left the timer restarts.
+    assert.strictEqual(saved.ai_followup_step, 3);
     assert.ok(Math.abs(new Date(saved.ai_followup_due) - (Date.now() + 2 * DAY)) < 60000);
   });
 });

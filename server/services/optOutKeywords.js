@@ -173,7 +173,51 @@ function confirmationText(kind, language) {
     : 'Thanks. You will receive our messages again. Reply STOP at any time to stop them.';
 }
 
+// A plain "No" / "not interested" is a refusal: the lead is do-not-contact just
+// like after STOP. Whole short message (4 words or fewer) equal to one of these,
+// or a message of up to 12 words containing one of the phrases. "no problem, send
+// the price" or "no I am in Chennai" are NOT refusals. "not now" is NOT either.
+const REFUSAL_MAX_WORDS = 4;
+const REFUSAL_PHRASE_MAX_WORDS = 12;
+const REFUSAL_EXACT = [
+  'no', 'nope', 'nah', 'no thanks', 'no thank you', 'no thankyou', 'not interested', 'no need',
+  'dont message', 'do not message', 'dont contact', 'do not contact', 'dont call', 'do not call',
+  'stop', 'stop messaging', 'leave me', 'leave me alone',
+  'not interested thanks', 'no not interested', 'no thanks not interested', 'i am not interested',
+  'im not interested', 'no i am not interested', 'no im not interested', 'not interested sir', 'not interested thank you',
+  // Tamil in English letters: venam / vendam / venda = not needed; illa = no / not
+  'venam', 'vendam', 'venda', 'vendaam', 'veandam', 'no venam', 'no vendam', 'venam sir', 'vendam sir', 'vendam thanks',
+  'interest illa', 'interested illa', 'interest illai', 'interested illai', 'enakku interest illa', 'enaku interest illa',
+  'enakku venam', 'enakku vendam', 'enaku venam', 'enaku vendam', 'thevai illa', 'thevai illai', 'thevaiyillai', 'thollai pannathinga', 'thollai pannatheenga',
+  'வேண்டாம்', 'வேணாம்', 'இல்லை', 'எனக்கு வேண்டாம்', 'ஆர்வம் இல்லை',
+];
+const REFUSAL_PHRASES = [
+  'not interested', 'dont want', 'do not want', 'no need', 'stop messages', 'stop sending', 'unsubscribe',
+  'dont message', 'do not message', 'dont contact', 'do not contact', 'interest illa', 'interested illa',
+  'interest illai', 'interested illai', 'thollai pannathinga',
+];
+// Letters held down ("noooo", "nooo") collapse to one so "nooo" reads as "no".
+const squeeze = (n) => n.replace(/\b(\w+)( \1\b)+/g, '$1').replace(/(.)\1{2,}/g, '$1').replace(/^no{2,}$/, 'no').replace(/^nope{2,}$/, 'nope');
+const REFUSAL_EXACT_SET = new Set(REFUSAL_EXACT.map(normalise));
+
+/** shortOnly: only the whole-message forms ("No", "not interested"), not phrases inside a longer message.
+ * True when the message is a clear "no / not interested" (English, Tanglish, Tamil). */
+function isRefusal(text, { shortOnly = false } = {}) {
+  const n = squeeze(normalise(text));
+  if (!n) return false;
+  const words = wordCount(n);
+  if (words <= REFUSAL_MAX_WORDS && REFUSAL_EXACT_SET.has(n)) return true;
+  if (!shortOnly && words <= REFUSAL_PHRASE_MAX_WORDS) {
+    const padded = ` ${n} `;
+    for (const phrase of REFUSAL_PHRASES) if (padded.includes(` ${normalise(phrase)} `)) return true;
+  }
+  return false;
+}
+
 module.exports = {
+  isRefusal,
+  REFUSAL_EXACT,
+  REFUSAL_PHRASES,
   SHORT_MESSAGE_WORDS,
   EXACT_OPT_OUT,
   PHRASE_OPT_OUT,

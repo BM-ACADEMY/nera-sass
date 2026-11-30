@@ -384,6 +384,19 @@ test('AI Brain', async (t) => {
     assert.strictEqual(sends.length, 1);
   });
 
+  await t.test('#208: a plain "No" sends nothing, opts the lead out and cancels follow-ups', async () => {
+    const { lead, conversation } = await seed(1, {});
+    const msg = await inbound(1, conversation, 'No');
+    const res = await reply(1, lead.id, msg.id);
+    assert.strictEqual(res.body.sent, false);
+    assert.strictEqual(res.body.refused, true);
+    assert.strictEqual(sends.length, 0);
+    const stored = await runAsTenant(1, () => Leads.findOne({ id: lead.id }).lean());
+    assert.strictEqual(stored.opted_out, true);
+    assert.strictEqual(stored.opt_out_reason, 'refused');
+    assert.strictEqual(stored.ai_followup_due, null);
+  });
+
   await t.test('Brand scope is kept on save and trimmed to its limit', async () => {
     const prompt = require('../services/brainPrompt');
     assert.strictEqual(prompt.cleanProfile({ brand_scope: '  only BM TechX  ' }).brand_scope, 'only BM TechX');

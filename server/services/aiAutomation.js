@@ -22,7 +22,18 @@ const MAX_FOLLOWUP_STEPS = FOLLOWUP_GAP_DAYS.length;
 const QUICK = { first_delay_ms: 2 * HOUR_MS, morning: [9, 30], max_nudges: 2 };
 const planOf = (tenant) => (tenant?.ai_followup_plan === 'quick' ? 'quick' : 'default');
 const templateAfterWindow = (tenant) => tenant?.ai_followup_template_after_window === true;
-const maxStepsFor = (tenant) => (planOf(tenant) === 'quick' ? QUICK.max_nudges + (templateAfterWindow(tenant) ? 1 : 0) : MAX_FOLLOWUP_STEPS);
+// Lifetime cap: at most this many follow-ups per lead, ever, on every plan
+// (Kamar #208: ONE). A customer reply never gives the lead a fresh allowance.
+const followupCap = () => {
+  const raw = process.env.AI_FOLLOWUP_MAX_TOTAL;
+  const n = raw === undefined || raw === '' ? NaN : Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : 1;
+};
+const planSteps = (tenant) => (planOf(tenant) === 'quick' ? QUICK.max_nudges + (templateAfterWindow(tenant) ? 1 : 0) : MAX_FOLLOWUP_STEPS);
+const maxStepsFor = (tenant) => Math.min(planSteps(tenant), followupCap());
+// Follow-ups already sent to a lead. Leads from before the counter existed
+// carry the count in ai_followup_step.
+const followupsUsed = (lead) => Number(lead?.ai_followups_sent ?? lead?.ai_followup_step ?? 0) || 0;
 const CLOSED_STATUSES = ['converted', 'lost', 'closed', 'opt-out', 'opted_out'];
 
 const hourlyCap = () => Number(process.env.AI_REPLIES_PER_TENANT_HOUR || 200);
@@ -142,29 +153,59 @@ async function assignTelecaller(tenant, leadId) {
   return done.modifiedCount === 1 ? pick : null;
 }
 
-/** A customer wrote: restart the follow-up schedule from now. */
+/**
+ * A customer wrote. Always records the time. Follow-up scheduling:
+ *  - opted-out leads (STOP or a refusal such as "No"): nothing is ever scheduled;
+ *  - lifetime cap already used: nothing more is scheduled (due cleared);
+ *  - otherwise the "wait, then send the follow-up" timer restarts from now.
+ * The follow-up count is never reset here.
+ */
 async function recordInbound(leadId, at = new Date()) {
   // A date the customer gave ("I'll contact you on Monday") is kept while it
-  // is still ahead; the normal 2/3/5-day schedule applies otherwise.
-  const lead = await Leads.findOne({ id: leadId }, { _id: 0, ai_followup_promised_for: 1, ai_followup_step: 1 }).lean();
+  // is still ahead; the normal schedule applies otherwise.
+  const lead = await Leads.findOne({ id: leadId }, { _id: 0, ai_followup_promised_for: 1, ai_followup_step: 1, ai_followups_sent: 1, opted_out: 1, whatsapp_opt_out: 1 }).lean();
+  if (optedOut(lead)) {
+    await Leads.updateOne({ id: leadId }, { $set: { last_inbound_at: at, ai_followup_due: null } });
+    return;
+  }
   const tenant = await loadTenant();
   const quick = planOf(tenant) === 'quick';
-  const firstDelay = quick ? QUICK.first_delay_ms : FOLLOWUP_GAP_DAYS[0] * DAY_MS;
-  const promised = lead?.ai_followup_promised_for ? new Date(lead.ai_followup_promised_for) : null;
-  const keep = promised && promised.getTime() > at.getTime();
-  await Leads.updateOne({ id: leadId }, {
-    $set: { last_inbound_at: at, ai_followup_step: 0, ai_followup_due: keep ? promised : new Date(at.getTime() + firstDelay) },
-    ...(keep ? {} : { $unset: { ai_followup_promised_for: '' } }),
-  });
-  if (quick && Number(lead?.ai_followup_step || 0) >= 1) {
+  const used = followupsUsed(lead);
+  if (used >= maxStepsFor(tenant)) {
+    await Leads.updateOne({ id: leadId }, { $set: { last_inbound_at: at, ai_followup_due: null }, $unset: { ai_followup_promised_for: '' } });
+  } else {
+    const firstDelay = quick ? QUICK.first_delay_ms : FOLLOWUP_GAP_DAYS[0] * DAY_MS;
+    const promised = lead?.ai_followup_promised_for ? new Date(lead.ai_followup_promised_for) : null;
+    const keep = promised && promised.getTime() > at.getTime();
+    await Leads.updateOne({ id: leadId }, {
+      $set: { last_inbound_at: at, ai_followup_due: keep ? promised : new Date(at.getTime() + firstDelay) },
+      ...(keep ? {} : { $unset: { ai_followup_promised_for: '' } }),
+    });
+  }
+  if (quick && used >= 1) {
     try { await assignTelecaller(tenant, leadId); } catch (err) { console.error('[followup] telecaller assignment failed:', err.message); }
   }
 }
 
+/**
+ * Stops every follow-up for a lead: clears the queued one and uses up the
+ * lifetime allowance so nothing can be scheduled again (also after START).
+ */
+async function cancelFollowups(leadId) {
+  const lead = await Leads.findOne({ id: Number(leadId) }, { _id: 0, ai_followup_step: 1, ai_followups_sent: 1 }).lean();
+  if (!lead) return false;
+  const cap = Math.max(followupCap(), 1, followupsUsed(lead));
+  await Leads.updateOne({ id: Number(leadId) }, {
+    $set: { ai_followup_due: null, ai_followup_step: cap, ai_followups_sent: cap },
+    $unset: { ai_followup_promised_for: '' },
+  });
+  return true;
+}
+
 /** The customer named a day to come back: follow up then, instead of day 2. */
 async function setPromisedFollowup(leadId, at) {
-  const result = await Leads.updateOne({ id: Number(leadId) }, {
-    $set: { ai_followup_step: 0, ai_followup_due: at, ai_followup_promised_for: at },
+  const result = await Leads.updateOne({ id: Number(leadId), opted_out: { $ne: true }, whatsapp_opt_out: { $ne: true } }, {
+    $set: { ai_followup_due: at, ai_followup_promised_for: at },
   });
   return result.matchedCount === 1;
 }
@@ -208,28 +249,34 @@ async function setAiPaused(leadId, paused) {
   return result.matchedCount === 1;
 }
 
-/** After follow-up `step` went out: schedule the next one, or stop after the last. */
+/** After follow-up `step` went out: count it and schedule the next one only while the lifetime cap allows. */
 async function markFollowupSent(leadId, step) {
   const s = Number(step);
-  const lead = await Leads.findOne({ id: Number(leadId) }, { _id: 0, last_inbound_at: 1 }).lean();
-  const tenant = lead ? await loadTenant() : null;
-  if (planOf(tenant) === 'quick') {
-    if (!Number.isInteger(s) || s < 1 || s > maxStepsFor(tenant)) return false;
-    const now = new Date();
-    const inbound = lead.last_inbound_at ? new Date(lead.last_inbound_at) : now;
-    let due = null;
-    if (s === 1) due = quickSecondNudgeAt(tenant, now, inbound);
-    else if (s === 2 && templateAfterWindow(tenant)) due = new Date(Math.max(inbound.getTime() + DAY_MS + 60 * 1000, now.getTime()));
-    const result = await Leads.updateOne({ id: Number(leadId) }, {
-      $set: { ai_followup_step: s, ai_followup_due: due, last_followup: now },
-      $unset: { ai_followup_promised_for: '' },
-    });
-    return result.matchedCount === 1;
+  const lead = await Leads.findOne({ id: Number(leadId) }, { _id: 0, last_inbound_at: 1, ai_followup_step: 1, ai_followups_sent: 1 }).lean();
+  if (!lead) return false;
+  const tenant = await loadTenant();
+  const max = maxStepsFor(tenant);
+  if (!Number.isInteger(s) || s < 1 || s > Math.max(max, 1)) return false;
+  const used = followupsUsed(lead);
+  if (used >= max) {
+    // Already at the cap (a repeated or late mark): count nothing, make sure nothing stays queued.
+    await Leads.updateOne({ id: Number(leadId) }, { $set: { ai_followup_due: null } });
+    return true;
   }
-  if (!Number.isInteger(s) || s < 1 || s > MAX_FOLLOWUP_STEPS) return false;
-  const gap = FOLLOWUP_GAP_DAYS[s];
+  const now = new Date();
+  const sent = used + 1;
+  let due = null;
+  if (sent < max) {
+    if (planOf(tenant) === 'quick') {
+      const inbound = lead.last_inbound_at ? new Date(lead.last_inbound_at) : now;
+      if (s === 1) due = quickSecondNudgeAt(tenant, now, inbound);
+      else if (s === 2 && templateAfterWindow(tenant)) due = new Date(Math.max(inbound.getTime() + DAY_MS + 60 * 1000, now.getTime()));
+    } else if (FOLLOWUP_GAP_DAYS[s]) {
+      due = new Date(Date.now() + FOLLOWUP_GAP_DAYS[s] * DAY_MS);
+    }
+  }
   const result = await Leads.updateOne({ id: Number(leadId) }, {
-    $set: { ai_followup_step: s, ai_followup_due: gap ? new Date(Date.now() + gap * DAY_MS) : null, last_followup: new Date() },
+    $set: { ai_followup_step: s, ai_followups_sent: sent, ai_followup_due: due, last_followup: now },
     $unset: { ai_followup_promised_for: '' },
   });
   return result.matchedCount === 1;
@@ -242,6 +289,9 @@ module.exports = {
   planOf,
   templateAfterWindow,
   maxStepsFor,
+  followupCap,
+  followupsUsed,
+  cancelFollowups,
   quickSecondNudgeAt,
   assignTelecaller,
   CLOSED_STATUSES,

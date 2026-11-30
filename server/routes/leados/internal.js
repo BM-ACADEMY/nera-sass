@@ -152,7 +152,10 @@ app.post('/api/internal/send-reply', internalAuth, sendRoute('send-reply', async
   if (!message || message.length > 4096) throw new SendError(400, 'message must be 1 to 4096 characters');
   const leadId = Number(req.body?.lead_id);
   if (!Number.isInteger(leadId) || leadId <= 0) throw new SendError(400, 'lead_id is required');
-  if (!(await Leads.exists({ id: leadId }))) throw new SendError(404, 'Lead not found');
+  const target = await Leads.findOne({ id: leadId }, { _id: 0, opted_out: 1, whatsapp_opt_out: 1 }).lean();
+  if (!target) throw new SendError(404, 'Lead not found');
+  // Refused / STOP: the AI sends nothing more (also a reply that was already being drafted).
+  if (ai.optedOut(target)) throw new SendError(409, 'This contact asked us not to message them', 'CONTACT_OPTED_OUT');
   // Same plan allowance and wallet as the AI Brain: no money, no AI reply.
   const gate = await aiAllowance.check(req.tenant);
   if (!gate.allowed) {
@@ -282,16 +285,21 @@ app.post('/api/internal/handover', internalAuth, async (req, res) => {
 app.get('/api/internal/followups/due', internalPlatformAuth, async (req, res) => {
   try {
     const now = new Date();
+    // Lifetime cap (AI_FOLLOWUP_MAX_TOTAL, default 1): a lead that has used its
+    // follow-ups never comes back; any queued date is retired.
+    const cap = ai.followupCap();
+    await Leads.updateMany({ ai_followup_due: { $ne: null }, $or: [{ ai_followup_step: { $gte: cap } }, { ai_followups_sent: { $gte: cap } }] }, { $set: { ai_followup_due: null } });
     const leads = await Leads.find({
       ai_followup_due: { $ne: null, $lte: now },
-      ai_followup_step: { $lt: ai.MAX_FOLLOWUP_STEPS },
+      ai_followup_step: { $lt: Math.min(ai.MAX_FOLLOWUP_STEPS, cap) },
+      $or: [{ ai_followups_sent: null }, { ai_followups_sent: { $lt: cap } }],
       ai_paused: { $ne: true },
       needs_human: { $ne: true },
       opted_out: { $ne: true },
       whatsapp_opt_out: { $ne: true },
       status: { $nin: ai.CLOSED_STATUSES },
       phone: { $nin: [null, ''] },
-    }, { _id: 0, id: 1, tenant_id: 1, name: 1, ai_followup_step: 1, ai_followup_due: 1, ai_followup_promised_for: 1, last_inbound_at: 1, whatsapp_opt_in: 1 }).sort({ ai_followup_due: 1 }).limit(100).lean();
+    }, { _id: 0, id: 1, tenant_id: 1, name: 1, ai_followup_step: 1, ai_followups_sent: 1, ai_followup_due: 1, ai_followup_promised_for: 1, last_inbound_at: 1, whatsapp_opt_in: 1 }).sort({ ai_followup_due: 1 }).limit(100).lean();
 
     const tenants = new Map();
     const items = [];
@@ -307,6 +315,10 @@ app.get('/api/internal/followups/due', internalPlatformAuth, async (req, res) =>
       const plan = ai.planOf(tenant);
       const maxSteps = ai.maxStepsFor(tenant);
       let step = Number(lead.ai_followup_step || 0) + 1;
+      if (ai.followupsUsed(lead) >= maxSteps) {
+        await Leads.updateOne({ id: lead.id, tenant_id: lead.tenant_id }, { $set: { ai_followup_due: null } });
+        continue;
+      }
       const inboundMs = lead.last_inbound_at ? new Date(lead.last_inbound_at).getTime() : 0;
       const windowOpen = inboundMs > 0 && now.getTime() - inboundMs < ai.DAY_MS;
       if (plan === 'quick') {
@@ -356,7 +368,7 @@ app.get('/api/internal/followups/due', internalPlatformAuth, async (req, res) =>
 app.post('/api/internal/followups/mark', internalAuth, async (req, res) => {
   try {
     const ok = await ai.markFollowupSent(req.body?.lead_id, req.body?.step);
-    if (!ok) return res.status(400).json({ error: `lead_id and a step from 1 to ${ai.MAX_FOLLOWUP_STEPS} are required` });
+    if (!ok) return res.status(400).json({ error: `lead_id and a step from 1 to ${Math.min(ai.MAX_FOLLOWUP_STEPS, ai.followupCap())} are required` });
     res.json({ success: true });
   } catch (err) {
     console.error('[internal/followups/mark]', err.message);

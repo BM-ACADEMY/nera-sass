@@ -1952,6 +1952,8 @@ router.get('/followups/due', internalAuth, requireSection('followups'), async (r
       next_followup_due: { $lte: new Date() },
       status: { $nin: ['converted', 'booked', 'lost', 'opt-out', null] },
       call_booked_at: null,
+      opted_out: { $ne: true },
+      whatsapp_opt_out: { $ne: true },
       sales_followup_stopped: { $ne: true },
       sales_status: { $not: /^(converted|closed|not_interested)$/i },
       $and: [
@@ -2075,7 +2077,7 @@ router.post('/ai/followup', internalAuth, requireSection('followups'), async (re
     const touchCount = lead?.touch_count ?? 0;
     const leadName = (lead?.name || '').split(' ')[0] || 'there';
 
-    if (!lead || ['converted', 'booked', 'opt-out', 'lost'].includes(lead.status) || lead.call_booked_at
+    if (!lead || ['converted', 'booked', 'opt-out', 'lost'].includes(lead.status) || lead.call_booked_at || lead.opted_out || lead.whatsapp_opt_out
       || lead.sales_followup_stopped || ['converted', 'closed', 'not_interested'].includes(lead.sales_status)
       || (lead.sales_followup_at && new Date(lead.sales_followup_at) > new Date())) {
       return res.json({ ...req.body, success: true, delivered: false, skipped: true, reason: 'stop_condition' });
