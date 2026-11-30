@@ -42,6 +42,12 @@ function fail(res, error, where) {
 // route may create a Razorpay order or charge for extras. Verification and the
 // webhook for payments already started are left alone.
 const PAYMENTS_OFF_MESSAGE = 'Online payment is not open yet. Please contact us to change your plan.';
+// Wallet top-ups stay closed until GST on wallet spending is built (the CA:
+// no GST at top-up; GST and a tax invoice when the wallet pays for a service).
+// WALLET_TOPUP_ENABLED=true opens them; plan payments are not affected.
+const walletTopupsEnabled = () => process.env.WALLET_TOPUP_ENABLED === 'true';
+const TOPUP_OFF_MESSAGE = 'Adding money to the wallet is not available yet.';
+
 function requirePaymentsOn(req, res, next) {
   if (billing.razorpay.paymentsEnabled(req.tenant?.id ?? req.identity?.tenantId ?? null)) return next();
   return res.status(403).json({ error: PAYMENTS_OFF_MESSAGE, code: 'PAYMENTS_OFF' });
@@ -98,6 +104,7 @@ router.get('/summary', async (req, res) => {
       numbers: { used: numbers, limit: limits.numbers, extra: subscription?.extra_numbers || 0 },
       alerts: notices,
       payments_enabled: paymentsEnabled,
+      wallet_topup_enabled: walletTopupsEnabled(),
       payments: { enabled: paymentsEnabled && billing.razorpay.isConfigured(), key_id: paymentsEnabled ? billing.razorpay.keyId() : null },
       meta_billing_note: 'WhatsApp conversation charges are billed to you by Meta directly. The wallet pays only for AI replies beyond your plan, extra seats and extra numbers.',
       permissions: { manage_billing: can(req.identity, 'billing.manage') },
@@ -180,6 +187,9 @@ router.get('/orders', requirePermission('billing.view'), async (req, res) => {
 router.post('/orders', requirePermission('billing.manage'), requirePaymentsOn, async (req, res) => {
   try {
     const purpose = String(req.body?.purpose || '');
+    if (purpose === 'wallet_topup' && !walletTopupsEnabled()) {
+      return res.status(403).json({ error: TOPUP_OFF_MESSAGE, code: 'TOPUP_OFF' });
+    }
     const result = await billing.orders.createOrder({
       purpose,
       planCode: req.body?.plan_code,

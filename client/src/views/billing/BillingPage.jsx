@@ -133,6 +133,8 @@ export default function BillingPage() {
   // paymentsOn = open and the gateway is configured.
   const open = paymentsOpen(summary);
   const paymentsOn = open && Boolean(summary?.payments?.enabled);
+  // Top-ups stay hidden until the server opens them (GST on wallet spending).
+  const topupOn = Boolean(summary?.wallet_topup_enabled);
 
   // Creates the order on the server, pays, then lets the server verify the signature.
   const checkout = async (order, label) => {
@@ -174,6 +176,7 @@ export default function BillingPage() {
   };
 
   const startTopup = () => {
+    if (!topupOn) return;
     const check = validTopup(topup, summary?.wallet);
     if (!check.ok) return toast.error(check.reason);
     return checkout({ purpose: 'wallet_topup', amount_inr: check.inr }, 'topup');
@@ -268,7 +271,7 @@ export default function BillingPage() {
           <span className="text-[13px] font-medium text-muted-foreground">Wallet</span>
           <div className="text-2xl font-extrabold tabular-nums">{formatInr(summary.wallet.balance_paise)}</div>
           <p className="text-[13px] text-muted-foreground">Pays AI replies beyond the plan, extra seats and numbers.</p>
-          {open && manage && (
+          {open && manage && topupOn && (
             <div className="mt-auto flex items-end gap-2">
               <FormRow label="Top up (₹)" htmlFor="topup">
                 <Input id="topup" value={topup} onChange={(e) => setTopup(e.target.value)} inputMode="numeric" className="w-32" />
@@ -276,7 +279,7 @@ export default function BillingPage() {
               <Button disabled={!paymentsOn || Boolean(busy)} onClick={startTopup}>{busy === 'topup' ? <Spinner /> : <FiPlus />} Add money</Button>
             </div>
           )}
-          {open && <p className="text-xs text-muted-foreground">Money added shows here once Razorpay confirms the payment, usually within a minute.</p>}
+          {open && topupOn && <p className="text-xs text-muted-foreground">Money added shows here once Razorpay confirms the payment, usually within a minute.</p>}
         </Card>
       </div>
 
