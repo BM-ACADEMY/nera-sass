@@ -9,7 +9,7 @@ const ssrDir = path.join(root, 'dist-ssr')
 const entry = fs.readdirSync(ssrDir).find((f) => /^entry-server\.m?js$/.test(f))
 const { render } = await import(pathToFileURL(path.join(ssrDir, entry)).href)
 
-const pages = { 'index.html': 'home', 'privacy-policy/index.html': 'privacy', 'terms/index.html': 'terms' }
+const pages = { 'index.html': 'home', 'privacy-policy/index.html': 'privacy', 'terms/index.html': 'terms', 'data-deletion/index.html': 'dataDeletion' }
 
 for (const [file, page] of Object.entries(pages)) {
   const target = path.join(root, 'dist', file)

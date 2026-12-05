@@ -51,7 +51,7 @@ const sections = [
   {
     id: 'fees',
     title: '7. Fees',
-    body: <p>Paid plans are billed as shown at sign-up or in your order. WhatsApp conversation charges set by Meta may apply in addition. Fees are exclusive of GST, which is charged as applicable. Unless stated otherwise, fees already paid are not refundable.</p>,
+    body: <p>Paid plans are billed as shown at sign-up or in your order. WhatsApp message charges are set by Meta and paid by you directly to Meta; Getnera adds no markup to them. Fees are exclusive of GST, which is charged as applicable. Unless stated otherwise, fees already paid are not refundable.</p>,
   },
   {
     id: 'acceptable-use',
@@ -94,7 +94,7 @@ export default function Terms() {
   return (
     <LegalPage
       title="Terms of Service"
-      updated="15 October 2026"
+      updated="5 December 2026"
       intro="The agreement between your business and Afra Ventures Private Limited for using Getnera."
       sections={sections}
       links={links}

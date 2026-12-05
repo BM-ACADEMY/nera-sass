@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 const r = (p) => fileURLToPath(new URL(p, import.meta.url))
 
-const ROUTES = ['privacy-policy', 'terms']
+const ROUTES = ['privacy-policy', 'terms', 'data-deletion']
 
 // Serve /privacy-policy and /terms (no trailing slash, no .html) from their
 // folder index in dev and preview, the way static hosts do in production.

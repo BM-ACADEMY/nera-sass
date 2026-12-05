@@ -82,7 +82,7 @@ const sections = [
       <>
         <p>A business can delete conversations and contacts inside Getnera at any time, or ask us to delete its whole account and data by emailing <a href="mailto:support@getnera.in?subject=Getnera%20data%20deletion%20request">support@getnera.in</a> with the subject "Getnera data deletion request" from the account's registered email.</p>
         <p>If you messaged a business that uses Getnera and want your data deleted, contact that business first. You can also email us with your phone number and the business's name, and we will pass on your request and help the business act on it.</p>
-        <p>We confirm deletion requests within 7 days and complete them within 30 days.</p>
+        <p>We confirm deletion requests within 7 days and complete them within 30 days. Full steps are on our <a href="/data-deletion">Data deletion</a> page.</p>
         <p>If you connected Getnera using Facebook, you can also remove its access at any time from your Facebook settings under Business Integrations.</p>
       </>
     ),
