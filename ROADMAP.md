@@ -1,10 +1,21 @@
 # Getnera roadmap
 
-Updated 2026-11-25. Tick a box when done. Dates are targets.
+Updated 2026-12-06. Tick a box when done. Dates are targets.
 
 Getnera is the WhatsApp inbox, CRM and AI reply product. Pilots are free: each
 customer brings their own WhatsApp Business account and pays Meta directly.
 Prices confirmed by Kamar (14 Nov): Desk ₹799, WhatsApp ₹1999, Complete ₹3999, plus GST.
+
+## How sprints use this roadmap (standing rule, 6 Dec 2026)
+
+Nothing planned is dropped. Every sprint plan follows these steps:
+1. Before the sprint is planned, list every open box (`- [ ]`) in this file, in order of Due date and Priority.
+2. Each open item either goes into the sprint, or gets a new Due date and a one-line reason why not now. Write the reason next to the item.
+3. When an item goes into a sprint, add `Sprint: <name or date>` under its heading. When it ships, tick the box and add a line to History.
+4. Anything agreed in chat or in a doc (a project doc, a brief, a pull request) that is not here is added here the same day.
+5. Before the sprint is closed, the unticked items are carried to the next sprint, not forgotten.
+
+Other plans that hold Getnera work and must be pulled into sprints too: the Messaging API sprint and dev brief (project docs), and the AI Brain proposals doc.
 
 ## Done
 
@@ -167,6 +178,11 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - [ ] B: request-access form on getnera.in that captures industry and Meta ad source; staff approve with one click and the workspace is created from it
 - [ ] C: full self-signup (email and phone verification, plan and Razorpay payment, capped trial, no WhatsApp sending until Meta onboarding is done, staff can pause any account). Depends on Meta App Review and Embedded Signup above. Build it behind a switch and turn it on only after about 10 paying customers.
 
+### Parked until after the pilot
+- Owner: Kamar to decide · Priority: Low
+- [ ] Voice note to text for the AI Brain (about 3 days; adds model cost; decide after the pilot)
+- [ ] Wallet GST: write the PR details after the CA confirms the voucher wording
+
 ## Decisions for Kamar
 
 ### Pilot customers and pricing
@@ -180,3 +196,4 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - 2026-11-23: added "AI Brain for every kind of business, with booking" and "Show when customers report or block the WhatsApp number".
 - 2026-11-25: added "Team page in the customer app (missing)", found while setting up BM Academy & BM TechX.
 - 2026-12-06: added "Growth items approved by Kamar" (payments, reschedule, follow-up, industry tracking, more industries, dashboards and AI agents, signup B and C by end of January).
+- 2026-12-06: added the sprint rule ("How sprints use this roadmap") and a Parked section (voice notes, wallet GST).
