@@ -138,6 +138,35 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - Owner: Aakash · Priority: Normal
 - [ ] After App Review approval, build Embedded Signup so customers connect their own WhatsApp account
 
+## Growth items approved by Kamar (6 Dec 2026)
+
+### Payments, reschedule and follow-up in the AI Brain
+- Owner: Aakash · Due: 2026-12-23 · Priority: High
+- [ ] Payment status: Razorpay payment link per order from the owner's own account, order marked paid by webhook (needs refund and dispute policy)
+- [ ] Reschedule by chat
+- [ ] Follow-up on unpaid orders and no-shows (uses the existing send queue and consent rules)
+
+### Industry and source tracking
+- Owner: Aakash · Due: 2026-12-11 · Priority: High
+- [x] Staff pick industry, source and ad campaign when creating a workspace (PR #68)
+- [ ] UTM and source tracking on the sites
+
+### Booking rules for more industries
+- Owner: Arsath · Due: 2026-12-31 · Priority: Normal
+- [ ] Gym, real estate site visits, salon (real estate gets the strictest rules: no price or legal promises). Each needs one real pilot business to test.
+
+### Customer dashboard and owner panel with AI agents
+- Owner: Snega (screens), Aakash (review) · Due: 2026-12-31 for advice-only v1 · Priority: Normal
+- [ ] Customer dashboard: own bookings, orders, paid, handovers
+- [ ] Owner panel: signups by industry, Meta cost per lead, trial to paid
+- [ ] Sales, marketing and quality agents, advice only; nothing launches or spends without Kamar's approval; a spending cap on every ad account and a monthly model-cost cap per agent
+- [ ] Approved actions (Meta ad drafts, follow-ups) through an approval inbox: after v1, early January
+
+### Signup for new customers (end of January 2027)
+- Owner: Aakash and Snega · Due: 2027-01-31 · Priority: Normal
+- [ ] B: request-access form on getnera.in that captures industry and Meta ad source; staff approve with one click and the workspace is created from it
+- [ ] C: full self-signup (email and phone verification, plan and Razorpay payment, capped trial, no WhatsApp sending until Meta onboarding is done, staff can pause any account). Depends on Meta App Review and Embedded Signup above. Build it behind a switch and turn it on only after about 10 paying customers.
+
 ## Decisions for Kamar
 
 ### Pilot customers and pricing
@@ -150,3 +179,4 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - 2026-11-21: updated with the production and staging deploys of 21 Nov; old draft items kept above with their owners and dates.
 - 2026-11-23: added "AI Brain for every kind of business, with booking" and "Show when customers report or block the WhatsApp number".
 - 2026-11-25: added "Team page in the customer app (missing)", found while setting up BM Academy & BM TechX.
+- 2026-12-06: added "Growth items approved by Kamar" (payments, reschedule, follow-up, industry tracking, more industries, dashboards and AI agents, signup B and C by end of January).
