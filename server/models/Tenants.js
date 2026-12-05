@@ -23,6 +23,9 @@ module.exports = defineModel('tenants', {
   // WhatsApp copies of customer notices (plan N4). Set only at signup:
   // { opted_in, number, opted_in_at, source, text, opted_out_at }.
   alerts_whatsapp: { type: Mixed, default: null },
+  // Industry and where the customer came from: { industry, source, utm_* }
+  // (services/acquisition.js). For Afra's owner panel counts only.
+  acquisition: { type: Mixed, default: null },
   // Staff send pause: the workspace still signs in and reads its data, but no
   // WhatsApp message of any kind is sent until staff resume it.
   sending_paused: { type: Boolean, default: false },

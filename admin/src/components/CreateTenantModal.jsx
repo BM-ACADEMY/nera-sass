@@ -13,7 +13,13 @@ const INITIAL = {
   owner_name: '',
   owner_email: '',
   owner_password: '',
+  industry: '',
+  source: '',
+  utm_campaign: '',
 };
+
+const INDUSTRY_OPTIONS = [['clinic', 'Clinic'], ['education', 'Education'], ['salon', 'Salon'], ['gym', 'Gym'], ['real_estate', 'Real estate'], ['retail', 'Retail'], ['restaurant', 'Restaurant'], ['services', 'Services'], ['other', 'Other']];
+const SOURCE_OPTIONS = [['meta_ads', 'Meta ads'], ['google_ads', 'Google ads'], ['referral', 'Referral'], ['whatsapp', 'WhatsApp'], ['website', 'Website'], ['outbound', 'Outbound'], ['event', 'Event'], ['other', 'Other']];
 
 // A strong random password: letters and digits without look-alike characters.
 const PASSWORD_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -67,6 +73,11 @@ const CreateTenantModal = ({ onTenantCreated, onCancel, onSendToClient }) => {
         owner_name: values.owner_name.trim(),
         owner_email: values.owner_email.trim().toLowerCase(),
         owner_password: values.owner_password,
+        acquisition: {
+          industry: values.industry,
+          source: values.source,
+          utm_campaign: values.utm_campaign.trim(),
+        },
         settings: {
           language: 'en',
           currency: 'INR',
@@ -178,6 +189,24 @@ const CreateTenantModal = ({ onTenantCreated, onCancel, onSendToClient }) => {
           </FormField>
           <FormField label="Owner Email" htmlFor="owner_email" error={errors.owner_email} hint="The Owner signs in with this email.">
             <IconInput id="owner_email" type="email" icon={FiMail} placeholder="owner@company.com" value={values.owner_email} onChange={(e) => set('owner_email', e.target.value)} />
+          </FormField>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <FormField label="Industry" htmlFor="industry" hint="For Afra's own reports.">
+            <select id="industry" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" value={values.industry} onChange={(e) => set('industry', e.target.value)}>
+              <option value="">Not set</option>
+              {INDUSTRY_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </FormField>
+          <FormField label="Where they came from" htmlFor="source">
+            <select id="source" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" value={values.source} onChange={(e) => set('source', e.target.value)}>
+              <option value="">Not set</option>
+              {SOURCE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </FormField>
+          <FormField label="Ad campaign name" htmlFor="utm_campaign" hint="Optional.">
+            <IconInput id="utm_campaign" icon={FiBriefcase} placeholder="e.g. salon-dec-test" value={values.utm_campaign} onChange={(e) => set('utm_campaign', e.target.value)} />
           </FormField>
         </div>
 
