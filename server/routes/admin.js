@@ -125,6 +125,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
         settings: body.settings || {},
         brand: body.brand || {},
         alerts_whatsapp: body.alerts_whatsapp || null,
+        acquisition: body.acquisition || null,
       }, { req, actorUserId: req.user.id, actorName: req.user.name });
       return res.status(201).json(result);
     } catch (error) {

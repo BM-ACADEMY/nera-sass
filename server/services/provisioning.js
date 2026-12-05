@@ -24,6 +24,7 @@ const { sanitizeClient } = require('./clientSecrets');
 const bcrypt = require('bcryptjs');
 const { normalizeEmail, isEmail, passwordProblem } = require('../utils/passwordPolicy');
 const { escapeRegex } = require('../db/mongo');
+const { sanitizeAcquisition } = require('./acquisition');
 
 class ProvisioningError extends Error {
   constructor(status, message) {
@@ -103,6 +104,8 @@ async function provisionTenant(input, { req = null, actorUserId = null, actorNam
     throw new ProvisioningError(409, `An active invitation has already been sent to ${ownerEmail}`);
   }
 
+  const acquisition = sanitizeAcquisition(input.acquisition);
+
   // WhatsApp copies of notices: only for a number the customer agreed to at signup.
   let alertsWhatsapp = null;
   if (input.alerts_whatsapp && input.alerts_whatsapp.opt_in === true) {
@@ -127,6 +130,7 @@ async function provisionTenant(input, { req = null, actorUserId = null, actorNam
       lifecycle_state: 'active',
       ...pick(input.settings, TENANT_SETTING_FIELDS),
       ...(alertsWhatsapp ? { alerts_whatsapp: alertsWhatsapp } : {}),
+      ...(acquisition ? { acquisition } : {}),
       created_by: actorUserId,
       created_at: now,
       updated_at: now,
