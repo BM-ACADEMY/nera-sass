@@ -623,6 +623,8 @@ const integrationsRoutes = require('./routes/integrationsRoutes');
 
 const salesosRoutes = require('./routes/salesos');
 
+// Public price list for the getnera.in landing page (no login, active plans only).
+app.use('/api/public/plans', require('./routes/publicPlans'));
 app.use('/api/auth', require('./routes/authRoutes'));
 // My sessions: signed-in devices of the caller's own account.
 app.use('/api/account/sessions', require('./routes/accountSessions'));
