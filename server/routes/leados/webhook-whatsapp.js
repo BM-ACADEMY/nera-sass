@@ -41,6 +41,7 @@ const mediaStore = require('../../services/mediaStore');
 const aiAutomation = require('../../services/aiAutomation');
 const erasure = require('../../services/erasure');
 const replyWebhook = require('../../services/replyWebhook');
+const { describeInbound } = require('../../services/waInboundText');
 const brainEngine = require('../../services/brainEngine');
 const { tenantLifecycle } = require('../../services/lifecycle');
 const consent = require('../../services/consent');
@@ -368,31 +369,13 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
             }
 
             // Extract text and media info based on message type
-            let text = '';
-            let mediaUrl = null;
-            let msgType = msg.type || 'text';
-
-            if (msg.type === 'text') {
-              text = msg.text?.body || '';
-            } else if (msg.type === 'image') {
-              text = msg.image?.caption || '[Image]';
-              mediaUrl = msg.image?.id ? `https://graph.facebook.com/v18.0/${msg.image.id}` : null;
-            } else if (msg.type === 'audio') {
-              text = '[Voice Message]';
-              mediaUrl = msg.audio?.id ? `https://graph.facebook.com/v18.0/${msg.audio.id}` : null;
-            } else if (msg.video) {
-              text = msg.video?.caption || '[Video]';
-              mediaUrl = msg.video?.id ? `https://graph.facebook.com/v18.0/${msg.video.id}` : null;
-            } else if (msg.document) {
-              text = msg.document?.filename || '[Document]';
-              mediaUrl = msg.document?.id ? `https://graph.facebook.com/v18.0/${msg.document.id}` : null;
-            } else if (msg.type === 'button') {
-              text = msg.button?.text || '[Button Reply]';
-            } else if (msg.type === 'interactive') {
-              text = msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || '[Interactive Reply]';
-            } else {
+            // Every type gets a readable line (reaction, location, contact, sticker, unsupported...).
+            const described = describeInbound(msg);
+            let text = described.text;
+            let msgType = described.msgType;
+            const mediaUrl = described.mediaId ? `https://graph.facebook.com/v18.0/${described.mediaId}` : null;
+            if (!['text', 'image', 'audio', 'video', 'document', 'button', 'interactive'].includes(msg.type)) {
               console.log(`[Webhook] Message type: ${msg.type}`);
-              text = `[${msg.type}]`;
             }
 
             // Find or auto-create lead by phone number within this tenant
@@ -522,7 +505,7 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               // Copy inbound media to the media server in the background: Meta
               // deletes it after about 30 days. Until the copy lands, the chat
               // shows it through /api/whatsapp-media.
-              const inboundMediaId = ['image', 'audio', 'video', 'document'].includes(msg.type) ? msg[msg.type]?.id : null;
+              const inboundMediaId = ['image', 'audio', 'video', 'document', 'sticker'].includes(msg.type) ? msg[msg.type]?.id : null;
               const inboundToken = lead.client_wa_token || client?.wa_access_token;
               if (inboundMediaId && inboundToken && mediaStore.enabled()) {
                 mediaStore.saveFromWhatsApp({ mediaId: inboundMediaId, token: inboundToken, name: msg.document?.filename })

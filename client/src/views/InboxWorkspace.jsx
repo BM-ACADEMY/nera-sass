@@ -253,15 +253,20 @@ export const InboxWorkspace = ({ mode = 'leados' }) => {
   const [editContent, setEditContent] = useState('');
 
   // Sync activeLeadId and showChatOnMobile if location state changes
+  // Opens the lead named in the navigation state (from Lead Management, Tasks, the dashboard) once
+  // per navigation. It must NOT depend on activeLeadId: react-router keeps location.state in memory
+  // after the history entry is cleaned, so picking another chat in the list would otherwise be
+  // overwritten straight back to the lead that was opened first.
+  const handledNavKey = useRef(null);
   useEffect(() => {
-    if (location.state?.leadId && location.state.leadId !== activeLeadId) {
-      setActiveLeadId(location.state.leadId);
-      setShowChatOnMobile(true);
-      // Clean up location state so refreshing doesn't keep forcing it if user selected someone else
-      window.history.replaceState({}, document.title)
-      window.history.replaceState({}, document.title)
-    }
-  }, [location.state?.leadId, activeLeadId]);
+    const wanted = location.state?.leadId;
+    if (!wanted || handledNavKey.current === location.key) return;
+    handledNavKey.current = location.key;
+    setActiveLeadId(wanted);
+    setShowChatOnMobile(true);
+    // Clean up location state so refreshing doesn't keep forcing it if user selected someone else
+    window.history.replaceState({}, document.title);
+  }, [location.key, location.state?.leadId]);
 
   const [availableTags, setAvailableTags] = useState([]);
   const [showTagMenu, setShowTagMenu] = useState(false);
