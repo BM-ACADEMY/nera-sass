@@ -157,6 +157,19 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - [ ] Reschedule by chat
 - [ ] Follow-up on unpaid orders and no-shows (uses the existing send queue and consent rules)
 
+### Messaging API: real status on 7 Dec (from Aakash's search of main and every branch)
+- Owner: Aakash · Priority: High
+- [x] API keys: create, revoke, show once, per-key rate limit (PR #70, merged 7 Dec; test-account check after Snega deploys)
+- [ ] Messaging API switch: off by default, approved sending numbers (PR #71, in review)
+- [ ] OTP send and verify (not built)
+- [ ] Notification endpoint, approved utility templates only (not built)
+- [ ] Usage counter for the API (not built; only the AI-reply allowance counter exists)
+- [ ] Messaging API plans on the billing page: Starter 299, Growth 799, Scale 1,999 (not built)
+- [ ] Delivery log for the API (not built; inbox statuses only)
+- [ ] STOP and abuse limits for the API (app-side STOP and number-health caps exist; nothing for the API until send endpoints exist)
+- [ ] Waitlist form and Embedded Signup (Embedded Signup waits for Meta App Review)
+- 9 Dec: only API keys, plan prices and legal pages are described as working. The Messaging API is not called live.
+
 ### Industry and source tracking
 - Owner: Aakash · Due: 2026-12-11 · Priority: High
 - [x] Staff pick industry, source and ad campaign when creating a workspace (PR #68)
@@ -197,3 +210,4 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - 2026-11-25: added "Team page in the customer app (missing)", found while setting up BM Academy & BM TechX.
 - 2026-12-06: added "Growth items approved by Kamar" (payments, reschedule, follow-up, industry tracking, more industries, dashboards and AI agents, signup B and C by end of January).
 - 2026-12-06: added the sprint rule ("How sprints use this roadmap") and a Parked section (voice notes, wallet GST).
+- 2026-12-07: added the real Messaging API status after Aakash searched main and all branches.
