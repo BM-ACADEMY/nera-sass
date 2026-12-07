@@ -170,6 +170,13 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - [ ] Waitlist form and Embedded Signup (Embedded Signup waits for Meta App Review)
 - 9 Dec: only API keys, plan prices and legal pages are described as working. The Messaging API is not called live.
 
+### AI demo booking hours (7 Dec)
+- Owner: Aakash · Due: 2026-12-08 · Priority: High
+- [ ] Review, test and deploy PR #72: the AI keeps demo times to the working hours even when Google Calendar is not connected
+- [ ] Connect Google Calendar for the Afra workspace with hello@thebmacademy.com (if Google blocks the sign-in, add it as a test user); check a booking gets a Meet link
+- [ ] Afra workspace hours: Mon to Sat, 10:00 to 20:00 (Kamar changed End time on 7 Dec)
+- [ ] Check the Afra AI Brain text and FAQs for any "8 AM" or "9 AM" wording
+
 ### Industry and source tracking
 - Owner: Aakash · Due: 2026-12-11 · Priority: High
 - [x] Staff pick industry, source and ad campaign when creating a workspace (PR #68)
@@ -211,3 +218,4 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - 2026-12-06: added "Growth items approved by Kamar" (payments, reschedule, follow-up, industry tracking, more industries, dashboards and AI agents, signup B and C by end of January).
 - 2026-12-06: added the sprint rule ("How sprints use this roadmap") and a Parked section (voice notes, wallet GST).
 - 2026-12-07: added the real Messaging API status after Aakash searched main and all branches.
+- 2026-12-07: added "AI demo booking hours" (PR #72, Google Calendar connect).
