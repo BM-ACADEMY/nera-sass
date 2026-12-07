@@ -625,6 +625,11 @@ const salesosRoutes = require('./routes/salesos');
 
 // Public price list for the getnera.in landing page (no login, active plans only).
 app.use('/api/public/plans', require('./routes/publicPlans'));
+// Settings > API keys (owner login): create, list, revoke Getnera API keys.
+app.use('/api/api-keys', require('./routes/apiKeys'));
+// Getnera API for customers' own systems: an API key, not a login, with a
+// rate limit per key. Every query runs in the key's workspace.
+app.use('/api/v1', require('./routes/publicApiV1'));
 app.use('/api/auth', require('./routes/authRoutes'));
 // My sessions: signed-in devices of the caller's own account.
 app.use('/api/account/sessions', require('./routes/accountSessions'));

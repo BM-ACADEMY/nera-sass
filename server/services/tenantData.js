@@ -24,9 +24,9 @@ const ARCHIVE_DIR = path.join(__dirname, '..', 'data', 'tenant-archives');
 // Never deleted with the tenant: the audit trail is the legal record of what happened.
 const KEEP_ON_DELETE = new Set(['audit_events']);
 
-// Left out of exports: signed-in sessions are security records of single
-// users (session hashes, devices), not workspace data.
-const SKIP_ON_EXPORT = new Set(['user_sessions']);
+// Left out of exports: signed-in sessions and API keys are security records
+// (session and key hashes, devices), not workspace data.
+const SKIP_ON_EXPORT = new Set(['user_sessions', 'api_keys']);
 
 const scopedModels = () => [...TENANT_SCOPED.keys()]
   .map((collection) => [collection, mongoose.models[collection]])

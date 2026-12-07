@@ -27,7 +27,7 @@ function stripWhatsAppSecrets(value, depth = 0) {
 
 function customerResponseGuard(req, res, next) {
   const json = res.json.bind(res);
-  res.json = (body) => json(req.identity?.kind === 'tenant' ? stripWhatsAppSecrets(body) : body);
+  res.json = (body) => json(req.identity?.kind === 'tenant' || req.apiKey ? stripWhatsAppSecrets(body) : body);
   next();
 }
 
