@@ -9,6 +9,7 @@
  */
 const express = require('express');
 const { apiKeyAuth } = require('../middleware/apiKeyAuth');
+const { requireMessagingApi } = require('../services/messagingApiGate');
 
 const router = express.Router();
 
@@ -18,6 +19,9 @@ router.get('/account', (req, res) => res.json({
   account: { id: req.tenant.id, name: req.tenant.name },
   api_key: { id: req.apiKey.id, name: req.apiKey.name, rate_limit_per_minute: req.apiKey.rate_limit_per_minute },
 }));
+
+// Everything below (OTP, notifications) needs the workspace switched on by staff.
+router.use(requireMessagingApi);
 
 router.use((req, res) => res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' }));
 

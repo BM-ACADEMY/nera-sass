@@ -13,6 +13,7 @@ const { seatUsage } = require('../services/entitlements');
 const { sanitizeClient } = require('../services/clientSecrets');
 const { escapeRegex } = require('../db/mongo');
 const provisioning = require('../services/provisioning');
+const messagingApiGate = require('../services/messagingApiGate');
 const alerts = require('../services/alerts');
 const invitations = require('../services/invitations');
 const userAdmin = require('../services/userAdmin');
@@ -300,6 +301,29 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       if (!tenant) return res.status(409).json({ error: 'Tenant is not suspended' });
       await audit.record(audit.EVENTS.TENANT_REINSTATED, { tenantId: tenant.id, req, targetType: 'tenant', targetId: tenant.id });
       return res.json({ tenant });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // ── Messaging API switch ──────────────────────────────────
+  // Off by default. Founder only. Each workspace also needs its sending numbers
+  // listed; a number not on the list can never send through the API.
+  router.put('/tenants/:id/messaging-api', permit('platform.messaging_api.manage'), async (req, res) => {
+    try {
+      const settings = messagingApiGate.sanitizeSettings(req.body);
+      if (!settings) return res.status(400).json({ error: 'Send { enabled, approved_phone_number_ids }' });
+      if (settings.enabled && settings.approved_phone_number_ids.length === 0) {
+        return res.status(400).json({ error: 'List at least one approved sending number before turning the Messaging API on' });
+      }
+      const tenant = await Tenants.findOneAndUpdate(
+        { id: tenantIdParam(req), status: 'active' },
+        { $set: { messaging_api: { ...settings, changed_at: new Date(), changed_by: req.user.id }, updated_at: new Date() } },
+        { new: true, projection: { _id: 0 } },
+      ).lean();
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found or not active' });
+      await audit.record(audit.EVENTS.MESSAGING_API_SETTINGS_CHANGED, { tenantId: tenant.id, req, targetType: 'tenant', targetId: tenant.id, meta: { enabled: settings.enabled, numbers: settings.approved_phone_number_ids.length } });
+      return res.json({ messaging_api: tenant.messaging_api });
     } catch (error) {
       return fail(res, error);
     }

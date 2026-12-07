@@ -93,6 +93,8 @@ const STAFF_PERMISSIONS = {
   'platform.tenants.delete': ['founder'],
   // Creating a workspace is Admin (Owner) only.
   'platform.tenants.create': ['founder'],
+  // Turning the Messaging API on for a workspace: founder only.
+  'platform.messaging_api.manage': ['founder'],
   'platform.users.manage': ['founder', 'ops'],
   'platform.staff.manage': ['founder'],
   // Meta WhatsApp inventory: view, sync and link/unlink reconciliation.
