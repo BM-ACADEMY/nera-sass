@@ -1,0 +1,181 @@
+/**
+ * Messaging API sends: one-time codes (OTP) and notifications.
+ *
+ * Runs inside the API key's workspace (middleware/apiKeyAuth.js). Order of
+ * checks for every send:
+ *   1. the workspace is switched on and the sending number is on its approved
+ *      list (messagingApiGate): Afra's own and test numbers only until staff
+ *      let a workspace in;
+ *   2. the workspace may send (not suspended, not paused: lifecycle);
+ *   3. the template is approved by Meta and of the right category: codes need
+ *      an AUTHENTICATION template, notifications a UTILITY template; marketing
+ *      is refused;
+ *   4. per-number limits (resend gap, daily caps) and, for notifications, the
+ *      recipient's STOP.
+ * The rules themselves are in messagingApiRules.js (pure, tested). A code is
+ * stored only as a hash and is never logged or returned.
+ */
+const axios = require('axios');
+const { Clients, MetaWhatsappTemplates, MessagingApiMessages, MessagingApiOtps } = require('../models');
+const { runAsSystem } = require('./tenantContext');
+const { tenantCanSend } = require('./lifecycle');
+const tenantSender = require('./tenantSender');
+const consent = require('./consent');
+const gate = require('./messagingApiGate');
+const rules = require('./messagingApiRules');
+
+const { ApiError } = rules;
+const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
+
+/** The approved sending number's credentials for this workspace, or an ApiError. */
+async function senderFor(tenant, requestedPhoneNumberId = null) {
+  const settings = gate.settingsOf(tenant);
+  const wanted = requestedPhoneNumberId ? String(requestedPhoneNumberId) : null;
+  if (wanted) {
+    try { gate.assertSenderApproved(tenant, wanted); } catch (e) { throw new ApiError(403, e.code, e.message); }
+  }
+  const candidates = wanted ? [wanted] : settings.approved_phone_number_ids;
+  const client = await Clients.findOne({ phone_number_id: { $in: candidates } }, { _id: 0, id: 1, phone_number_id: 1 }).lean();
+  const sender = client ? await tenantSender.brandSenderForClientId(client.id) : null;
+  if (!sender) throw new ApiError(409, 'WHATSAPP_NOT_CONNECTED', 'No connected WhatsApp number matches the approved sending numbers.');
+  if (sender.status !== 'verified') throw new ApiError(403, 'WHATSAPP_NOT_VERIFIED', 'The sending number is not verified yet.');
+  gate.assertSenderApproved(tenant, sender.phoneNumberId);
+  return sender;
+}
+
+async function requireWorkspaceMaySend(tenant) {
+  if (!(await tenantCanSend(tenant.id))) throw new ApiError(403, 'SEND_BLOCKED', 'This workspace cannot send messages right now.');
+}
+
+async function templateRow(sender, name, language, purpose) {
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  if (!/^[a-z0-9_]{1,512}$/.test(cleanName)) throw new ApiError(400, 'INVALID_TEMPLATE', 'template must be the name of an approved template (lowercase letters, digits, underscores).');
+  const filter = { name: cleanName, ...(sender.wabaId ? { waba_id: sender.wabaId } : {}), ...(language ? { language } : {}) };
+  const row = await runAsSystem(() => MetaWhatsappTemplates.findOne(filter, { _id: 0, name: 1, language: 1, status: 1, category: 1 }).lean(), 'messaging-api-template');
+  const verdict = rules.templateAllowed(row, purpose);
+  if (!verdict.ok) throw new ApiError(422, verdict.code, verdict.message);
+  return row;
+}
+
+async function countToday(type, key, now) {
+  return MessagingApiMessages.countDocuments({ type, phone_key: key, status: 'sent', created_at: { $gte: rules.startOfIndiaDay(now) } });
+}
+
+async function logSend({ apiKeyId, type, template, digits, status, reason = null, waMsgId = null }) {
+  await MessagingApiMessages.create([{
+    api_key_id: apiKeyId, type, template, phone_key: rules.phoneKey(digits), phone_masked: rules.maskPhone(digits), status, reason, wa_msg_id: waMsgId,
+  }]).catch((error) => console.error('[messaging-api] log not written:', error.message));
+}
+
+async function postTemplate(sender, digits, template, components) {
+  try {
+    const response = await axios.post(
+      `https://graph.facebook.com/${GRAPH_VERSION}/${sender.phoneNumberId}/messages`,
+      { messaging_product: 'whatsapp', recipient_type: 'individual', to: digits, type: 'template', template: { name: template.name, language: { code: template.language }, components } },
+      { headers: { Authorization: `Bearer ${sender.token}`, 'Content-Type': 'application/json' }, timeout: 15000 },
+    );
+    return response.data?.messages?.[0]?.id || null;
+  } catch (error) {
+    const metaCode = error.response?.data?.error?.code;
+    console.error(`[messaging-api] Meta send failed: ${metaCode || error.message}`);
+    throw new ApiError(502, 'SEND_FAILED', 'WhatsApp could not deliver this message.', { meta_code: metaCode || null });
+  }
+}
+
+/** POST /api/v1/otp/send { to, template, language?, phone_number_id? } */
+async function sendOtp({ tenant, apiKey, body, now = new Date() }) {
+  const digits = rules.normalisePhone(body?.to);
+  if (!digits) throw new ApiError(400, 'INVALID_PHONE', 'to must be the full number with country code, for example 919876543210.');
+  const sender = await senderFor(tenant, body?.phone_number_id);
+  await requireWorkspaceMaySend(tenant);
+  const template = await templateRow(sender, body?.template, body?.language, 'otp');
+  const key = rules.phoneKey(digits);
+
+  const last = await MessagingApiOtps.findOne({ phone_key: key }, { _id: 0, sent_at: 1 }).sort({ sent_at: -1 }).lean();
+  const wait = rules.resendWait(last?.sent_at, now);
+  if (wait > 0) throw new ApiError(429, 'RESEND_TOO_SOON', `Wait ${wait} seconds before sending another code to this number.`, { retry_after_seconds: wait });
+  if ((await countToday('otp', key, now)) >= rules.OTP_DAILY_LIMIT_PER_NUMBER) {
+    throw new ApiError(429, 'DAILY_LIMIT', 'This number has reached its daily limit of codes.');
+  }
+
+  const code = rules.generateCode();
+  const [row] = await MessagingApiOtps.create([{ api_key_id: apiKey.id, phone_key: key, code_hash: 'pending', status: 'sending', expires_at: new Date(now.getTime() + rules.OTP_TTL_SECONDS * 1000), sent_at: now }]);
+  await MessagingApiOtps.updateOne({ id: row.id }, { $set: { code_hash: rules.hashCode({ tenantId: tenant.id, requestId: row.id, digits, code }) } });
+  try {
+    const waMsgId = await postTemplate(sender, digits, template, [
+      { type: 'body', parameters: [{ type: 'text', text: code }] },
+      { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
+    ]);
+    // A newer code replaces any older pending one for this number.
+    await MessagingApiOtps.updateMany({ phone_key: key, status: 'pending', id: { $ne: row.id } }, { $set: { status: 'superseded' } });
+    await MessagingApiOtps.updateOne({ id: row.id }, { $set: { status: 'pending' } });
+    await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'sent', waMsgId });
+  } catch (error) {
+    await MessagingApiOtps.updateOne({ id: row.id }, { $set: { status: 'failed', code_hash: '' } });
+    await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR' });
+    throw error;
+  }
+  return { request_id: row.id, expires_in_seconds: rules.OTP_TTL_SECONDS, resend_after_seconds: rules.OTP_RESEND_SECONDS };
+}
+
+/** POST /api/v1/otp/verify { request_id, to, code } */
+async function verifyOtp({ tenant, body, now = new Date() }) {
+  const digits = rules.normalisePhone(body?.to);
+  const requestId = Number(body?.request_id);
+  const code = typeof body?.code === 'string' ? body.code.trim() : '';
+  if (!digits || !Number.isInteger(requestId) || !new RegExp(`^\\d{${rules.OTP_DIGITS}}$`).test(code)) {
+    throw new ApiError(400, 'INVALID_REQUEST', `Send request_id, to and a ${rules.OTP_DIGITS}-digit code.`);
+  }
+  const row = await MessagingApiOtps.findOne({ id: requestId, phone_key: rules.phoneKey(digits) }, { _id: 0 }).lean();
+  const check = rules.checkVerify(row, now);
+  if (!check.ok) {
+    if (check.expire) await MessagingApiOtps.updateOne({ id: requestId, status: 'pending' }, { $set: { status: 'expired', code_hash: '' } });
+    if (check.fail) await MessagingApiOtps.updateOne({ id: requestId, status: 'pending' }, { $set: { status: 'failed', code_hash: '' } });
+    throw new ApiError(check.status, check.code, check.message);
+  }
+  // One conditional increment per try: parallel guesses cannot exceed the limit.
+  const tried = await MessagingApiOtps.findOneAndUpdate(
+    { id: requestId, status: 'pending', attempts: { $lt: rules.OTP_MAX_ATTEMPTS } },
+    { $inc: { attempts: 1 } },
+    { new: true, projection: { _id: 0 } },
+  ).lean();
+  if (!tried) throw new ApiError(429, 'OTP_TOO_MANY_ATTEMPTS', 'Too many wrong tries. Request a new code.');
+  if (rules.codesMatch(tried.code_hash, rules.hashCode({ tenantId: tenant.id, requestId, digits, code }))) {
+    const done = await MessagingApiOtps.updateOne({ id: requestId, status: 'pending' }, { $set: { status: 'verified', verified_at: now, code_hash: '' } });
+    if ((done.modifiedCount ?? done.nModified ?? 0) === 1) return { verified: true };
+    throw new ApiError(404, 'OTP_NOT_FOUND', 'No pending code for this request.');
+  }
+  const left = Math.max(0, rules.OTP_MAX_ATTEMPTS - tried.attempts);
+  if (left === 0) await MessagingApiOtps.updateOne({ id: requestId, status: 'pending' }, { $set: { status: 'failed', code_hash: '' } });
+  throw new ApiError(400, 'OTP_INCORRECT', 'That code is not correct.', { attempts_left: left });
+}
+
+/** POST /api/v1/notifications { to, template, language?, parameters?, phone_number_id? } */
+async function sendNotification({ tenant, apiKey, body, now = new Date() }) {
+  const digits = rules.normalisePhone(body?.to);
+  if (!digits) throw new ApiError(400, 'INVALID_PHONE', 'to must be the full number with country code, for example 919876543210.');
+  const parameters = rules.cleanParameters(body?.parameters);
+  const sender = await senderFor(tenant, body?.phone_number_id);
+  await requireWorkspaceMaySend(tenant);
+  const template = await templateRow(sender, body?.template, body?.language, 'notification');
+  const key = rules.phoneKey(digits);
+
+  const record = await consent.getConsent({ phone: digits });
+  if (record && record.status === 'opted_out') {
+    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'refused', reason: 'RECIPIENT_OPTED_OUT' });
+    throw new ApiError(403, 'RECIPIENT_OPTED_OUT', 'This number asked us to stop. Nothing was sent.');
+  }
+  if ((await countToday('notification', key, now)) >= rules.NOTIFICATION_DAILY_LIMIT_PER_NUMBER) {
+    throw new ApiError(429, 'DAILY_LIMIT', 'This number has reached its daily limit of notifications.');
+  }
+  try {
+    const waMsgId = await postTemplate(sender, digits, template, parameters.length ? [{ type: 'body', parameters: parameters.map((text) => ({ type: 'text', text })) }] : []);
+    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'sent', waMsgId });
+    return { status: 'sent', message_id: waMsgId };
+  } catch (error) {
+    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR' });
+    throw error;
+  }
+}
+
+module.exports = { sendOtp, verifyOtp, sendNotification, senderFor };

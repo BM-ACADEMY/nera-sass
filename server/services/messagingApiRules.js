@@ -1,0 +1,94 @@
+/**
+ * Pure rules of the Messaging API (OTP and notifications): no database, no
+ * network. services/messagingApiSend.js applies them.
+ */
+const crypto = require('crypto');
+
+const OTP_DIGITS = 6;
+const OTP_TTL_SECONDS = 5 * 60;
+const OTP_MAX_ATTEMPTS = 3;
+const OTP_RESEND_SECONDS = 30;
+const OTP_DAILY_LIMIT_PER_NUMBER = 5;
+const NOTIFICATION_DAILY_LIMIT_PER_NUMBER = 10;
+const MAX_PARAMS = 10;
+const MAX_PARAM_LENGTH = 1024;
+
+class ApiError extends Error {
+  constructor(status, code, message, extra = {}) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.extra = extra;
+  }
+}
+
+/** International number as digits (country code included), 11 to 15 digits, or null. */
+function normalisePhone(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const digits = String(value).replace(/[\s()+-]/g, '');
+  return /^[1-9]\d{10,14}$/.test(digits) ? digits : null;
+}
+
+const phoneKey = (digits) => String(digits).slice(-10);
+const maskPhone = (digits) => `${'*'.repeat(Math.max(0, String(digits).length - 4))}${String(digits).slice(-4)}`;
+
+const generateCode = () => String(crypto.randomInt(0, 10 ** OTP_DIGITS)).padStart(OTP_DIGITS, '0');
+const hashCode = ({ tenantId, requestId, digits, code }) => crypto.createHash('sha256').update(`${tenantId}:${requestId}:${digits}:${code}`).digest('hex');
+
+function codesMatch(expectedHash, givenHash) {
+  const a = Buffer.from(String(expectedHash), 'hex');
+  const b = Buffer.from(String(givenHash), 'hex');
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+}
+
+/** 'authentication' templates may carry an OTP; 'utility' templates may carry a notification. Nothing else. */
+function templateAllowed(row, purpose) {
+  if (!row) return { ok: false, code: 'TEMPLATE_NOT_FOUND', message: 'No approved template with that name was found for the sending number.' };
+  if (String(row.status || '').toUpperCase() !== 'APPROVED') return { ok: false, code: 'TEMPLATE_NOT_APPROVED', message: 'That template is not approved by Meta yet.' };
+  const category = String(row.category || '').toUpperCase();
+  const needed = purpose === 'otp' ? 'AUTHENTICATION' : 'UTILITY';
+  if (category !== needed) {
+    return { ok: false, code: 'TEMPLATE_NOT_ALLOWED', message: purpose === 'otp' ? 'Codes can only be sent with an approved authentication template.' : 'Notifications can only be sent with an approved utility template. Marketing templates are refused.' };
+  }
+  return { ok: true };
+}
+
+/** Body parameters for a notification: up to 10 short strings; line breaks and runs of spaces are flattened (Meta refuses them). */
+function cleanParameters(input) {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input) || input.length > MAX_PARAMS) throw new ApiError(400, 'INVALID_PARAMETERS', `parameters must be a list of at most ${MAX_PARAMS} text values.`);
+  return input.map((value) => {
+    if (typeof value !== 'string' && typeof value !== 'number') throw new ApiError(400, 'INVALID_PARAMETERS', 'Each parameter must be text or a number.');
+    const text = String(value).replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim();
+    if (!text || text.length > MAX_PARAM_LENGTH) throw new ApiError(400, 'INVALID_PARAMETERS', `Each parameter must be 1 to ${MAX_PARAM_LENGTH} characters.`);
+    return text;
+  });
+}
+
+/** What a verify attempt does, given the stored code row (pure). */
+function checkVerify(row, now = new Date()) {
+  if (!row || row.status !== 'pending') return { ok: false, status: 404, code: 'OTP_NOT_FOUND', message: 'No pending code for this request.' };
+  if (new Date(row.expires_at) <= now) return { ok: false, status: 410, code: 'OTP_EXPIRED', message: 'This code has expired. Request a new one.', expire: true };
+  if (Number(row.attempts) >= OTP_MAX_ATTEMPTS) return { ok: false, status: 429, code: 'OTP_TOO_MANY_ATTEMPTS', message: 'Too many wrong tries. Request a new code.', fail: true };
+  return { ok: true };
+}
+
+/** Seconds left before another code may be sent to the same number (0 = allowed). */
+function resendWait(lastSentAt, now = new Date()) {
+  if (!lastSentAt) return 0;
+  const left = OTP_RESEND_SECONDS - Math.floor((now.getTime() - new Date(lastSentAt).getTime()) / 1000);
+  return left > 0 ? left : 0;
+}
+
+/** Start of the current India day (UTC+5:30), as a Date. */
+function startOfIndiaDay(now = new Date()) {
+  const offset = 330 * 60 * 1000;
+  const local = new Date(now.getTime() + offset);
+  local.setUTCHours(0, 0, 0, 0);
+  return new Date(local.getTime() - offset);
+}
+
+module.exports = {
+  OTP_DIGITS, OTP_TTL_SECONDS, OTP_MAX_ATTEMPTS, OTP_RESEND_SECONDS, OTP_DAILY_LIMIT_PER_NUMBER, NOTIFICATION_DAILY_LIMIT_PER_NUMBER,
+  ApiError, normalisePhone, phoneKey, maskPhone, generateCode, hashCode, codesMatch, templateAllowed, cleanParameters, checkVerify, resendWait, startOfIndiaDay,
+};
