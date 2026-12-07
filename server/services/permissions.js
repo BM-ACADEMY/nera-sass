@@ -82,6 +82,8 @@ const TENANT_PERMISSIONS = {
   'workspace.export': { roles: ['owner'] },
   // Settings > Activity: who in the workspace did what, and when.
   'activity.view': { roles: ['owner'] },
+  // Settings > API keys: create, list and revoke Getnera API keys.
+  'api_keys.manage': { roles: ['owner'] },
 };
 
 const STAFF_PERMISSIONS = {

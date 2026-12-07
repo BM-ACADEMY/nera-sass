@@ -46,6 +46,7 @@ module.exports = {
   AllianceWhatsappCampaigns: require('./AllianceWhatsappCampaigns'),
   AllianceWhatsappFollowupJobs: require('./AllianceWhatsappFollowupJobs'),
   ApiUsageLogs: require('./ApiUsageLogs'),
+  ApiKeys: require('./ApiKeys'),
   BacklinkTrackerHistory: require('./BacklinkTrackerHistory'),
   BillingAlerts: require('./BillingAlerts'),
   BillingOrders: require('./BillingOrders'),

@@ -58,6 +58,8 @@ const TENANT_SCOPED = new Map([
   ['sales_lead_notes', {}],
   ['lead_notes', {}],
   ['lead_tags', {}],
+  // Getnera API keys (hash only; the key itself is shown once)
+  ['api_keys', {}],
   // Lead labels (Leads page, campaign audiences) and which lead carries which.
   ['lead_labels', {}],
   ['lead_label_links', {}],
