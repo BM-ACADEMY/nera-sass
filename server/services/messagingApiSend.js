@@ -77,7 +77,8 @@ async function claimSend({ type, key, now, dailyLimit, gapSeconds = 0 }) {
   try {
     await MessagingApiNumberLimits.updateOne({ type, phone_key: key }, { $setOnInsert: { created_at: now } }, { upsert: true });
   } catch (error) {
-    if (error.code !== 11000) throw error; // a parallel request created the row
+    // A parallel request created the same row; any other clash is a real error.
+    if (error.code !== 11000 || !/phone_key/.test(String(error.message))) throw error;
   }
   await MessagingApiNumberLimits.updateOne({ type, phone_key: key, $or: [{ day: null }, { day: { $lt: day } }] }, { $set: { day, count: 0 } });
   const filter = { type, phone_key: key, day, count: { $lt: dailyLimit } };
