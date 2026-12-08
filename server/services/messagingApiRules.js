@@ -29,11 +29,28 @@ function normalisePhone(value) {
   return /^[1-9]\d{10,14}$/.test(digits) ? digits : null;
 }
 
-const phoneKey = (digits) => String(digits).slice(-10);
+// The whole number (country code included) keys the per-number limits and the
+// code rows, so numbers in different countries never share a limit.
+const phoneKey = (digits) => String(digits);
+
+// Countries the Messaging API may send to (MESSAGING_API_COUNTRY_CODES,
+// comma-separated, default India only), so the API cannot be used to pump
+// paid messages to expensive numbers abroad.
+const allowedCountryCodes = () => String(process.env.MESSAGING_API_COUNTRY_CODES || '91')
+  .split(',').map((c) => c.replace(/\D/g, '')).filter(Boolean);
+const countryAllowed = (digits, codes = allowedCountryCodes()) => codes.some((c) => String(digits).startsWith(c) && String(digits).length - c.length >= 8);
+
+// India time is UTC+05:30 all year: the day the daily limits count.
+const indiaDay = (now = new Date()) => new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10);
 const maskPhone = (digits) => `${'*'.repeat(Math.max(0, String(digits).length - 4))}${String(digits).slice(-4)}`;
 
 const generateCode = () => String(crypto.randomInt(0, 10 ** OTP_DIGITS)).padStart(OTP_DIGITS, '0');
-const hashCode = ({ tenantId, requestId, digits, code }) => crypto.createHash('sha256').update(`${tenantId}:${requestId}:${digits}:${code}`).digest('hex');
+// Keyed with the server secret: a six-digit code has only a million values,
+// so a plain hash could be reversed from a copy of the database.
+function hashCode({ tenantId, requestId, digits, code, secret = process.env.JWT_SECRET }) {
+  if (!secret) throw new ApiError(500, 'SERVER_CONFIG', 'Server is not configured.');
+  return crypto.createHmac('sha256', secret).update(`messaging-api-otp:${tenantId}:${requestId}:${digits}:${code}`).digest('hex');
+}
 
 function codesMatch(expectedHash, givenHash) {
   const a = Buffer.from(String(expectedHash), 'hex');
@@ -90,5 +107,5 @@ function startOfIndiaDay(now = new Date()) {
 
 module.exports = {
   OTP_DIGITS, OTP_TTL_SECONDS, OTP_MAX_ATTEMPTS, OTP_RESEND_SECONDS, OTP_DAILY_LIMIT_PER_NUMBER, NOTIFICATION_DAILY_LIMIT_PER_NUMBER,
-  ApiError, normalisePhone, phoneKey, maskPhone, generateCode, hashCode, codesMatch, templateAllowed, cleanParameters, checkVerify, resendWait, startOfIndiaDay,
+  ApiError, normalisePhone, phoneKey, allowedCountryCodes, countryAllowed, indiaDay, maskPhone, generateCode, hashCode, codesMatch, templateAllowed, cleanParameters, checkVerify, resendWait, startOfIndiaDay,
 };

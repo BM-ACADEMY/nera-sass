@@ -10,13 +10,16 @@
  *   3. the template is approved by Meta and of the right category: codes need
  *      an AUTHENTICATION template, notifications a UTILITY template; marketing
  *      is refused;
- *   4. per-number limits (resend gap, daily caps) and, for notifications, the
- *      recipient's STOP.
+ *   4. the number is in an allowed country (India only by default);
+ *   5. for notifications, the recipient's STOP;
+ *   6. per-number limits (resend gap, daily caps), claimed with one conditional
+ *      update (claimSend), so parallel requests cannot pass them and they do
+ *      not depend on the delivery log. A send Meta refused is given back.
  * The rules themselves are in messagingApiRules.js (pure, tested). A code is
  * stored only as a hash and is never logged or returned.
  */
 const axios = require('axios');
-const { Clients, MetaWhatsappTemplates, MessagingApiMessages, MessagingApiOtps } = require('../models');
+const { Clients, MetaWhatsappTemplates, MessagingApiMessages, MessagingApiOtps, MessagingApiNumberLimits } = require('../models');
 const { runAsSystem } = require('./tenantContext');
 const { tenantCanSend } = require('./lifecycle');
 const tenantSender = require('./tenantSender');
@@ -57,8 +60,41 @@ async function templateRow(sender, name, language, purpose) {
   return row;
 }
 
-async function countToday(type, key, now) {
-  return MessagingApiMessages.countDocuments({ type, phone_key: key, status: 'sent', created_at: { $gte: rules.startOfIndiaDay(now) } });
+function requireAllowedCountry(digits) {
+  if (!rules.countryAllowed(digits)) {
+    throw new ApiError(400, 'COUNTRY_NOT_ALLOWED', 'The Messaging API can only send to Indian numbers for now.');
+  }
+}
+
+/**
+ * Takes one send for this number: the daily count and (for codes) the resend
+ * gap move together in one conditional update, so parallel requests cannot
+ * both pass. Returns a function that gives the send back (used when Meta
+ * refused the message, so nothing went out).
+ */
+async function claimSend({ type, key, now, dailyLimit, gapSeconds = 0 }) {
+  const day = rules.indiaDay(now);
+  try {
+    await MessagingApiNumberLimits.updateOne({ type, phone_key: key }, { $setOnInsert: { created_at: now } }, { upsert: true });
+  } catch (error) {
+    if (error.code !== 11000) throw error; // a parallel request created the row
+  }
+  await MessagingApiNumberLimits.updateOne({ type, phone_key: key, $or: [{ day: null }, { day: { $lt: day } }] }, { $set: { day, count: 0 } });
+  const filter = { type, phone_key: key, day, count: { $lt: dailyLimit } };
+  if (gapSeconds > 0) filter.$or = [{ last_sent_at: null }, { last_sent_at: { $lte: new Date(now.getTime() - gapSeconds * 1000) } }];
+  const before = await MessagingApiNumberLimits.findOneAndUpdate(filter, { $inc: { count: 1 }, $set: { last_sent_at: now } }, { new: false, projection: { _id: 0 } }).lean();
+  if (!before) {
+    const row = await MessagingApiNumberLimits.findOne({ type, phone_key: key }, { _id: 0 }).lean();
+    if (row?.day === day && Number(row.count) >= dailyLimit) {
+      throw new ApiError(429, 'DAILY_LIMIT', `This number has reached its daily limit of ${type === 'otp' ? 'codes' : 'notifications'}.`);
+    }
+    const wait = rules.resendWait(row?.last_sent_at, now) || 1;
+    throw new ApiError(429, 'RESEND_TOO_SOON', `Wait ${wait} seconds before sending another code to this number.`, { retry_after_seconds: wait });
+  }
+  return () => MessagingApiNumberLimits.updateOne(
+    { type, phone_key: key, day, last_sent_at: now, count: { $gt: 0 } },
+    { $inc: { count: -1 }, $set: { last_sent_at: before.last_sent_at ?? null } },
+  );
 }
 
 async function logSend({ apiKeyId, type, template, digits, status, reason = null, waMsgId = null }) {
@@ -78,7 +114,10 @@ async function postTemplate(sender, digits, template, components) {
   } catch (error) {
     const metaCode = error.response?.data?.error?.code;
     console.error(`[messaging-api] Meta send failed: ${metaCode || error.message}`);
-    throw new ApiError(502, 'SEND_FAILED', 'WhatsApp could not deliver this message.', { meta_code: metaCode || null });
+    const failed = new ApiError(502, 'SEND_FAILED', 'WhatsApp could not deliver this message.', { meta_code: metaCode || null });
+    // A 4xx from Meta is a refusal: nothing went out.
+    failed.refused = error.response?.status >= 400 && error.response?.status < 500;
+    throw failed;
   }
 }
 
@@ -88,15 +127,10 @@ async function sendOtp({ tenant, apiKey, body, now = new Date() }) {
   if (!digits) throw new ApiError(400, 'INVALID_PHONE', 'to must be the full number with country code, for example 919876543210.');
   const sender = await senderFor(tenant, body?.phone_number_id);
   await requireWorkspaceMaySend(tenant);
+  requireAllowedCountry(digits);
   const template = await templateRow(sender, body?.template, body?.language, 'otp');
   const key = rules.phoneKey(digits);
-
-  const last = await MessagingApiOtps.findOne({ phone_key: key }, { _id: 0, sent_at: 1 }).sort({ sent_at: -1 }).lean();
-  const wait = rules.resendWait(last?.sent_at, now);
-  if (wait > 0) throw new ApiError(429, 'RESEND_TOO_SOON', `Wait ${wait} seconds before sending another code to this number.`, { retry_after_seconds: wait });
-  if ((await countToday('otp', key, now)) >= rules.OTP_DAILY_LIMIT_PER_NUMBER) {
-    throw new ApiError(429, 'DAILY_LIMIT', 'This number has reached its daily limit of codes.');
-  }
+  const giveBack = await claimSend({ type: 'otp', key, now, dailyLimit: rules.OTP_DAILY_LIMIT_PER_NUMBER, gapSeconds: rules.OTP_RESEND_SECONDS });
 
   const code = rules.generateCode();
   const [row] = await MessagingApiOtps.create([{ api_key_id: apiKey.id, phone_key: key, code_hash: 'pending', status: 'sending', expires_at: new Date(now.getTime() + rules.OTP_TTL_SECONDS * 1000), sent_at: now }]);
@@ -112,6 +146,7 @@ async function sendOtp({ tenant, apiKey, body, now = new Date() }) {
     await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'sent', waMsgId });
   } catch (error) {
     await MessagingApiOtps.updateOne({ id: row.id }, { $set: { status: 'failed', code_hash: '' } });
+    if (error.refused) await giveBack();
     await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR' });
     throw error;
   }
@@ -155,6 +190,7 @@ async function sendNotification({ tenant, apiKey, body, now = new Date() }) {
   const digits = rules.normalisePhone(body?.to);
   if (!digits) throw new ApiError(400, 'INVALID_PHONE', 'to must be the full number with country code, for example 919876543210.');
   const parameters = rules.cleanParameters(body?.parameters);
+  requireAllowedCountry(digits);
   const sender = await senderFor(tenant, body?.phone_number_id);
   await requireWorkspaceMaySend(tenant);
   const template = await templateRow(sender, body?.template, body?.language, 'notification');
@@ -165,14 +201,13 @@ async function sendNotification({ tenant, apiKey, body, now = new Date() }) {
     await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'refused', reason: 'RECIPIENT_OPTED_OUT' });
     throw new ApiError(403, 'RECIPIENT_OPTED_OUT', 'This number asked us to stop. Nothing was sent.');
   }
-  if ((await countToday('notification', key, now)) >= rules.NOTIFICATION_DAILY_LIMIT_PER_NUMBER) {
-    throw new ApiError(429, 'DAILY_LIMIT', 'This number has reached its daily limit of notifications.');
-  }
+  const giveBack = await claimSend({ type: 'notification', key, now, dailyLimit: rules.NOTIFICATION_DAILY_LIMIT_PER_NUMBER });
   try {
     const waMsgId = await postTemplate(sender, digits, template, parameters.length ? [{ type: 'body', parameters: parameters.map((text) => ({ type: 'text', text })) }] : []);
     await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'sent', waMsgId });
     return { status: 'sent', message_id: waMsgId };
   } catch (error) {
+    if (error.refused) await giveBack();
     await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR' });
     throw error;
   }

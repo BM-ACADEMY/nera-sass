@@ -14,11 +14,15 @@ test('Messaging API rules', async (t) => {
   });
   await t.test('R3. Codes are 6 digits and hash only the exact workspace, request, number and code', () => {
     for (let i = 0; i < 200; i += 1) assert.match(r.generateCode(), /^\d{6}$/);
-    const base = { tenantId: 1, requestId: 7, digits: '919876543210', code: '123456' };
+    const base = { tenantId: 1, requestId: 7, digits: '919876543210', code: '123456', secret: 'test-secret' };
     const h = r.hashCode(base);
     assert.strictEqual(r.codesMatch(h, r.hashCode(base)), true);
     for (const change of [{ tenantId: 2 }, { requestId: 8 }, { digits: '919876543211' }, { code: '123457' }]) assert.strictEqual(r.codesMatch(h, r.hashCode({ ...base, ...change })), false);
     assert.strictEqual(r.codesMatch('', ''), false);
+    // Keyed: another server secret gives another hash; no secret, no hash.
+    assert.strictEqual(r.codesMatch(h, r.hashCode({ ...base, secret: 'other-secret' })), false);
+    assert.notStrictEqual(h, require('crypto').createHash('sha256').update('1:7:919876543210:123456').digest('hex'));
+    assert.throws(() => r.hashCode({ ...base, secret: '' }), (e) => e.code === 'SERVER_CONFIG');
   });
   await t.test('R4. Codes need an approved AUTHENTICATION template; notifications an approved UTILITY one; marketing is refused', () => {
     const row = (category, status = 'APPROVED') => ({ category, status });
@@ -55,6 +59,15 @@ test('Messaging API rules', async (t) => {
   await t.test('R8. The daily limit counts from midnight India time', () => {
     assert.strictEqual(r.startOfIndiaDay(new Date('2026-12-07T10:00:00Z')).toISOString(), '2026-12-06T18:30:00.000Z');
     assert.strictEqual(r.startOfIndiaDay(new Date('2026-12-07T19:00:00Z')).toISOString(), '2026-12-07T18:30:00.000Z');
+  });
+  await t.test('R10. India only by default; the whole number keys the limits', () => {
+    delete process.env.MESSAGING_API_COUNTRY_CODES;
+    assert.strictEqual(r.countryAllowed('919876543210'), true);
+    for (const foreign of ['14155550100', '447700900123', '9198765']) assert.strictEqual(r.countryAllowed(foreign), false, foreign);
+    assert.strictEqual(r.countryAllowed('14155550100', ['91', '1']), true);
+    assert.notStrictEqual(r.phoneKey('919876543210'), r.phoneKey('19876543210'));
+    assert.strictEqual(r.indiaDay(new Date('2026-12-07T18:29:00Z')), '2026-12-07');
+    assert.strictEqual(r.indiaDay(new Date('2026-12-07T18:30:00Z')), '2026-12-08');
   });
   await t.test('R9. Limits match the sprint rules', () => {
     assert.deepStrictEqual([r.OTP_DIGITS, r.OTP_TTL_SECONDS, r.OTP_MAX_ATTEMPTS, r.OTP_RESEND_SECONDS], [6, 300, 3, 30]);

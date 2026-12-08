@@ -49,6 +49,7 @@ module.exports = {
   ApiKeys: require('./ApiKeys'),
   MessagingApiMessages: require('./MessagingApiMessages'),
   MessagingApiOtps: require('./MessagingApiOtps'),
+  MessagingApiNumberLimits: require('./MessagingApiNumberLimits'),
   BacklinkTrackerHistory: require('./BacklinkTrackerHistory'),
   BillingAlerts: require('./BillingAlerts'),
   BillingOrders: require('./BillingOrders'),

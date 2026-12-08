@@ -1,0 +1,228 @@
+/**
+ * Messaging API routes (PR #71 review fixes): one test per route.
+ *   POST /api/v1/otp/send         approved number and template, India only,
+ *                                 resend gap and daily cap hold under parallel
+ *                                 requests and without the delivery log,
+ *                                 keyed hash, refused sends given back
+ *   POST /api/v1/otp/verify       3 tries, expiry, single use, own workspace only
+ *   POST /api/v1/notifications    utility only, STOP respected, daily cap
+ * In-memory MongoDB; Meta's API is stubbed (axios.post), nothing is sent.
+ */
+const test = require('node:test');
+const assert = require('node:assert');
+const crypto = require('crypto');
+const request = require('supertest');
+const axios = require('axios');
+const { startTestDb, stopTestDb, clearCollections, makeToken } = require('./setup');
+
+let app;
+const realPost = axios.post;
+let calls = [];
+let metaFails = null; // an HTTP status makes Meta refuse
+
+const SENDER_A = '111111111111111';
+const SENDER_B = '222222222222222';
+const TO = '919876543210';
+
+test.before(async () => {
+  process.env.NERA_NO_AUTOSTART = 'true';
+  process.env.JOBS_ENABLED = 'false';
+  process.env.AUTH_RATE_LIMIT = 'off';
+  process.env.MFA_ENFORCED = 'false';
+  await startTestDb();
+  ({ app } = require('../server'));
+  axios.post = async (url, body, opts) => {
+    if (!String(url).includes('graph.facebook.com')) return realPost(url, body, opts);
+    calls.push({ url, body, opts });
+    if (metaFails) {
+      const error = new Error('Request failed');
+      error.response = { status: metaFails, data: { error: { code: 132001, message: 'Template does not exist' } } };
+      throw error;
+    }
+    return { data: { messages: [{ id: `wamid.TEST${calls.length}` }] } };
+  };
+});
+
+test.after(async () => {
+  axios.post = realPost;
+  await stopTestDb();
+});
+
+test.beforeEach(async () => {
+  await clearCollections();
+  require('../services/apiKeys').resetRateLimits();
+  calls = [];
+  metaFails = null;
+  delete process.env.MESSAGING_API_COUNTRY_CODES;
+});
+
+let seq = 0;
+async function setup() {
+  const models = require('../models');
+  const { Users, Tenants, Clients, MetaWhatsappTemplates, MessagingApiNumberLimits } = models;
+  const { runAsSystem, runAsTenant } = require('../services/tenantContext');
+  const sys = (fn) => runAsSystem(fn, 'test');
+  const tenant = (id, messagingApi) => sys(() => Tenants.create({
+    id, name: `Workspace ${id}`, status: 'active', language: 'en', timezone: 'Asia/Kolkata', messaging_api: messagingApi,
+  }));
+  const owner = async (tenantId) => (await sys(() => Users.create({
+    email: `owner${++seq}@acme.test`, name: `Owner ${seq}`, password_hash: 'x', is_active: true, token_version: 0, tenant_id: tenantId, role: 'owner',
+  }))).toObject();
+  const brand = (tenantId, phoneNumberId, wabaId) => runAsTenant(tenantId, () => Clients.create({
+    name: `Brand ${phoneNumberId}`, phone_number_id: phoneNumberId, wa_access_token: `token-${tenantId}`, whatsapp_status: 'verified', wa_business_id: wabaId,
+  }));
+  const template = (wabaId, name, category, status = 'APPROVED') => sys(() => MetaWhatsappTemplates.create({
+    template_id: `${wabaId}-${name}`, waba_id: wabaId, name, language: 'en', status, category,
+  }));
+
+  await tenant(1, { enabled: true, approved_phone_number_ids: [SENDER_A] });
+  await tenant(2, { enabled: true, approved_phone_number_ids: [SENDER_B] });
+  await tenant(3, null); // never switched on
+  await brand(1, SENDER_A, 'WABA1');
+  await brand(1, '333333333333333', 'WABA1'); // connected, not approved
+  await brand(2, SENDER_B, 'WABA2');
+  await template('WABA1', 'getnera_otp_code', 'AUTHENTICATION');
+  await template('WABA1', 'order_update', 'UTILITY');
+  await template('WABA1', 'big_sale', 'MARKETING');
+  await template('WABA2', 'getnera_otp_code', 'AUTHENTICATION');
+
+  const keyFor = async (tenantId) => {
+    const res = await request(app).post('/api/api-keys')
+      .set('Authorization', `Bearer ${makeToken(await owner(tenantId))}`)
+      .send({ name: 'Messaging API tests', rate_limit_per_minute: 600 });
+    assert.strictEqual(res.status, 201, JSON.stringify(res.body));
+    return res.body.key;
+  };
+  const keys = { a: await keyFor(1), b: await keyFor(2), off: await keyFor(3) };
+  const post = (path, key, body) => request(app).post(`/api/v1${path}`).set('Authorization', `Bearer ${key}`).send(body);
+  const otp = (key, extra = {}) => post('/otp/send', key, { to: TO, template: 'getnera_otp_code', ...extra });
+  // Moves the resend clock back so the next code is allowed.
+  const age = (tenantId) => runAsTenant(tenantId, () => MessagingApiNumberLimits.updateMany({}, { $set: { last_sent_at: new Date(Date.now() - 31000) } }));
+  const lastCode = () => calls[calls.length - 1].body.template.components[0].parameters[0].text;
+  return { models, sys, runAsTenant, keys, post, otp, age, lastCode };
+}
+
+test('POST /api/v1/otp/send: approved number and template, India only, limits hold under parallel requests', async () => {
+  const { models, runAsTenant, keys, otp, age, lastCode } = await setup();
+  const rules = require('../services/messagingApiRules');
+
+  // Refused before anything is sent.
+  assert.strictEqual((await otp(keys.off)).body.code, 'MESSAGING_API_NOT_ENABLED');
+  assert.strictEqual((await otp(keys.a, { to: '14155550100' })).body.code, 'COUNTRY_NOT_ALLOWED');
+  assert.strictEqual((await otp(keys.a, { template: 'order_update' })).body.code, 'TEMPLATE_NOT_ALLOWED');
+  assert.strictEqual((await otp(keys.a, { phone_number_id: '333333333333333' })).body.code, 'SENDER_NOT_APPROVED');
+  assert.strictEqual(calls.length, 0);
+
+  // Sent from the approved number with the authentication template.
+  const ok = await otp(keys.a);
+  assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
+  assert.ok(ok.body.request_id);
+  assert.strictEqual(calls.length, 1);
+  assert.ok(calls[0].url.endsWith(`/${SENDER_A}/messages`));
+  assert.strictEqual(calls[0].body.template.name, 'getnera_otp_code');
+  const code = lastCode();
+  assert.match(code, /^\d{6}$/);
+  assert.ok(!JSON.stringify(ok.body).includes(code), 'code never returned');
+
+  // Keyed hash: not the plain SHA-256 of the same parts.
+  const row = await runAsTenant(1, () => models.MessagingApiOtps.findOne({ id: ok.body.request_id }).lean());
+  const plain = crypto.createHash('sha256').update(`1:${ok.body.request_id}:${TO}:${code}`).digest('hex');
+  assert.notStrictEqual(row.code_hash, plain);
+  assert.ok(!JSON.stringify(row).includes(code));
+
+  // Resend gap: refused with the wait, nothing sent.
+  const early = await otp(keys.a);
+  assert.strictEqual(early.status, 429);
+  assert.strictEqual(early.body.code, 'RESEND_TOO_SOON');
+  assert.ok(early.body.retry_after_seconds > 0);
+  assert.strictEqual(calls.length, 1);
+
+  // Parallel requests: exactly one gets through.
+  await age(1);
+  const burst = await Promise.all(Array.from({ length: 5 }, () => otp(keys.a)));
+  assert.strictEqual(burst.filter((r) => r.status === 200).length, 1, burst.map((r) => r.status).join(','));
+  assert.strictEqual(burst.filter((r) => r.status === 429).length, 4);
+  assert.strictEqual(calls.length, 2);
+
+  // Meta refuses: 502, and the send is given back (can retry at once).
+  await age(1);
+  metaFails = 400;
+  assert.strictEqual((await otp(keys.a)).status, 502);
+  metaFails = null;
+  assert.strictEqual((await otp(keys.a)).status, 200);
+
+  // The daily cap holds even when the delivery log cannot be written.
+  const realCreate = models.MessagingApiMessages.create;
+  models.MessagingApiMessages.create = async () => { throw new Error('log down'); };
+  try {
+    for (let sent = 3; sent < rules.OTP_DAILY_LIMIT_PER_NUMBER; sent += 1) {
+      await age(1);
+      assert.strictEqual((await otp(keys.a)).status, 200);
+    }
+    await age(1);
+    const capped = await otp(keys.a);
+    assert.strictEqual(capped.status, 429);
+    assert.strictEqual(capped.body.code, 'DAILY_LIMIT');
+  } finally {
+    models.MessagingApiMessages.create = realCreate;
+  }
+  // The cap is per workspace.
+  assert.strictEqual((await otp(keys.b)).status, 200);
+});
+
+test('POST /api/v1/otp/verify: 3 tries, expiry, single use, own workspace only', async () => {
+  const { models, runAsTenant, keys, post, otp, age, lastCode } = await setup();
+  const verify = (key, body) => post('/otp/verify', key, { to: TO, ...body });
+
+  let sent = await otp(keys.a);
+  let code = lastCode();
+  const wrong = code === '000000' ? '111111' : '000000';
+  assert.deepStrictEqual((await verify(keys.a, { request_id: sent.body.request_id, code: wrong })).body.attempts_left, 2);
+  assert.deepStrictEqual((await verify(keys.a, { request_id: sent.body.request_id, code: wrong })).body.attempts_left, 1);
+  assert.deepStrictEqual((await verify(keys.a, { request_id: sent.body.request_id, code: wrong })).body.attempts_left, 0);
+  assert.strictEqual((await verify(keys.a, { request_id: sent.body.request_id, code })).status, 404);
+
+  await age(1);
+  sent = await otp(keys.a);
+  code = lastCode();
+  // Another workspace cannot use it.
+  assert.strictEqual((await verify(keys.b, { request_id: sent.body.request_id, code })).status, 404);
+  assert.deepStrictEqual((await verify(keys.a, { request_id: sent.body.request_id, code })).body, { verified: true });
+  assert.strictEqual((await verify(keys.a, { request_id: sent.body.request_id, code })).status, 404);
+
+  await age(1);
+  sent = await otp(keys.a);
+  code = lastCode();
+  await runAsTenant(1, () => models.MessagingApiOtps.updateOne({ id: sent.body.request_id }, { $set: { expires_at: new Date(Date.now() - 1000) } }));
+  const expired = await verify(keys.a, { request_id: sent.body.request_id, code });
+  assert.strictEqual(expired.status, 410);
+  assert.strictEqual(expired.body.code, 'OTP_EXPIRED');
+
+  assert.strictEqual((await verify(keys.a, { request_id: sent.body.request_id, code: '12ab' })).status, 400);
+});
+
+test('POST /api/v1/notifications: utility only, STOP respected, daily cap', async () => {
+  const { runAsTenant, keys, post } = await setup();
+  const rules = require('../services/messagingApiRules');
+  const notify = (key, extra = {}) => post('/notifications', key, { to: TO, template: 'order_update', parameters: ['Order 42', 'shipped'], ...extra });
+
+  assert.strictEqual((await notify(keys.a, { template: 'big_sale' })).body.code, 'TEMPLATE_NOT_ALLOWED');
+  assert.strictEqual((await notify(keys.a, { to: '447700900123' })).body.code, 'COUNTRY_NOT_ALLOWED');
+
+  const ok = await notify(keys.a);
+  assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
+  assert.strictEqual(ok.body.status, 'sent');
+  assert.deepStrictEqual(calls[0].body.template.components[0].parameters.map((p) => p.text), ['Order 42', 'shipped']);
+
+  for (let i = 1; i < rules.NOTIFICATION_DAILY_LIMIT_PER_NUMBER; i += 1) assert.strictEqual((await notify(keys.a)).status, 200);
+  const capped = await notify(keys.a);
+  assert.strictEqual(capped.status, 429);
+  assert.strictEqual(capped.body.code, 'DAILY_LIMIT');
+
+  // A number that sent STOP gets nothing.
+  const consent = require('../services/consent');
+  await runAsTenant(1, () => consent.recordOptOut({ phone: '918888877777', source: 'inbound_keyword', text: 'STOP' }));
+  const stopped = await notify(keys.a, { to: '918888877777' });
+  assert.strictEqual(stopped.status, 403);
+  assert.strictEqual(stopped.body.code, 'RECIPIENT_OPTED_OUT');
+});
