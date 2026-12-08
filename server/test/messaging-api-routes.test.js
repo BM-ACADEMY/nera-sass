@@ -79,7 +79,8 @@ async function setup() {
   await tenant(2, { enabled: true, approved_phone_number_ids: [SENDER_B] });
   await tenant(3, null); // never switched on
   await brand(1, SENDER_A, 'WABA1');
-  await brand(1, '333333333333333', 'WABA1'); // connected, not approved
+  // One brand per workspace (clients is unique on tenant_id). An unlisted
+  // number (333…) is refused by the switch before any brand lookup.
   await brand(2, SENDER_B, 'WABA2');
   await template('WABA1', 'getnera_otp_code', 'AUTHENTICATION');
   await template('WABA1', 'order_update', 'UTILITY');
