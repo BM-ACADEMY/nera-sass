@@ -178,12 +178,12 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - [ ] Check the Afra AI Brain text and FAQs for any "8 AM" or "9 AM" wording
 
 ### Google Calendar verification (#452, status 8 Dec 2026)
-- Owner: Aakash · Due: waiting on Google (review takes a few weeks) · Priority: High
-- Status: WAITING ON GOOGLE. Connecting Google works and the Calendar page shows Connected with booking rules saved. The `calendar.events` scope is declared and the demo video is recorded; the verification request is submitted on 8 Dec.
-- [ ] Before submitting: consent screen has the real Getnera privacy policy and terms links and a company support email
-- [ ] Record the submission date and every Google reply here
-- [ ] Test the BM Academy fix (AI used the wrong date and handed over; new rule books directly from the Calendar booking rules) and note the result
-- [ ] Check the unverified-app user limit (about 100) is not reached before approval
+- Owner: Aakash · Due: 2026-12-22 (check Google status; the decision itself is expected in a few weeks, about early January 2027, an estimate) · Priority: High
+- Status: WAITING ON GOOGLE. Connecting Google works and the Calendar page shows Connected with booking rules saved. The `calendar.events` scope is declared and the demo video is recorded; the verification request is submitted on 2026-12-08.
+- [ ] 2026-12-08 (before submitting): consent screen has the real Getnera privacy policy and terms links and a company support email
+- [ ] 2026-12-08: record the submission date; then add every Google reply here with its date
+- [ ] 2026-12-09: test the BM Academy fix (AI used the wrong date and handed over; new rule books directly from the Calendar booking rules) and note the result
+- [ ] 2026-12-22: check the unverified-app user limit (about 100) is not reached before approval
 - Until approved: Calendar booking is used only for Afra's own pilots; it is not promoted or demoed to outside customers (Kamar, 8 Dec 2026). Customers see "Google hasn't verified this app" and must click "Go to Getnera (unsafe)".
 
 ### Industry and source tracking
