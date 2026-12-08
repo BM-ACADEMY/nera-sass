@@ -177,6 +177,15 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - [ ] Afra workspace hours: Mon to Sat, 10:00 to 20:00 (Kamar changed End time on 7 Dec)
 - [ ] Check the Afra AI Brain text and FAQs for any "8 AM" or "9 AM" wording
 
+### Google Calendar verification (#452, status 8 Dec 2026)
+- Owner: Aakash · Due: waiting on Google (review takes a few weeks) · Priority: High
+- Status: WAITING ON GOOGLE. Connecting Google works and the Calendar page shows Connected with booking rules saved. The `calendar.events` scope is declared and the demo video is recorded; the verification request is submitted on 8 Dec.
+- [ ] Before submitting: consent screen has the real Getnera privacy policy and terms links and a company support email
+- [ ] Record the submission date and every Google reply here
+- [ ] Test the BM Academy fix (AI used the wrong date and handed over; new rule books directly from the Calendar booking rules) and note the result
+- [ ] Check the unverified-app user limit (about 100) is not reached before approval
+- Until approved: Calendar booking is used only for Afra's own pilots; it is not promoted or demoed to outside customers (Kamar, 8 Dec 2026). Customers see "Google hasn't verified this app" and must click "Go to Getnera (unsafe)".
+
 ### Industry and source tracking
 - Owner: Aakash · Due: 2026-12-11 · Priority: High
 - [x] Staff pick industry, source and ad campaign when creating a workspace (PR #68)
@@ -242,3 +251,4 @@ Target: Rs 4 to 5 lakh a month, profit first. Full numbers and rules: project do
 - 2026-12-07: added the real Messaging API status after Aakash searched main and all branches.
 - 2026-12-07: added "AI demo booking hours" (PR #72, Google Calendar connect).
 - 2026-12-08: added the revenue push (prepaid plans, launch offer, free first month, tracking), Thedal fixes and Thedal tiers from Kamar's marketing and pricing decisions.
+- 2026-12-08: added "Google Calendar verification (#452)" with status waiting on Google.
