@@ -162,6 +162,7 @@ async function verifyOtp({ tenant, body, now = new Date() }) {
   if (!digits || !Number.isInteger(requestId) || !new RegExp(`^\\d{${rules.OTP_DIGITS}}$`).test(code)) {
     throw new ApiError(400, 'INVALID_REQUEST', `Send request_id, to and a ${rules.OTP_DIGITS}-digit code.`);
   }
+  requireAllowedCountry(digits);
   const row = await MessagingApiOtps.findOne({ id: requestId, phone_key: rules.phoneKey(digits) }, { _id: 0 }).lean();
   const check = rules.checkVerify(row, now);
   if (!check.ok) {

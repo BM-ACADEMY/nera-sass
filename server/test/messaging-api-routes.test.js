@@ -200,6 +200,8 @@ test('POST /api/v1/otp/verify: 3 tries, expiry, single use, own workspace only',
   assert.strictEqual(expired.body.code, 'OTP_EXPIRED');
 
   assert.strictEqual((await verify(keys.a, { request_id: sent.body.request_id, code: '12ab' })).status, 400);
+  // India only on verify too.
+  assert.strictEqual((await verify(keys.a, { request_id: sent.body.request_id, code, to: '14155550100' })).body.code, 'COUNTRY_NOT_ALLOWED');
 });
 
 test('POST /api/v1/notifications: utility only, STOP respected, daily cap', async () => {
