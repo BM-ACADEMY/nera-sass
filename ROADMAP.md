@@ -1,6 +1,6 @@
 # Getnera roadmap
 
-Updated 2026-12-06. Tick a box when done. Dates are targets.
+Updated 2026-12-08. Tick a box when done. Dates are targets.
 
 Getnera is the WhatsApp inbox, CRM and AI reply product. Pilots are free: each
 customer brings their own WhatsApp Business account and pays Meta directly.
@@ -198,6 +198,28 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - [ ] B: request-access form on getnera.in that captures industry and Meta ad source; staff approve with one click and the workspace is created from it
 - [ ] C: full self-signup (email and phone verification, plan and Razorpay payment, capped trial, no WhatsApp sending until Meta onboarding is done, staff can pause any account). Depends on Meta App Review and Embedded Signup above. Build it behind a switch and turn it on only after about 10 paying customers.
 
+### Revenue push: prepaid plans, launch offer, tracking (decided by Kamar, 8 Dec 2026)
+Target: Rs 4 to 5 lakh a month, profit first. Full numbers and rules: project docs `marketing-revenue-target-4-5L-v1` and `marketing-decision-log`.
+- Owner: Aakash (billing, review), Snega (screens, tracking) · Due: 2026-12-18 unless shown · Priority: High
+- [ ] Prepaid plans on the billing page, WhatsApp and Complete only: 3 months 5% off, 6 months 10% off, 12 months pay for 10 (Razorpay). No prepaid discount for Desk or Messaging API (would fall below the Rs 799 floor). Not stacked with the launch offer. A mid-period upgrade still pays the price difference. This is payment work: careful review and a real small-payment test before release.
+- [ ] Launch offer: WhatsApp at Rs 1,499 for 6 months prepaid, first 50 customers only, with a counter that stops it at 50. Goes live only after the real AI cost per reply is checked.
+- [ ] Messaging API: first month free on Starter for the first 20 waitlist customers (a coupon with a cap of 20). Opens only after Meta approves and PR #71 is tested.
+- [ ] Billing and landing pages show Complete first (marked as recommended), list price crossed out when an offer applies
+- [ ] Meta pixel and conversion tracking, plus a Click-to-WhatsApp demo landing page (Snega) · Due: 2026-12-11
+- [ ] Weekly numbers for the 30-day plan: leads, demos, paying customers and cost per lead by source and campaign (feeds the owner panel above) · Due: 2026-12-15
+- [ ] Check the real AI cost per reply from the Gemini bill (profit figures assume Rs 0.30) · Due: 2026-12-10
+- [ ] Demo and onboarding owners: one named sales person and one named developer (Kamar to name; Aakash assigns the developer)
+- [ ] Watch the Meta App Review result for the Messaging API (submitted by Kamar, expected about 14 to 15 Dec) and then open outside customers
+
+### Thedal (repo BM-ACADEMY/leados-app; sold only through getnera.in)
+- Owner: Aakash · Priority: High
+- [ ] Merge, deploy and test leados-app PR #279 (Monthly PDF Report blank page) and PR #280 (Content Factory blog hardening) on Velai Vaaippu · Due: 2026-12-09
+- [ ] Send the `[Thedal]` server log line for the failed blog generation on 7 Dec (POST /api/thedal/content/10/generate-blog) and check OPENROUTER_API_KEY and credit · Due: 2026-12-09
+- [ ] Rank Drop Alert shows greyed out because of the client's plan; enable it on Velai Vaaippu's plan if Karthika needs it
+- [ ] Give Kamar the cost per keyword check (SERP provider) and per blog draft · Due: 2026-12-10
+- [ ] Thedal plan tiers in `thedal_plans`: Basic Rs 1,999, Growth Rs 3,999, Pro Rs 7,999 with keyword and draft limits (proposal: 10 / 30 / 100 keywords, 2 / 8 / 20 drafts); each tier must keep at least 50% margin once costs are known; Nera Complete keeps Thedal Basic · Due: 2026-12-15
+- [ ] No paid ads for Thedal until the fixes are deployed and one real case study exists
+
 ### Parked until after the pilot
 - Owner: Kamar to decide · Priority: Low
 - [ ] Voice note to text for the AI Brain (about 3 days; adds model cost; decide after the pilot)
@@ -219,3 +241,4 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - 2026-12-06: added the sprint rule ("How sprints use this roadmap") and a Parked section (voice notes, wallet GST).
 - 2026-12-07: added the real Messaging API status after Aakash searched main and all branches.
 - 2026-12-07: added "AI demo booking hours" (PR #72, Google Calendar connect).
+- 2026-12-08: added the revenue push (prepaid plans, launch offer, free first month, tracking), Thedal fixes and Thedal tiers from Kamar's marketing and pricing decisions.
