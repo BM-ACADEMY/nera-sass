@@ -4,6 +4,7 @@ import { FiMessageSquare, FiFileText, FiSend, FiMail, FiCheckCircle, FiAlertTria
 import { FaWhatsapp } from 'react-icons/fa';
 import { api } from '../../services/api.js';
 import { connectWhatsApp } from '../settings/settingsPolicy.js';
+import { launchMetaEmbeddedSignup } from '../../utils/metaEmbeddedSignup.js';
 import BusinessProfileCard from './BusinessProfileCard.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,23 @@ const WhatsAppNumberPage = () => {
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [signupConfig, setSignupConfig] = useState(null);
+  const [connecting, setConnecting] = useState(false);
+  const [connectError, setConnectError] = useState(null);
+
+  // Embedded Signup: Meta window -> server checks and stores the customer's own token.
+  const startConnect = async () => {
+    setConnecting(true);
+    setConnectError(null);
+    try {
+      const result = await launchMetaEmbeddedSignup(signupConfig);
+      await api.completeMetaEmbeddedSignup(data.brand_id, result);
+      await load();
+    } catch (err) {
+      setConnectError(err?.message || 'Could not connect WhatsApp');
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   const load = async () => {
     try {
@@ -93,8 +111,11 @@ const WhatsAppNumberPage = () => {
             if (!connect.visible) return null;
             return (
               <div className="mt-2 flex flex-col items-center gap-1.5">
-                <Button disabled={!connect.enabled} title={connect.reason || ''}><FiLink /> Connect WhatsApp</Button>
+                <Button disabled={!connect.enabled || connecting || !data.brand_id} title={connect.reason || ''} onClick={startConnect}>
+                  <FiLink /> {connecting ? 'Connecting…' : 'Connect WhatsApp'}
+                </Button>
                 {!connect.enabled && signupConfig && <p className="max-w-sm text-xs text-muted-foreground">{connect.reason}</p>}
+                {connectError && <p className="max-w-sm text-xs text-red-600">{connectError}</p>}
               </div>
             );
           })()}

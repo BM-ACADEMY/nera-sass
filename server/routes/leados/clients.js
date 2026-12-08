@@ -8,6 +8,7 @@ const { sanitizeClient } = require('../../services/clientSecrets');
 const { requirePermission, can } = require('../../services/permissions');
 const audit = require('../../services/audit');
 const { normalizeWebsite } = require('../../utils/website');
+const embeddedSignup = require('../../services/embeddedSignup');
 
 // 409 for a number already connected to another brand or workspace.
 const sendPhoneInUse = (res, error) => res.status(409).json({ error: error.message, code: error.code });
@@ -47,22 +48,53 @@ const {
 // ══════════════════════════════════════════════════════════
 // CLIENTS
 // ══════════════════════════════════════════════════════════
-// Embedded Signup is paused until the secure, customer-owned flow (Task 1B)
-// exists. The legacy completion verified the customer's account with the
-// platform's own Meta token, which must not be used; the config therefore
-// reports signup as unavailable so the app never starts it, and the
-// completion route refuses without calling Meta or changing anything.
-const SECURE_SIGNUP_PENDING = {
-  error: 'WhatsApp connection is temporarily unavailable while secure account connection is being set up.',
-  code: 'SECURE_SIGNUP_PENDING',
-};
-
+// Embedded Signup: the customer connects their own WhatsApp Business account
+// with their own token (services/embeddedSignup.js). Off until NERA_ES_APP_ID,
+// NERA_ES_APP_SECRET and NERA_ES_CONFIG_ID are set; the platform's Meta token
+// is never used here.
 app.get('/api/meta/embedded-signup/config', auth, (req, res) => {
-  res.json({ enabled: false, reason: SECURE_SIGNUP_PENDING.code, message: SECURE_SIGNUP_PENDING.error });
+  const cfg = embeddedSignup.signupConfig();
+  if (!cfg.enabled) return res.json({ enabled: false, reason: cfg.reason, message: 'WhatsApp connection is temporarily unavailable while secure account connection is being set up.' });
+  return res.json(cfg);
 });
 
-app.post('/api/clients/:id/meta-embedded-signup/complete', auth, requirePermission('whatsapp.manage'), (req, res) => {
-  res.status(503).json(SECURE_SIGNUP_PENDING);
+app.post('/api/clients/:id/meta-embedded-signup/complete', auth, requirePermission('whatsapp.manage'), async (req, res) => {
+  // Off (env not set): refuse before reading or changing anything.
+  if (!embeddedSignup.signupConfig().enabled) {
+    return res.status(503).json({ error: 'WhatsApp connection is temporarily unavailable while secure account connection is being set up.', code: 'SECURE_SIGNUP_PENDING' });
+  }
+  try {
+    // The caller's own workspace only (tenant-scoped model).
+    const existing = await Clients.findOne({ id: Number(req.params.id) }, { _id: 0, id: 1, phone_number_id: 1 }).lean();
+    if (!existing) return res.status(404).json({ error: 'Brand profile not found' });
+    if (existing.phone_number_id) {
+      return res.status(409).json({ error: 'A WhatsApp number is already connected to this workspace. Contact support to change it.', code: 'ALREADY_CONNECTED' });
+    }
+    const result = await embeddedSignup.connectCustomerWaba({
+      input: req.body || {},
+      http: axios,
+      assertAvailable: (phoneId) => assertPhoneNumberAvailable(phoneId, { exceptClientId: existing.id }),
+    });
+    await Clients.updateOne({ id: existing.id }, { $set: result.update });
+    await audit.record(audit.EVENTS.WHATSAPP_CONNECTED, {
+      tenantId: req.identity.tenantId, req, targetType: 'client', targetId: existing.id,
+      summary: 'Connected WhatsApp with Embedded Signup',
+      meta: { phone_number_id: result.update.phone_number_id, waba_id: result.update.wa_business_id, steps: result.log },
+    });
+    return res.json({
+      connected: true,
+      status: result.update.whatsapp_status,
+      display_phone_number: result.phone.display_phone_number,
+      verified_name: result.phone.verified_name,
+      webhook_subscribed: result.update.whatsapp_webhook_subscribed,
+      error: result.update.whatsapp_verification_error,
+    });
+  } catch (error) {
+    if (error && error.code === 'PHONE_NUMBER_IN_USE') return sendPhoneInUse(res, error);
+    if (error instanceof embeddedSignup.SignupError) return res.status(error.status).json({ error: error.message, code: error.code });
+    console.error('[embedded-signup]', error && error.message);
+    return res.status(500).json({ error: 'Could not connect WhatsApp. Please try again.' });
+  }
 });
 
 // The WhatsApp profile photo is admin-only (admin panel: POST /api/admin/tenants/:id/whatsapp-profile/photo).

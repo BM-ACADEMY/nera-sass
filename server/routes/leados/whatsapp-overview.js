@@ -19,7 +19,7 @@ module.exports = function registerWhatsappOverviewRoutes(app, ctx) {
         _id: 0, id: 1, name: 1, phone_number_id: 1, wa_business_id: 1, whatsapp_number: 1, whatsapp_status: 1,
         whatsapp_verified_at: 1, whatsapp_verification_error: 1, whatsapp_webhook_subscribed: 1, whatsapp_webhook_error: 1, wa_token_last4: 1,
       }).lean();
-      const base = { can_manage: can(req.identity, 'whatsapp.manage'), brand_name: brand?.name || null };
+      const base = { can_manage: can(req.identity, 'whatsapp.manage'), brand_name: brand?.name || null, brand_id: brand?.id ?? null };
       if (!brand?.phone_number_id) return res.json({ ...base, connected: false });
 
       // The inventory is platform data; read only this brand's own number and WABA.

@@ -88,6 +88,11 @@ module.exports = defineModel('clients', {
   whatsapp_verification_error: { type: String },
   whatsapp_webhook_subscribed: { type: Boolean },
   whatsapp_webhook_error: { type: String },
+  // Embedded Signup (services/embeddedSignup.js): how and through which Meta app
+  // the number was connected; the two-step PIN set at registration (encrypted).
+  wa_connection_source: { type: String },
+  wa_meta_app_id: { type: String },
+  wa_two_step_pin_enc: { type: String },
   brand_tag: { type: String },
   brand_voice: { type: String },
   industry: { type: String },
