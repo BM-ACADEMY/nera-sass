@@ -26,6 +26,19 @@ const { localToDate: toDate } = require('./appointmentRules');
 
 const formatTime = (value, timeZone) => new Date(value).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' });
 
+/**
+ * The reply to give when the proposed time is outside the saved working hours,
+ * or null when it is inside. Pure. Used whether or not Google Calendar is
+ * connected, so the hours hold even while meetings are only being noted for
+ * the team.
+ */
+function outsideHoursReply(start, booking) {
+  const minutes = Number(booking?.settings?.meeting_minutes) || 30;
+  const end = new Date(start.getTime() + minutes * 60000);
+  if (googleCalendar.withinWorkingHours(start, end, booking.settings)) return null;
+  return `Meetings can be booked ${booking.working_hours}. Please share a date and time within these hours.`;
+}
+
 /** Booking facts for the prompt; never throws. */
 async function context(lead) {
   const booking = await googleCalendar.getBookingContext();
@@ -78,6 +91,13 @@ async function apply({ lead, meeting, booking, brandName }) {
   // booking: keep its own reply instead of confirming again.
   if (lead.booking_status === 'confirmed' && lead.call_booked_at && Math.abs(new Date(lead.call_booked_at) - start) < 60000) return null;
 
+  // Outside the working hours is refused with or without a connected calendar.
+  const outside = outsideHoursReply(start, booking);
+  if (outside) {
+    await setLead(lead.id, { booking_status: 'outside_working_hours' });
+    return { reply: outside };
+  }
+
   // No calendar (or booking off): note the time for the team instead.
   if (!booking.enabled) {
     await setLead(lead.id, { booking_status: 'requested', meeting_requested_for: start });
@@ -128,4 +148,4 @@ async function apply({ lead, meeting, booking, brandName }) {
   }
 }
 
-module.exports = { cleanMeeting, toDate, context, apply };
+module.exports = { cleanMeeting, toDate, context, apply, outsideHoursReply };
