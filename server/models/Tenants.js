@@ -23,6 +23,8 @@ module.exports = defineModel('tenants', {
   // WhatsApp copies of customer notices (plan N4). Set only at signup:
   // { opted_in, number, opted_in_at, source, text, opted_out_at }.
   alerts_whatsapp: { type: Mixed, default: null },
+  // Messaging API switch (services/messagingApiGate.js): off unless staff turn it on.
+  messaging_api: { type: Mixed, default: null },
   // Staff send pause: the workspace still signs in and reads its data, but no
   // WhatsApp message of any kind is sent until staff resume it.
   sending_paused: { type: Boolean, default: false },

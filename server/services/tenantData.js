@@ -26,7 +26,7 @@ const KEEP_ON_DELETE = new Set(['audit_events']);
 
 // Left out of exports: signed-in sessions and API keys are security records
 // (session and key hashes, devices), not workspace data.
-const SKIP_ON_EXPORT = new Set(['user_sessions', 'api_keys']);
+const SKIP_ON_EXPORT = new Set(['user_sessions', 'api_keys', 'messaging_api_otps', 'messaging_api_number_limits']);
 
 const scopedModels = () => [...TENANT_SCOPED.keys()]
   .map((collection) => [collection, mongoose.models[collection]])

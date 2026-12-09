@@ -60,6 +60,11 @@ const TENANT_SCOPED = new Map([
   ['lead_tags', {}],
   // Getnera API keys (hash only; the key itself is shown once)
   ['api_keys', {}],
+  // Messaging API sends and codes (hash only, no message text)
+  ['messaging_api_otps', {}],
+  ['messaging_api_messages', {}],
+  // Per-number Messaging API limits (resend gap, daily counts)
+  ['messaging_api_number_limits', {}],
   // Lead labels (Leads page, campaign audiences) and which lead carries which.
   ['lead_labels', {}],
   ['lead_label_links', {}],
