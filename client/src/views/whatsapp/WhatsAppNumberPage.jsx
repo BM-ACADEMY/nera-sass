@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiMessageSquare, FiFileText, FiSend, FiMail, FiCheckCircle, FiAlertTriangle, FiClock, FiRefreshCw, FiShield, FiLink } from 'react-icons/fi';
+import { FiMessageSquare, FiFileText, FiSend, FiMail, FiCheckCircle, FiAlertTriangle, FiClock, FiRefreshCw, FiShield } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { api } from '../../services/api.js';
 import { connectWhatsApp } from '../settings/settingsPolicy.js';
 import { launchMetaEmbeddedSignup } from '../../utils/metaEmbeddedSignup.js';
 import BusinessProfileCard from './BusinessProfileCard.jsx';
-import ConnectGuideDialog, { SetupChecklist } from './ConnectGuideDialog.jsx';
+import { ConnectGuide, SetupChecklist } from './ConnectGuideDialog.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -40,12 +40,10 @@ const WhatsAppNumberPage = () => {
   const [signupConfig, setSignupConfig] = useState(null);
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState(null);
-  const [guideOpen, setGuideOpen] = useState(false);
   const [editRequest, setEditRequest] = useState(0);
 
   // Embedded Signup: Meta window -> server checks and stores the customer's own token.
   const startConnect = async () => {
-    setGuideOpen(false);
     setConnecting(true);
     setConnectError(null);
     try {
@@ -99,32 +97,31 @@ const WhatsAppNumberPage = () => {
   }
 
   if (!data.connected) {
+    // Owners/Admins can connect their own number (Embedded Signup): the page is a step-by-step guide.
+    const connect = connectWhatsApp({ permissions: { manage_whatsapp: data.can_manage }, signupConfig });
+    if (connect.visible && (connect.enabled || !signupConfig)) {
+      return (
+        <div className="p-4 md:p-8">
+          <Card className="px-6 py-10">
+            <ConnectGuide onStart={startConnect} connecting={connecting} disabled={!connect.enabled || !data.brand_id} reason={connect.reason} error={connectError} />
+          </Card>
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            Need help? <a className="underline" href="mailto:support@getnera.in?subject=Connect%20WhatsApp%20for%20my%20workspace">Contact Getnera support</a>
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="p-4 md:p-8">
         <Card className="items-center gap-3 px-6 py-16 text-center">
           <span className="flex size-14 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FaWhatsapp size={28} /></span>
           <div className="text-lg font-bold">No WhatsApp number connected yet</div>
           <p className="max-w-md text-sm text-muted-foreground">
-            The Getnera team connects your WhatsApp Business number to this workspace. Once it is connected you can chat with customers, send templates and run campaigns from here.
+            {connect.visible
+              ? 'Connecting your own number is not available yet. The Getnera team can connect your WhatsApp Business number to this workspace.'
+              : 'Ask your workspace Owner or Admin to connect a WhatsApp number. Once it is connected you can chat with customers, send templates and run campaigns from here.'}
           </p>
           <Button asChild variant="outline"><a href="mailto:support@getnera.in?subject=Connect%20WhatsApp%20for%20my%20workspace"><FiMail /> Contact Getnera support</a></Button>
-          {(() => {
-            // "Connect WhatsApp" (secure customer-owned signup) for Owners/Admins,
-            // disabled until the server reports signup as available.
-            const connect = connectWhatsApp({ permissions: { manage_whatsapp: data.can_manage }, signupConfig });
-            if (!connect.visible) return null;
-            return (
-              <div className="mt-2 flex flex-col items-center gap-1.5">
-                <Button disabled={!connect.enabled || connecting || !data.brand_id} title={connect.reason || ''} onClick={() => setGuideOpen(true)}>
-                  <FiLink /> {connecting ? 'Connecting…' : 'Connect WhatsApp'}
-                </Button>
-                {!connect.enabled && signupConfig && <p className="max-w-sm text-xs text-muted-foreground">{connect.reason}</p>}
-                {connectError && <p className="max-w-sm text-xs text-red-600">{connectError}</p>}
-                {connecting && <p className="max-w-sm text-xs text-muted-foreground">Finish the steps in the Meta window. Keep this page open until it shows Connected.</p>}
-                <ConnectGuideDialog open={guideOpen} onOpenChange={setGuideOpen} onStart={startConnect} />
-              </div>
-            );
-          })()}
         </Card>
       </div>
     );
