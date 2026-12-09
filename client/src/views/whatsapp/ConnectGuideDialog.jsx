@@ -1,5 +1,6 @@
 import { FiCheckCircle, FiSmartphone, FiUser, FiBriefcase, FiClock, FiAlertTriangle, FiLink } from 'react-icons/fi';
 import { Button } from '@/components/ui/button';
+import ConnectSteps from './ConnectSteps.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const NEED = [
@@ -101,7 +102,7 @@ export function SetupChecklist({ profile, templates, onEditProfile, onTemplates 
 /** The empty WhatsApp Number page as a step-by-step guide, with the Connect button at the end. */
 export function ConnectGuide({ onStart, connecting, disabled, reason, error }) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 text-left">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 text-left">
       <div className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-14 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FiLink size={24} /></span>
         <div className="text-xl font-bold">Connect your WhatsApp number</div>
@@ -123,14 +124,7 @@ export function ConnectGuide({ onStart, connecting, disabled, reason, error }) {
 
       <div>
         <div className="mb-3 text-sm font-semibold">2. Steps in the Meta window</div>
-        <ol className="flex flex-col gap-2.5 rounded-xl border bg-card px-4 py-4">
-          {STEPS.map((step, i) => (
-            <li key={step} className="flex gap-3 text-sm">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-green-50 text-xs font-bold text-[#128c7e]">{i + 1}</span>
-              <span className="pt-0.5">{step}</span>
-            </li>
-          ))}
-        </ol>
+        <ConnectSteps />
       </div>
 
       <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-800">
