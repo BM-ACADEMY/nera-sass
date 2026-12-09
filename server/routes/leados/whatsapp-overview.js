@@ -7,11 +7,12 @@ const { MetaWhatsappPhoneNumbers, MetaWhatsappTemplates } = require('../../model
 const { can } = require('../../services/permissions');
 const { runAsSystem } = require('../../services/tenantContext');
 const { inventoryAccessToken } = require('../../services/metaInventoryCredentials');
+const ownNumber = require('../../services/ownWhatsappNumber');
 
 const maskId = (value) => (value ? `•••• ${String(value).slice(-4)}` : null);
 
 module.exports = function registerWhatsappOverviewRoutes(app, ctx) {
-  const { Clients, auth } = ctx;
+  const { Clients, auth, META_GRAPH_VERSION } = ctx;
 
   app.get('/api/whatsapp/overview', auth, async (req, res) => {
     try {
@@ -30,6 +31,12 @@ module.exports = function registerWhatsappOverviewRoutes(app, ctx) {
           : [],
       ]), 'whatsapp-overview');
       const byStatus = Object.fromEntries(counts.map((c) => [c._id, c.n]));
+      // A number the customer connected themselves (Embedded Signup) is not in the
+      // platform inventory: read it live from Meta with the customer's own token.
+      const own = !phone ? await ownNumber.ownTarget(Clients) : null;
+      const live = own ? await ownNumber.fetchLive({ version: META_GRAPH_VERSION, phoneNumberId: own.phoneNumberId, token: own.token }) : null;
+      const liveNumber = live?.number || {};
+      const liveProfile = live?.profile || null;
       return res.json({
         ...base,
         connected: true,
@@ -43,19 +50,22 @@ module.exports = function registerWhatsappOverviewRoutes(app, ctx) {
         // Last four characters only, as on the old Settings > WhatsApp tab.
         credential_last4: brand.wa_token_last4 || null,
         managed_by_platform: Boolean(phone),
+        // 'embedded_signup' when the customer connected their own number.
+        connection_source: own ? 'embedded_signup' : (phone ? 'platform' : null),
         // Owner/admin can edit About, Description, Address, Email and photo
         // (PUT /api/whatsapp/profile) when the number is in the platform inventory.
-        profile_editable: Boolean(phone) && Boolean(inventoryAccessToken()) && base.can_manage,
+        profile_editable: ((Boolean(phone) && Boolean(inventoryAccessToken())) || Boolean(own)) && base.can_manage,
         photo_editable: Boolean(phone) && Boolean(inventoryAccessToken()) && Boolean(process.env.META_APP_ID) && base.can_manage,
         number: {
-          display_phone_number: phone?.display_phone_number || (brand.whatsapp_number ? `+${String(brand.whatsapp_number).replace(/^\+/, '')}` : null),
-          verified_name: phone?.verified_name || null,
+          display_phone_number: phone?.display_phone_number || liveNumber.display_phone_number || (brand.whatsapp_number ? `+${String(brand.whatsapp_number).replace(/^\+/, '')}` : null),
+          verified_name: phone?.verified_name || liveNumber.verified_name || null,
           connection_status: phone?.connection_status || null,
-          quality_rating: phone?.quality_rating || null,
+          quality_rating: phone?.quality_rating || liveNumber.quality_rating || null,
+          name_status: liveNumber.name_status || null,
           verification_status: phone?.verification_status || null,
           phone_number_id: maskId(brand.phone_number_id),
           waba_id: maskId(brand.wa_business_id),
-          last_synced_at: phone?.last_synced_at || null,
+          last_synced_at: phone?.last_synced_at || (live ? new Date() : null),
         },
         profile: phone ? {
           picture_url: phone.profile_picture_url || null,
@@ -65,7 +75,15 @@ module.exports = function registerWhatsappOverviewRoutes(app, ctx) {
           email: phone.profile_email || null,
           websites: phone.profile_websites || [],
           vertical: phone.profile_vertical || null,
-        } : null,
+        } : (liveProfile ? {
+          picture_url: liveProfile.profile_picture_url || null,
+          about: liveProfile.about || null,
+          description: liveProfile.description || null,
+          address: liveProfile.address || null,
+          email: liveProfile.email || null,
+          websites: liveProfile.websites || [],
+          vertical: liveProfile.vertical || null,
+        } : null),
         templates: {
           total: counts.reduce((sum, c) => sum + c.n, 0),
           approved: byStatus.APPROVED || 0,

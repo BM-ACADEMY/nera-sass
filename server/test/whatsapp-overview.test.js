@@ -59,4 +59,34 @@ test('WhatsApp overview', async (t) => {
     const other = await request(app).get('/api/whatsapp/overview').set(bearer(await user(2, 'owner')));
     assert.strictEqual(other.body.connected, false, 'another workspace never sees this number');
   });
+
+  await t.test('W2. A number the customer connected themselves is read live from Meta with their own token and is editable', async () => {
+    const axios = require('axios');
+    const realGet = axios.get;
+    const seen = [];
+    axios.get = async (url, opts) => {
+      seen.push({ url, auth: opts?.headers?.Authorization });
+      if (url.endsWith('/whatsapp_business_profile')) return { data: { data: [{ about: 'Own about', websites: ['https://own.test'] }] } };
+      return { data: { display_phone_number: '+91 93605 12347', verified_name: 'Own Shop', quality_rating: 'GREEN', name_status: 'APPROVED' } };
+    };
+    try {
+      await sys(() => Tenants.create({ id: 3, name: 'Own', status: 'active' }));
+      await runAsTenant(3, () => Clients.create({ name: 'Own Brand', phone_number_id: 'OWN6348', wa_business_id: 'OWNW4301', whatsapp_status: 'verified', wa_connection_source: 'embedded_signup', ...encryptToken('customer-own-token') }));
+      const res = await request(app).get('/api/whatsapp/overview').set(bearer(await user(3, 'owner')));
+      assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+      assert.strictEqual(res.body.connection_source, 'embedded_signup');
+      assert.strictEqual(res.body.managed_by_platform, false);
+      assert.strictEqual(res.body.number.verified_name, 'Own Shop');
+      assert.strictEqual(res.body.number.display_phone_number, '+91 93605 12347');
+      assert.strictEqual(res.body.profile.about, 'Own about');
+      assert.strictEqual(res.body.profile_editable, true);
+      assert.ok(seen.length >= 2 && seen.every((c) => c.auth === 'Bearer customer-own-token'), 'Meta is called with the customer token');
+      assert.ok(!JSON.stringify(res.body).includes('customer-own-token'));
+
+      const member = await request(app).get('/api/whatsapp/overview').set(bearer(await user(3, 'agent')));
+      assert.strictEqual(member.body.profile_editable, false, 'only owners/admins may edit');
+    } finally {
+      axios.get = realGet;
+    }
+  });
 });

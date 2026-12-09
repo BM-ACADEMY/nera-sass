@@ -6,6 +6,7 @@ import { api } from '../../services/api.js';
 import { connectWhatsApp } from '../settings/settingsPolicy.js';
 import { launchMetaEmbeddedSignup } from '../../utils/metaEmbeddedSignup.js';
 import BusinessProfileCard from './BusinessProfileCard.jsx';
+import ConnectGuideDialog, { SetupChecklist } from './ConnectGuideDialog.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -39,9 +40,12 @@ const WhatsAppNumberPage = () => {
   const [signupConfig, setSignupConfig] = useState(null);
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [editRequest, setEditRequest] = useState(0);
 
   // Embedded Signup: Meta window -> server checks and stores the customer's own token.
   const startConnect = async () => {
+    setGuideOpen(false);
     setConnecting(true);
     setConnectError(null);
     try {
@@ -111,11 +115,13 @@ const WhatsAppNumberPage = () => {
             if (!connect.visible) return null;
             return (
               <div className="mt-2 flex flex-col items-center gap-1.5">
-                <Button disabled={!connect.enabled || connecting || !data.brand_id} title={connect.reason || ''} onClick={startConnect}>
+                <Button disabled={!connect.enabled || connecting || !data.brand_id} title={connect.reason || ''} onClick={() => setGuideOpen(true)}>
                   <FiLink /> {connecting ? 'Connecting…' : 'Connect WhatsApp'}
                 </Button>
                 {!connect.enabled && signupConfig && <p className="max-w-sm text-xs text-muted-foreground">{connect.reason}</p>}
                 {connectError && <p className="max-w-sm text-xs text-red-600">{connectError}</p>}
+                {connecting && <p className="max-w-sm text-xs text-muted-foreground">Finish the steps in the Meta window. Keep this page open until it shows Connected.</p>}
+                <ConnectGuideDialog open={guideOpen} onOpenChange={setGuideOpen} onStart={startConnect} />
               </div>
             );
           })()}
@@ -163,6 +169,10 @@ const WhatsAppNumberPage = () => {
         })()}
       </Card>
 
+      {data.connection_source === 'embedded_signup' && (
+        <SetupChecklist profile={profile} templates={templates} onEditProfile={data.profile_editable ? () => setEditRequest((n) => n + 1) : null} onTemplates={() => navigate('/templates')} />
+      )}
+
       {/* Templates */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Approved templates" value={templates.approved} tone="text-green-700" />
@@ -179,6 +189,7 @@ const WhatsAppNumberPage = () => {
           photoEditable={Boolean(data.photo_editable)}
           canManage={Boolean(data.can_manage)}
           onSaved={load}
+          editRequest={editRequest}
         />
 
         <div className="flex flex-col gap-5">

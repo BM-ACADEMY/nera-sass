@@ -17,6 +17,7 @@ const { runAsSystem } = require('../../services/tenantContext');
 const { inventoryAccessToken } = require('../../services/metaInventoryCredentials');
 const profileMeta = require('../../services/whatsappBusinessProfile');
 const audit = require('../../services/audit');
+const ownNumber = require('../../services/ownWhatsappNumber');
 
 const { LIMITS, EMAIL_RE } = profileMeta;
 const EDITABLE = ['about', 'description', 'address', 'email'];
@@ -70,8 +71,11 @@ module.exports = function registerWhatsappProfileRoutes(app, ctx) {
     if (!brand?.phone_number_id) return { status: 409, error: NO_NUMBER, code: 'WHATSAPP_NOT_CONNECTED' };
     const phone = await runAsSystem(() => MetaWhatsappPhoneNumbers.findOne({ phone_number_id: brand.phone_number_id }, { _id: 0, phone_number_id: 1 }).lean(), 'whatsapp-profile');
     const token = inventoryAccessToken();
-    if (!phone || !token) return { status: 409, error: NOT_EDITABLE, code: 'PROFILE_NOT_EDITABLE' };
-    return { brand, phoneNumberId: phone.phone_number_id, token };
+    if (phone && token) return { brand, phoneNumberId: phone.phone_number_id, token, inventory: true };
+    // A number the customer connected themselves: edit it with their own token.
+    const own = !phone ? await ownNumber.ownTarget(Clients) : null;
+    if (own) return { brand, phoneNumberId: own.phoneNumberId, token: own.token, inventory: false };
+    return { status: 409, error: NOT_EDITABLE, code: 'PROFILE_NOT_EDITABLE' };
   }
 
   app.put('/api/whatsapp/profile', auth, requirePermission('whatsapp.manage'), async (req, res) => {
@@ -80,7 +84,7 @@ module.exports = function registerWhatsappProfileRoutes(app, ctx) {
       if (error) return res.status(400).json({ error, code: 'INVALID_PROFILE' });
       const found = await target();
       if (found.error) return res.status(found.status).json({ error: found.error, code: found.code });
-      const { brand, phoneNumberId, token } = found;
+      const { brand, phoneNumberId, token, inventory } = found;
       const version = META_GRAPH_VERSION;
 
       try {
@@ -91,7 +95,7 @@ module.exports = function registerWhatsappProfileRoutes(app, ctx) {
         return res.status(400).json({ error: `WhatsApp did not accept this change.${detail ? ` ${detail}` : ' Please check the details and try again.'}`, code: 'META_REFUSED' });
       }
       const profile = await profileMeta.fetchProfile({ version, phoneNumberId, token }).catch(() => null);
-      if (profile) await profileMeta.cacheProfile(phoneNumberId, profile);
+      if (profile && inventory) await profileMeta.cacheProfile(phoneNumberId, profile);
 
       const brandChanges = {};
       if (input.description !== undefined) brandChanges.wa_description = input.description || null;
