@@ -416,5 +416,24 @@ test('P0 Webhook Tenant Context & Isolation Suite', async (t) => {
     assert.ok(failedLog);
     assert.strictEqual(failedLog.leadgen_id, 'LEADGEN_999');
   });
-});
 
+  await t.test('9. Late, duplicate or out-of-order receipts never move a chat message backwards', async () => {
+    const tenantId = 501;
+    await runAsSystem(() => Tenants.create({ id: tenantId, name: 'Tenant 501', status: 'active' }));
+    await runAsTenant(tenantId, () => Clients.create({ name: 'Brand 501', phone_number_id: 'PHONE_501', whatsapp_number: '+919000000501' }));
+    await runAsTenant(tenantId, () => Messages.create({ conversation_id: 1, direction: 'outbound', content: 'hi', msg_type: 'text', sent_at: new Date(), wa_msg_id: 'wamid.ORDER1', status: 'sent' }));
+    const receipt = (status) => signedWebhook({
+      object: 'whatsapp_business_account',
+      entry: [{ id: 'WABA_501', changes: [{ field: 'messages', value: { metadata: { phone_number_id: 'PHONE_501' }, statuses: [{ id: 'wamid.ORDER1', status }] } }] }],
+    });
+    const now = () => runAsTenant(tenantId, async () => (await Messages.findOne({ wa_msg_id: 'wamid.ORDER1' }).lean()).status);
+
+    assert.strictEqual((await receipt('read')).status, 200);
+    assert.strictEqual(await now(), 'read');
+    await receipt('delivered'); // arrives late
+    await receipt('sent');      // arrives late
+    assert.strictEqual(await now(), 'read');
+    await receipt('read');      // duplicate
+    assert.strictEqual(await now(), 'read');
+  });
+});
