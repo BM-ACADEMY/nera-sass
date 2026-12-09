@@ -105,7 +105,7 @@ const WhatsAppNumberPage = () => {
           <Card className="px-6 py-10">
             <ConnectGuide onStart={startConnect} connecting={connecting} disabled={!connect.enabled || !data.brand_id} reason={connect.reason} error={connectError} />
           </Card>
-          <p className="mt-4 mb-8 text-center text-xs text-muted-foreground">
+          <p className="mt-6 mb-8 text-center text-xs text-muted-foreground">
             Need help? <a className="underline" href="mailto:support@getnera.in?subject=Connect%20WhatsApp%20for%20my%20workspace">Contact Getnera support</a>
           </p>
         </div>
