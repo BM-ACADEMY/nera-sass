@@ -51,6 +51,12 @@ export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
 
 export const isInvalidMfaCode = (status, body) => status === 401 && body?.code === 'INVALID_MFA_CODE';
 
+// Tabs share one stored token. A 401 ends the session only when the token that
+// failed is still the stored one (or none is stored). When another tab has
+// signed in since, its newer token stays: an old tab's 401 must not sign the
+// new session out.
+export const sessionEndedFor = (sentToken, storedToken) => !storedToken || storedToken === sentToken;
+
 export function mfaErrorKind(error) {
   if (isInvalidMfaCode(error?.status, { code: error?.code })) return 'invalid_code';
   if (error?.status === 401) return 'expired';

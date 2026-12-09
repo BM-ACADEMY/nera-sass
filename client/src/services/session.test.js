@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { readStoredSession, mergeProfile, isInvalidMfaCode, mfaErrorKind, TOKEN_KEY, USER_KEY } from './session.js';
+import { readStoredSession, mergeProfile, isInvalidMfaCode, mfaErrorKind, sessionEndedFor, TOKEN_KEY, USER_KEY } from './session.js';
 
 const storage = (values) => ({ getItem: (key) => (key in values ? values[key] : null) });
 const user = { id: 7, name: 'Owner Ten', role: 'owner', email: 'o@x.test', tenant_id: 10 };
@@ -39,4 +39,14 @@ test('a wrong MFA code is told apart from an ended session', () => {
   assert.strictEqual(mfaErrorKind({ status: 401 }), 'expired');
   assert.strictEqual(mfaErrorKind({ status: 400 }), 'other');
   assert.strictEqual(mfaErrorKind(undefined), 'other');
+});
+
+test('a 401 in an old tab does not sign out a newer session from another tab', () => {
+  // this tab's token failed and is still the stored one: the session has ended
+  assert.strictEqual(sessionEndedFor('old', 'old'), true);
+  // nothing stored (signed out elsewhere): ended
+  assert.strictEqual(sessionEndedFor('old', null), true);
+  assert.strictEqual(sessionEndedFor(null, null), true);
+  // another tab signed in since (different workspace or the same one): keep it
+  assert.strictEqual(sessionEndedFor('old', 'new'), false);
 });
