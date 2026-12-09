@@ -110,7 +110,7 @@ export function ConnectGuide({ onStart, connecting, disabled, reason, error }) {
     </div>
   );
   const intro = {
-    top: <div className="w-full max-w-[300px]"><IntroArt /></div>,
+    top: <div className="w-full"><IntroArt /></div>,
     title: 'Connect your WhatsApp number',
     text: 'About 5 minutes. Have these ready:',
     body: (
@@ -122,7 +122,7 @@ export function ConnectGuide({ onStart, connecting, disabled, reason, error }) {
     ),
   };
   const outro = {
-    top: <div className="w-full max-w-[300px]"><ReadyArt /></div>,
+    top: <div className="w-full"><ReadyArt /></div>,
     title: 'Ready to start?',
     text: 'Meta opens in a small window. Keep this page open until it shows Connected.',
     body: (

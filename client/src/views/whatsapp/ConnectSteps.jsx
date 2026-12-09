@@ -9,16 +9,16 @@ const G = '#128c7e';
 const L = '#25D366';
 const B = '#1877F2';
 
-const Frame = ({ children }) => (
-  <svg viewBox="0 0 160 110" className="h-28 w-full" role="img" aria-hidden="true">
+const Frame = ({ children, className = 'h-28 w-full' }) => (
+  <svg viewBox="0 0 160 110" className={className} role="img" aria-hidden="true">
     <rect x="1" y="1" width="158" height="108" rx="10" fill="#f8fafc" stroke="#e2e8f0" />
     {children}
   </svg>
 );
 
 /** Step 1: Facebook login window. */
-const LoginArt = () => (
-  <Frame>
+const LoginArt = ({ className }) => (
+  <Frame className={className}>
     <rect x="30" y="14" width="100" height="82" rx="8" fill="#fff" stroke="#e2e8f0" />
     <circle cx="80" cy="34" r="10" fill={B} />
     <text x="80" y="38.5" textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff" fontFamily="Arial">f</text>
@@ -29,8 +29,8 @@ const LoginArt = () => (
 );
 
 /** Step 2: phone number and the code by SMS. */
-const PhoneArt = () => (
-  <Frame>
+const PhoneArt = ({ className }) => (
+  <Frame className={className}>
     <rect x="22" y="22" width="62" height="11" rx="3" fill="#fff" stroke="#cbd5e1" />
     <text x="27" y="30" fontSize="7" fill="#334155" fontFamily="Arial">+91 98•• ••••</text>
     <rect x="22" y="42" width="62" height="11" rx="3" fill="#fff" stroke={G} />
@@ -45,8 +45,8 @@ const PhoneArt = () => (
 );
 
 /** Step 3: business portfolio and WhatsApp account. */
-const BusinessArt = () => (
-  <Frame>
+const BusinessArt = ({ className }) => (
+  <Frame className={className}>
     <rect x="22" y="16" width="116" height="78" rx="8" fill="#fff" stroke="#e2e8f0" />
     <text x="32" y="30" fontSize="6.5" fontWeight="700" fill="#334155" fontFamily="Arial">Business portfolio</text>
     <rect x="32" y="34" width="96" height="12" rx="3" fill="#f1f5f9" stroke="#cbd5e1" />
@@ -59,8 +59,8 @@ const BusinessArt = () => (
 );
 
 /** Step 4: business details form and Finish. */
-const DetailsArt = () => (
-  <Frame>
+const DetailsArt = ({ className }) => (
+  <Frame className={className}>
     <rect x="22" y="12" width="116" height="86" rx="8" fill="#fff" stroke="#e2e8f0" />
     {[24, 38, 52].map((y) => (
       <g key={y}>
@@ -77,8 +77,8 @@ const DetailsArt = () => (
 );
 
 /** Step 5: back on Getnera, connected. */
-const ConnectedArt = () => (
-  <Frame>
+const ConnectedArt = ({ className }) => (
+  <Frame className={className}>
     <rect x="18" y="20" width="124" height="70" rx="8" fill="#fff" stroke="#e2e8f0" />
     <rect x="18" y="20" width="124" height="16" rx="8" fill={G} />
     <rect x="18" y="28" width="124" height="8" fill={G} />
@@ -133,8 +133,8 @@ export function ConnectWizard({ open, onOpenChange, onStart, intro, outro }) {
       <DialogContent className="sm:max-w-md">
         <div className="flex min-h-[340px] flex-col items-center gap-3 pt-2 text-center">
           {p.Art ? (
-            <div className="relative w-full max-w-[300px]">
-              <p.Art />
+            <div className="relative w-full">
+              <p.Art className="h-56 w-full" />
               <span className="absolute left-2 top-2 flex size-7 items-center justify-center rounded-full bg-[#128c7e] text-sm font-bold text-white shadow">{p.n}</span>
             </div>
           ) : p.top}
@@ -170,7 +170,7 @@ const Confetti = () => (
 
 /** Intro picture: a phone with a WhatsApp chat linked to Getnera. */
 export const IntroArt = () => (
-  <svg viewBox="0 0 160 110" className="h-36 w-full" role="img" aria-hidden="true">
+  <svg viewBox="0 0 160 110" className="h-56 w-full" role="img" aria-hidden="true">
     <Confetti />
     <rect x="34" y="22" width="92" height="64" rx="8" fill="#fff" stroke="#e2e8f0" />
     <rect x="34" y="22" width="92" height="12" rx="8" fill="#f1f5f9" />
@@ -188,7 +188,7 @@ export const IntroArt = () => (
 
 /** Last page picture: a rocket ready to go. */
 export const ReadyArt = () => (
-  <svg viewBox="0 0 160 110" className="h-36 w-full" role="img" aria-hidden="true">
+  <svg viewBox="0 0 160 110" className="h-56 w-full" role="img" aria-hidden="true">
     <Confetti />
     <circle cx="80" cy="55" r="34" fill="#f0fdf4" />
     <path d="M80 22 c12 10 16 26 12 44 h-24 c-4 -18 0 -34 12 -44z" fill="#fff" stroke={G} strokeWidth="2" />
