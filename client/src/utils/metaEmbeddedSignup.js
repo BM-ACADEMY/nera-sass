@@ -24,12 +24,18 @@ export const launchMetaEmbeddedSignup = async config => {
     let settled = false;
     let code = null;
     let details = null;
-    const maybeFinish = () => { if (code && details) finish(null, { ...details, code }); };
-    const timeout = window.setTimeout(() => finish(new Error('Meta finished without returning the WhatsApp account details. Please retry the verification.')), 3 * 60 * 1000);
+    // The customer can spend many minutes in Meta's window (OTP, business form), so there is
+    // no overall time limit. Once Meta has sent one half (the code or the account details),
+    // the other half normally follows within seconds; wait up to 60 seconds for it.
+    let timeout = null;
+    const maybeFinish = () => {
+      if (code && details) { finish(null, { ...details, code }); return; }
+      if (!timeout) timeout = window.setTimeout(() => finish(new Error('Meta finished without returning the WhatsApp account details. Please retry the verification.')), 60 * 1000);
+    };
     const finish = (error, data) => {
       if (settled) return;
       settled = true;
-      window.clearTimeout(timeout);
+      if (timeout) window.clearTimeout(timeout);
       window.removeEventListener('message', onMessage);
       if (error) reject(error); else resolve(data);
     };
