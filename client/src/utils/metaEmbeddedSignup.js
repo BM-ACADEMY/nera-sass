@@ -47,8 +47,10 @@ export const launchMetaEmbeddedSignup = async config => {
       if (data.event === 'FINISH') {
         details = { waba_id: data.data?.waba_id, phone_number_id: data.data?.phone_number_id };
         maybeFinish();
-      } else if (data.event === 'FINISH_ONLY_WABA') {
-        finish(new Error('Please add and verify a phone number in the Meta window to finish connecting WhatsApp.'));
+      } else if (data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING' || data.event === 'FINISH_ONLY_WABA') {
+        // Getnera sends through the Cloud API: a number that stays on the WhatsApp Business app,
+        // or a flow that ended without a phone number, cannot be connected here.
+        finish(new Error('Please add a new phone number for the WhatsApp Cloud API in the Meta window to finish connecting WhatsApp.'));
       } else if (data.event === 'CANCEL') {
         finish(new Error('Meta Embedded Signup was cancelled'));
       } else if (data.event === 'ERROR') {
@@ -65,7 +67,9 @@ export const launchMetaEmbeddedSignup = async config => {
       auth_type: 'rerequest',
       response_type: 'code',
       override_default_response_type: true,
-      extras: { setup: {}, sessionInfoVersion: '3' }
+      // Embedded Signup v4: the version comes from the Facebook Login for Business configuration
+      // (config_id); Meta's v4 launch call passes only an empty setup object.
+      extras: { setup: {} }
     });
   });
 };
