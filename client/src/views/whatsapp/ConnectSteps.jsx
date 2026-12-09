@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 /**
  * Small drawings for the Connect WhatsApp guide: each one looks like the
  * screen the customer will see in Meta's window at that step.
@@ -114,5 +117,44 @@ export default function ConnectSteps() {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Pop-up guide: one step per page with a drawing, Back / Next, and Connect on the last page. */
+export function ConnectWizard({ open, onOpenChange, onStart, intro, outro }) {
+  const pages = [intro, ...STEPS.map((s, i) => ({ ...s, n: i + 1 })), outro];
+  const [page, setPage] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) { setWasOpen(open); if (open) setPage(0); }
+  const p = pages[page];
+  const last = page === pages.length - 1;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <div className="flex min-h-[340px] flex-col items-center gap-3 pt-2 text-center">
+          {p.Art ? (
+            <div className="relative w-full max-w-[300px]">
+              <p.Art />
+              <span className="absolute left-2 top-2 flex size-7 items-center justify-center rounded-full bg-[#128c7e] text-sm font-bold text-white shadow">{p.n}</span>
+            </div>
+          ) : p.top}
+          <DialogTitle className="text-lg">{p.title}</DialogTitle>
+          <DialogDescription asChild><div className="text-sm text-muted-foreground">{p.text}</div></DialogDescription>
+          {p.body}
+        </div>
+        <div className="flex justify-center gap-1.5">
+          {pages.map((_, i) => (
+            <button key={i} type="button" aria-label={`Page ${i + 1}`} onClick={() => setPage(i)}
+              className={`h-2 rounded-full transition-all ${i === page ? 'w-5 bg-[#128c7e]' : 'w-2 bg-slate-300'}`} />
+          ))}
+        </div>
+        <div className="flex gap-2">
+          {page > 0 && <Button variant="outline" className="flex-1" onClick={() => setPage(page - 1)}>Back</Button>}
+          {last
+            ? <Button className="flex-1" onClick={() => { onOpenChange(false); onStart(); }}>Connect WhatsApp</Button>
+            : <Button className="flex-1" onClick={() => setPage(page + 1)}>{page === 0 ? 'Show me how' : 'Next'}</Button>}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

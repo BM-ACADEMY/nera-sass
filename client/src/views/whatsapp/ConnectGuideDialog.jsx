@@ -1,6 +1,7 @@
 import { FiCheckCircle, FiSmartphone, FiUser, FiBriefcase, FiClock, FiAlertTriangle, FiLink } from 'react-icons/fi';
 import { Button } from '@/components/ui/button';
-import ConnectSteps from './ConnectSteps.jsx';
+import { useState } from 'react';
+import { ConnectWizard } from './ConnectSteps.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const NEED = [
@@ -99,49 +100,50 @@ export function SetupChecklist({ profile, templates, onEditProfile, onTemplates 
   );
 }
 
-/** The empty WhatsApp Number page as a step-by-step guide, with the Connect button at the end. */
+/** The empty WhatsApp Number page: a short intro; the Connect button opens the step-by-step pop-up. */
 export function ConnectGuide({ onStart, connecting, disabled, reason, error }) {
+  const [open, setOpen] = useState(false);
+  const warn = (
+    <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-left text-[13px] text-amber-800">
+      <FiAlertTriangle className="mt-0.5 shrink-0" />
+      <span>A number still on the WhatsApp app is moved off it, and its chats on that phone are lost.</span>
+    </div>
+  );
+  const intro = {
+    top: <span className="flex size-16 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FiLink size={28} /></span>,
+    title: 'Connect your WhatsApp number',
+    text: 'About 5 minutes. Have these ready:',
+    body: (
+      <ul className="flex w-full flex-col gap-2 text-left text-sm">
+        {NEED.map(([Icon, head]) => (
+          <li key={head} className="flex items-center gap-2.5 rounded-lg border px-3 py-2"><Icon className="shrink-0 text-[#128c7e]" /> {head}</li>
+        ))}
+      </ul>
+    ),
+  };
+  const outro = {
+    top: <span className="flex size-16 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FiCheckCircle size={28} /></span>,
+    title: 'Ready to start?',
+    text: 'Meta opens in a small window. Keep this page open until it shows Connected.',
+    body: (
+      <div className="flex w-full flex-col gap-2">
+        {warn}
+        <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground"><FiClock /> Window blocked? Allow pop-ups for this site.</p>
+      </div>
+    ),
+  };
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 text-left">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FiLink size={24} /></span>
-        <div className="text-xl font-bold">Connect your WhatsApp number</div>
-        <p className="max-w-lg text-sm text-muted-foreground">Connect your own WhatsApp Business number in about 5 minutes. Then chat with customers, send templates and run campaigns from Getnera.</p>
-      </div>
-
-      <div>
-        <div className="mb-3 text-sm font-semibold">1. Have these ready</div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {NEED.map(([Icon, head, text]) => (
-            <div key={head} className="rounded-xl border bg-card px-4 py-3">
-              <Icon className="mb-2 size-5 text-[#128c7e]" />
-              <div className="text-sm font-medium">{head}</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">{text}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <div className="mb-3 text-sm font-semibold">2. Steps in the Meta window</div>
-        <ConnectSteps />
-      </div>
-
-      <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-800">
-        <FiAlertTriangle className="mt-0.5 shrink-0" />
-        <span>A number that is still on the WhatsApp app is moved off it, and its chats on that phone are lost. Use a new number or one you no longer use in the app.</span>
-      </div>
-
-      <div className="flex flex-col items-center gap-2">
-        <div className="text-sm font-semibold">3. Start</div>
-        <Button size="lg" disabled={disabled || connecting} title={reason || ''} onClick={onStart}>
-          <FiLink /> {connecting ? 'Waiting for Meta…' : 'Connect WhatsApp'}
-        </Button>
-        {connecting && <p className="text-xs text-muted-foreground">Finish the steps in the Meta window. Keep this page open until it shows Connected.</p>}
-        {disabled && reason && <p className="max-w-sm text-center text-xs text-muted-foreground">{reason}</p>}
-        {error && <p className="max-w-sm text-center text-xs text-red-600">{error}</p>}
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><FiClock /> If your browser blocks the window, allow pop-ups for this site and try again.</p>
-      </div>
+    <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-3 text-center">
+      <span className="flex size-14 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FiLink size={24} /></span>
+      <div className="text-xl font-bold">Connect your WhatsApp number</div>
+      <p className="text-sm text-muted-foreground">Connect your own WhatsApp Business number in about 5 minutes. Then chat with customers, send templates and run campaigns from Getnera.</p>
+      <Button size="lg" disabled={disabled || connecting} title={reason || ''} onClick={() => setOpen(true)}>
+        <FiLink /> {connecting ? 'Waiting for Meta…' : 'Connect WhatsApp'}
+      </Button>
+      {connecting && <p className="text-xs text-muted-foreground">Finish the steps in the Meta window. Keep this page open until it shows Connected.</p>}
+      {disabled && reason && <p className="max-w-sm text-xs text-muted-foreground">{reason}</p>}
+      {error && <p className="max-w-sm text-xs text-red-600">{error}</p>}
+      <ConnectWizard open={open} onOpenChange={setOpen} onStart={onStart} intro={intro} outro={outro} />
     </div>
   );
 }
