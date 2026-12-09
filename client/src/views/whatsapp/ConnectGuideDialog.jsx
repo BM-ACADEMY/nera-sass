@@ -1,7 +1,7 @@
 import { FiCheckCircle, FiSmartphone, FiUser, FiBriefcase, FiClock, FiAlertTriangle, FiLink } from 'react-icons/fi';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
-import { ConnectWizard } from './ConnectSteps.jsx';
+import { ConnectWizard, IntroArt, ReadyArt } from './ConnectSteps.jsx';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const NEED = [
@@ -110,19 +110,19 @@ export function ConnectGuide({ onStart, connecting, disabled, reason, error }) {
     </div>
   );
   const intro = {
-    top: <span className="flex size-16 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FiLink size={28} /></span>,
+    top: <div className="w-full max-w-[300px]"><IntroArt /></div>,
     title: 'Connect your WhatsApp number',
     text: 'About 5 minutes. Have these ready:',
     body: (
       <ul className="flex w-full flex-col gap-2 text-left text-sm">
         {NEED.map(([Icon, head]) => (
-          <li key={head} className="flex items-center gap-2.5 rounded-lg border px-3 py-2"><Icon className="shrink-0 text-[#128c7e]" /> {head}</li>
+          <li key={head} className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2"><Icon className="shrink-0 text-[#128c7e]" /> {head}</li>
         ))}
       </ul>
     ),
   };
   const outro = {
-    top: <span className="flex size-16 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FiCheckCircle size={28} /></span>,
+    top: <div className="w-full max-w-[300px]"><ReadyArt /></div>,
     title: 'Ready to start?',
     text: 'Meta opens in a small window. Keep this page open until it shows Connected.',
     body: (

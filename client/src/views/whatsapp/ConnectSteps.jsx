@@ -158,3 +158,43 @@ export function ConnectWizard({ open, onOpenChange, onStart, intro, outro }) {
     </Dialog>
   );
 }
+
+const Confetti = () => (
+  <g>
+    {[[18, 20, '#f472b6', 20], [140, 18, '#60a5fa', -30], [30, 86, '#facc15', 45], [132, 84, '#a78bfa', 10], [60, 10, L, -15], [104, 98, '#fb923c', 30], [12, 56, '#60a5fa', 60], [150, 52, '#f472b6', -45]].map(([x, y, c, r]) => (
+      <rect key={`${x}-${y}`} x={x} y={y} width="7" height="3" rx="1.5" fill={c} transform={`rotate(${r} ${x} ${y})`} />
+    ))}
+    {[[44, 24, '#facc15'], [120, 34, L], [24, 70, '#a78bfa'], [142, 70, '#f472b6']].map(([x, y, c]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.2" fill={c} />)}
+  </g>
+);
+
+/** Intro picture: a phone with a WhatsApp chat linked to Getnera. */
+export const IntroArt = () => (
+  <svg viewBox="0 0 160 110" className="h-36 w-full" role="img" aria-hidden="true">
+    <Confetti />
+    <rect x="34" y="22" width="92" height="64" rx="8" fill="#fff" stroke="#e2e8f0" />
+    <rect x="34" y="22" width="92" height="12" rx="8" fill="#f1f5f9" />
+    <rect x="42" y="42" width="44" height="10" rx="5" fill="#f1f5f9" />
+    <rect x="70" y="56" width="48" height="10" rx="5" fill="#dcfce7" />
+    <rect x="42" y="70" width="34" height="10" rx="5" fill="#f1f5f9" />
+    <rect x="96" y="40" width="34" height="58" rx="7" fill="#0f172a" />
+    <rect x="99" y="46" width="28" height="46" rx="3" fill="#fff" />
+    <circle cx="113" cy="62" r="9" fill={L} />
+    <path d="M109 62 l3 3 l5 -6" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />
+    <circle cx="130" cy="28" r="10" fill={G} />
+    <path d="M125.5 28 l3 3 l6 -6.5" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />
+  </svg>
+);
+
+/** Last page picture: a rocket ready to go. */
+export const ReadyArt = () => (
+  <svg viewBox="0 0 160 110" className="h-36 w-full" role="img" aria-hidden="true">
+    <Confetti />
+    <circle cx="80" cy="55" r="34" fill="#f0fdf4" />
+    <path d="M80 22 c12 10 16 26 12 44 h-24 c-4 -18 0 -34 12 -44z" fill="#fff" stroke={G} strokeWidth="2" />
+    <circle cx="80" cy="44" r="6" fill={B} stroke="#fff" strokeWidth="2" />
+    <path d="M68 58 l-9 12 h10z M92 58 l9 12 h-10z" fill={L} />
+    <path d="M73 68 q7 18 14 0z" fill="#fb923c" />
+    <path d="M76 68 q4 10 8 0z" fill="#facc15" />
+  </svg>
+);
