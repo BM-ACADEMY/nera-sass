@@ -320,7 +320,11 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               const errorMsg = s.errors ? s.errors[0].title : null;
               if (!wamid) continue;
 
-              await Messages.updateMany({ wa_msg_id: wamid }, { $set: { status: newStatus } });
+              // Receipts can arrive late or twice: a chat message only moves forward (sent < delivered < read),
+              // so a late "delivered" never overwrites "read". "failed" is always recorded.
+              const rank = campaignStats.RANK[newStatus];
+              const notAhead = rank ? { status: { $nin: Object.keys(campaignStats.RANK).filter((st) => campaignStats.RANK[st] >= rank) } } : {};
+              await Messages.updateMany({ wa_msg_id: wamid, ...notAhead }, { $set: { status: newStatus } });
               if (newStatus === 'failed') {
                 // Rate-limit and spam-rate errors are signals about the number.
                 const errorCode = s.errors?.[0]?.code;
