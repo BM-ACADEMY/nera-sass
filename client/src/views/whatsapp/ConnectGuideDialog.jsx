@@ -133,7 +133,7 @@ export function ConnectGuide({ onStart, connecting, disabled, reason, error }) {
     ),
   };
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-3 text-center">
+    <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-3 pb-6 text-center">
       <span className="flex size-14 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FiLink size={24} /></span>
       <div className="text-xl font-bold">Connect your WhatsApp number</div>
       <p className="text-sm text-muted-foreground">Connect your own WhatsApp Business number in about 5 minutes. Then chat with customers, send templates and run campaigns from Getnera.</p>
