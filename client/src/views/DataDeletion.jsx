@@ -1,15 +1,8 @@
-import { useEffect } from 'react';
-
-// The legal pages live on getnera.in only, so the app and the website never drift apart (#510).
-const TARGET = 'https://getnera.in/data-deletion/';
+import LegalPage from './legal/LegalPage.jsx';
+import { sections, meta } from '../../../landingpage/src/legal/dataDeletion.jsx';
 
 export function DataDeletion() {
-  useEffect(() => { window.location.replace(TARGET); }, []);
-  return (
-    <div style={{ padding: 40, fontFamily: 'sans-serif', textAlign: 'center' }}>
-      Opening <a href={TARGET}>Data Deletion</a>…
-    </div>
-  );
+  return <LegalPage meta={meta} sections={sections} />;
 }
 
 export default DataDeletion;

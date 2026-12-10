@@ -520,7 +520,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
         </div>
 
         <p className="mt-5 text-center text-xs text-slate-500">
-          © {YEAR} Afra Ventures Private Limited · <a href="https://getnera.in/privacy-policy/" className="hover:text-slate-600">Privacy</a> · <a href="https://getnera.in/terms/" className="hover:text-slate-600">Terms</a> · <a href="https://getnera.in/data-deletion/" className="hover:text-slate-600">Data deletion</a>
+          © {YEAR} Afra Ventures Private Limited · <Link to="/privacy-policy" className="hover:text-slate-600">Privacy</Link> · <Link to="/terms-and-conditions" className="hover:text-slate-600">Terms</Link> · <Link to="/data-deletion" className="hover:text-slate-600">Data deletion</Link>
         </p>
       </main>
     </div>
