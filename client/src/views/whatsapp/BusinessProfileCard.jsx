@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { FiFileText, FiMapPin, FiMail, FiGlobe, FiInfo, FiEdit2, FiLock, FiCamera } from 'react-icons/fi';
 import { api } from '../../services/api.js';
@@ -52,7 +52,8 @@ const fromProfile = (profile) => ({
  * (PUT /api/whatsapp/profile; Meta is called on the server). The website and
  * category are set by the Getnera team.
  */
-export default function BusinessProfileCard({ profile, editable, photoEditable, canManage, onSaved }) {
+// editRequest: a number that changes when another part of the page asks to open the editor.
+export default function BusinessProfileCard({ profile, editable, photoEditable, canManage, onSaved, editRequest = 0 }) {
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState(() => fromProfile(profile));
   const [saving, setSaving] = useState(false);
@@ -61,7 +62,18 @@ export default function BusinessProfileCard({ profile, editable, photoEditable, 
   const set = (key) => (value) => setValues((v) => ({ ...v, [key]: value }));
   const website = profile?.websites?.[0];
 
+  const cardRef = useRef(null);
   const startEdit = () => { setValues(fromProfile(profile)); setEditing(true); };
+  // Another part of the page asked to edit: open the editor during render (React's
+  // "adjust state when a prop changes" pattern), then scroll to it after paint.
+  const [seenRequest, setSeenRequest] = useState(editRequest);
+  if (editRequest !== seenRequest) {
+    setSeenRequest(editRequest);
+    if (editable) { setValues(fromProfile(profile)); setEditing(true); }
+  }
+  useEffect(() => {
+    if (editRequest) cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [editRequest]);
 
   const save = async (event) => {
     event.preventDefault();
@@ -101,7 +113,7 @@ export default function BusinessProfileCard({ profile, editable, photoEditable, 
   };
 
   return (
-    <Card className="gap-1 px-5 py-5">
+    <Card ref={cardRef} className="gap-1 px-5 py-5">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-[15px] font-bold">WhatsApp business profile</div>

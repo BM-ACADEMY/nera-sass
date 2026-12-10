@@ -10,7 +10,7 @@
  */
 const { encrypt, decrypt } = require('../utils/crypto');
 
-const SECRET_FIELDS = ['wa_access_token', 'wa_access_token_enc', 'access_token', 'refresh_token', 'mfa_secret_enc'];
+const SECRET_FIELDS = ['wa_access_token', 'wa_access_token_enc', 'wa_two_step_pin_enc', 'access_token', 'refresh_token', 'mfa_secret_enc'];
 
 function encryptToken(token) {
   const value = String(token || '').trim();
