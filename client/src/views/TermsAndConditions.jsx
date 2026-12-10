@@ -1,15 +1,8 @@
-import { useEffect } from 'react';
-
-// The legal pages live on getnera.in only, so the app and the website never drift apart (#510).
-const TARGET = 'https://getnera.in/terms/';
+import LegalPage from './legal/LegalPage.jsx';
+import { sections, meta } from '../../../landingpage/src/legal/terms.jsx';
 
 export function TermsAndConditions() {
-  useEffect(() => { window.location.replace(TARGET); }, []);
-  return (
-    <div style={{ padding: 40, fontFamily: 'sans-serif', textAlign: 'center' }}>
-      Opening <a href={TARGET}>Terms of Service</a>…
-    </div>
-  );
+  return <LegalPage meta={meta} sections={sections} />;
 }
 
 export default TermsAndConditions;
