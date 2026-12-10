@@ -1,10 +1,21 @@
 # Getnera roadmap
 
-Updated 2026-11-25. Tick a box when done. Dates are targets.
+Updated 2026-12-08. Tick a box when done. Dates are targets.
 
 Getnera is the WhatsApp inbox, CRM and AI reply product. Pilots are free: each
 customer brings their own WhatsApp Business account and pays Meta directly.
 Prices confirmed by Kamar (14 Nov): Desk ₹799, WhatsApp ₹1999, Complete ₹3999, plus GST.
+
+## How sprints use this roadmap (standing rule, 6 Dec 2026)
+
+Nothing planned is dropped. Every sprint plan follows these steps:
+1. Before the sprint is planned, list every open box (`- [ ]`) in this file, in order of Due date and Priority.
+2. Each open item either goes into the sprint, or gets a new Due date and a one-line reason why not now. Write the reason next to the item.
+3. When an item goes into a sprint, add `Sprint: <name or date>` under its heading. When it ships, tick the box and add a line to History.
+4. Anything agreed in chat or in a doc (a project doc, a brief, a pull request) that is not here is added here the same day.
+5. Before the sprint is closed, the unticked items are carried to the next sprint, not forgotten.
+
+Other plans that hold Getnera work and must be pulled into sprints too: the Messaging API sprint and dev brief (project docs), and the AI Brain proposals doc.
 
 ## Done
 
@@ -138,6 +149,91 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - Owner: Aakash · Priority: Normal
 - [ ] After App Review approval, build Embedded Signup so customers connect their own WhatsApp account
 
+## Growth items approved by Kamar (6 Dec 2026)
+
+### Payments, reschedule and follow-up in the AI Brain
+- Owner: Aakash · Due: 2026-12-23 · Priority: High
+- [ ] Payment status: Razorpay payment link per order from the owner's own account, order marked paid by webhook (needs refund and dispute policy)
+- [ ] Reschedule by chat
+- [ ] Follow-up on unpaid orders and no-shows (uses the existing send queue and consent rules)
+
+### Messaging API: real status on 7 Dec (from Aakash's search of main and every branch)
+- Owner: Aakash · Priority: High
+- [x] API keys: create, revoke, show once, per-key rate limit (PR #70, merged 7 Dec; test-account check after Snega deploys)
+- [ ] Messaging API switch: off by default, approved sending numbers (PR #71, in review)
+- [ ] OTP send and verify (not built)
+- [ ] Notification endpoint, approved utility templates only (not built)
+- [ ] Usage counter for the API (not built; only the AI-reply allowance counter exists)
+- [ ] Messaging API plans on the billing page: Starter 299, Growth 799, Scale 1,999 (not built)
+- [ ] Delivery log for the API (not built; inbox statuses only)
+- [ ] STOP and abuse limits for the API (app-side STOP and number-health caps exist; nothing for the API until send endpoints exist)
+- [ ] Waitlist form and Embedded Signup (Embedded Signup waits for Meta App Review)
+- 9 Dec: only API keys, plan prices and legal pages are described as working. The Messaging API is not called live.
+
+### AI demo booking hours (7 Dec)
+- Owner: Aakash · Due: 2026-12-08 · Priority: High
+- [ ] Review, test and deploy PR #72: the AI keeps demo times to the working hours even when Google Calendar is not connected
+- [ ] Connect Google Calendar for the Afra workspace with hello@thebmacademy.com (if Google blocks the sign-in, add it as a test user); check a booking gets a Meet link
+- [ ] Afra workspace hours: Mon to Sat, 10:00 to 20:00 (Kamar changed End time on 7 Dec)
+- [ ] Check the Afra AI Brain text and FAQs for any "8 AM" or "9 AM" wording
+
+### Google Calendar verification (#452, status 8 Dec 2026)
+- Owner: Aakash · Due: 2026-12-22 (check Google status; the decision itself is expected in a few weeks, about early January 2027, an estimate) · Priority: High
+- Status: WAITING ON GOOGLE. Connecting Google works and the Calendar page shows Connected with booking rules saved. The `calendar.events` scope is declared and the demo video is recorded; the verification request is submitted on 2026-12-08.
+- [x] 2026-12-08: consent screen checked. Google already verified our branding; it uses getnera.in, getnera.in/privacy-policy/, getnera.in/terms/ and support@getnera.in (Aakash)
+- [x] 2026-12-08: submitted, status "under review", no Google reply yet. Aakash forwards any reply that reaches support@getnera.in; add each reply here with its date
+- [x] 2026-12-08 (Aakash): test the BM Academy fix. Part 1 PASSED (screenshots 6:11 pm): "online demo tomorrow 11 AM" booked 9 Dec 2026 11:00 am, Meet link sent in chat, event in Calendar, booking email received. Part 2 PASSED (6:48 pm screenshot): "online demo book pannunga, tomorrow 8 AM" was refused ("slots only after 10 AM") and 11 AM offered. BM Academy booking fix DONE on 2026-12-08. Reminder also PASSED: the 60-minute WhatsApp reminder for the 9 Dec 11:00 am demo arrived at 10:00 am on 2026-12-09 (Aakash's screenshot). (AI used the wrong date and handed over; new rule books directly from the Calendar booking rules): "online demo, tomorrow 11 AM" must give a Meet link and a Calendar event, and an 8 AM request must be refused; note the result
+- [ ] 2026-12-22: check the unverified-app user limit (about 100 users for the life of the project; 7 used on 8 Dec) is not reached before approval
+- Until approved: Calendar booking is used only for Afra's own pilots; it is not promoted or demoed to outside customers (Kamar, 8 Dec 2026). Customers see "Google hasn't verified this app" and must click "Go to Getnera (unsafe)".
+
+### Industry and source tracking
+- Owner: Aakash · Due: 2026-12-11 · Priority: High
+- [x] Staff pick industry, source and ad campaign when creating a workspace (PR #68)
+- [ ] UTM and source tracking on the sites
+
+### Booking rules for more industries
+- Owner: Arsath · Due: 2026-12-31 · Priority: Normal
+- [ ] Gym, real estate site visits, salon (real estate gets the strictest rules: no price or legal promises). Each needs one real pilot business to test.
+
+### Customer dashboard and owner panel with AI agents
+- Owner: Snega (screens), Aakash (review) · Due: 2026-12-31 for advice-only v1 · Priority: Normal
+- [ ] Customer dashboard: own bookings, orders, paid, handovers
+- [ ] Owner panel: signups by industry, Meta cost per lead, trial to paid
+- [ ] Sales, marketing and quality agents, advice only; nothing launches or spends without Kamar's approval; a spending cap on every ad account and a monthly model-cost cap per agent
+- [ ] Approved actions (Meta ad drafts, follow-ups) through an approval inbox: after v1, early January
+
+### Signup for new customers (end of January 2027)
+- Owner: Aakash and Snega · Due: 2027-01-31 · Priority: Normal
+- [ ] B: request-access form on getnera.in that captures industry and Meta ad source; staff approve with one click and the workspace is created from it
+- [ ] C: full self-signup (email and phone verification, plan and Razorpay payment, capped trial, no WhatsApp sending until Meta onboarding is done, staff can pause any account). Depends on Meta App Review and Embedded Signup above. Build it behind a switch and turn it on only after about 10 paying customers.
+
+### Revenue push: prepaid plans, launch offer, tracking (decided by Kamar, 8 Dec 2026)
+Target: Rs 4 to 5 lakh a month, profit first. Full numbers and rules: project docs `marketing-revenue-target-4-5L-v1` and `marketing-decision-log`.
+- Owner: Aakash (billing, review), Snega (screens, tracking) · Due: 2026-12-18 unless shown · Priority: High
+- [ ] Prepaid plans on the billing page, WhatsApp and Complete only: 3 months 5% off, 6 months 10% off, 12 months pay for 10 (Razorpay). No prepaid discount for Desk or Messaging API (would fall below the Rs 799 floor). Not stacked with the launch offer. A mid-period upgrade still pays the price difference. This is payment work: careful review and a real small-payment test before release.
+- [ ] Launch offer: WhatsApp at Rs 1,499 for 6 months prepaid, first 50 customers only, with a counter that stops it at 50. Goes live only after the real AI cost per reply is checked.
+- [ ] Messaging API: first month free on Starter for the first 20 waitlist customers (a coupon with a cap of 20). Opens only after Meta approves and PR #71 is tested.
+- [ ] Billing and landing pages show Complete first (marked as recommended), list price crossed out when an offer applies
+- [ ] Meta pixel and conversion tracking, plus a Click-to-WhatsApp demo landing page (Snega) · Due: 2026-12-11
+- [ ] Weekly numbers for the 30-day plan: leads, demos, paying customers and cost per lead by source and campaign (feeds the owner panel above) · Due: 2026-12-15
+- [ ] Check the real AI cost per reply from the Gemini bill (profit figures assume Rs 0.30) · Due: 2026-12-10
+- [ ] Demo and onboarding owners: one named sales person and one named developer (Kamar to name; Aakash assigns the developer)
+- [ ] Watch the Meta App Review result for the Messaging API (submitted by Kamar, expected about 14 to 15 Dec) and then open outside customers
+
+### Thedal (repo BM-ACADEMY/leados-app; sold only through getnera.in)
+- Owner: Aakash · Priority: High
+- [ ] Merge, deploy and test leados-app PR #279 (Monthly PDF Report blank page) and PR #280 (Content Factory blog hardening) on Velai Vaaippu · Due: 2026-12-09
+- [ ] Send the `[Thedal]` server log line for the failed blog generation on 7 Dec (POST /api/thedal/content/10/generate-blog) and check OPENROUTER_API_KEY and credit · Due: 2026-12-09
+- [ ] Rank Drop Alert shows greyed out because of the client's plan; enable it on Velai Vaaippu's plan if Karthika needs it
+- [ ] Give Kamar the cost per keyword check (SERP provider) and per blog draft · Due: 2026-12-10
+- [ ] Thedal plan tiers in `thedal_plans`: Basic Rs 1,999, Growth Rs 3,999, Pro Rs 7,999 with keyword and draft limits (proposal: 10 / 30 / 100 keywords, 2 / 8 / 20 drafts); each tier must keep at least 50% margin once costs are known; Nera Complete keeps Thedal Basic · Due: 2026-12-15
+- [ ] No paid ads for Thedal until the fixes are deployed and one real case study exists
+
+### Parked until after the pilot
+- Owner: Kamar to decide · Priority: Low
+- [ ] Voice note to text for the AI Brain (about 3 days; adds model cost; decide after the pilot)
+- [ ] Wallet GST: write the PR details after the CA confirms the voucher wording
+
 ## Decisions for Kamar
 
 ### Pilot customers and pricing
@@ -150,3 +246,9 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - 2026-11-21: updated with the production and staging deploys of 21 Nov; old draft items kept above with their owners and dates.
 - 2026-11-23: added "AI Brain for every kind of business, with booking" and "Show when customers report or block the WhatsApp number".
 - 2026-11-25: added "Team page in the customer app (missing)", found while setting up BM Academy & BM TechX.
+- 2026-12-06: added "Growth items approved by Kamar" (payments, reschedule, follow-up, industry tracking, more industries, dashboards and AI agents, signup B and C by end of January).
+- 2026-12-06: added the sprint rule ("How sprints use this roadmap") and a Parked section (voice notes, wallet GST).
+- 2026-12-07: added the real Messaging API status after Aakash searched main and all branches.
+- 2026-12-07: added "AI demo booking hours" (PR #72, Google Calendar connect).
+- 2026-12-08: added the revenue push (prepaid plans, launch offer, free first month, tracking), Thedal fixes and Thedal tiers from Kamar's marketing and pricing decisions.
+- 2026-12-08: added "Google Calendar verification (#452)" with status waiting on Google.
