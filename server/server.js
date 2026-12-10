@@ -10,6 +10,7 @@ const { Server: SocketIOServer } = require('socket.io');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const { logUrl } = require('./utils/logUrl');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const axios = require('axios');
@@ -568,9 +569,9 @@ function stopCampaignQueueProcessor() {
 }
 
 // ── MIDDLEWARE ────────────────────────────────────────────
-// One-time tokens in URLs (invitation preview, set-password pages) are never logged.
-morgan.token('url', (req) => String(req.originalUrl || req.url)
-  .replace(/(\/api\/auth\/invitations\/|\/invite\/|\/reset-password\/)(?!accept(?:[/?#]|$))[^/?#]+/g, '$1[token]'));
+// One-time tokens in URLs (invitation preview, set-password pages) and webhook
+// verify tokens in query strings are never logged.
+morgan.token('url', (req) => logUrl(req.originalUrl || req.url));
 app.use(morgan('dev')); // ← must be first so every request is logged
 app.use(helmet({
   contentSecurityPolicy: false,
