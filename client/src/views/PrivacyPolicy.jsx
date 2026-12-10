@@ -261,7 +261,7 @@ export function PrivacyPolicy() {
               </h2>
               <p>You have the right to request access to your personal information, request correction or deletion, obtain data portability, and opt out of marketing communications.</p>
               <p style={{ marginTop: 12 }}>
-                To exercise any of these rights, please contact our Data Protection Officer at: <strong>admin@abmgroups.org</strong>. We will respond to your request within 30 days of receipt.
+                To exercise any of these rights, please contact our Data Protection Officer at: <strong>support@getnera.in</strong>. We will respond to your request within 30 days of receipt.
               </p>
             </section>
 
@@ -309,9 +309,9 @@ export function PrivacyPolicy() {
                 <h4 style={{ margin: '0 0 10px 0', color: '#f8fafc', fontSize: 15 }}>Contact Details</h4>
                 <div style={{ fontSize: 13, color: '#94a3b8', display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <div><strong>Data Protection Officer:</strong> ABM Groups Support Team</div>
-                  <div><strong>Email:</strong> <a href="mailto:admin@abmgroups.org" style={{ color: '#f97316' }}>admin@abmgroups.org</a></div>
+                  <div><strong>Email:</strong> <a href="mailto:support@getnera.in" style={{ color: '#f97316' }}>support@getnera.in</a></div>
                   <div><strong>Address:</strong> 252, 2nd Floor, MG Road, Kottakuppam, Vanur, Puducherry, 605104</div>
-                  <div><strong>Phone:</strong> +91 9944940051</div>
+                  <div><strong>Phone:</strong> +91 80153 59971</div>
                 </div>
               </div>
             </section>
@@ -381,15 +381,15 @@ export function PrivacyPolicy() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Globe size={15} style={{ color: '#a855f7', flexShrink: 0 }} />
-                  <span>Website: <a href="https://abmgroups.org" target="_blank" rel="noopener noreferrer" style={{ color: '#a855f7', textDecoration: 'none' }}>abmgroups.org</a></span>
+                  <span>Website: <a href="https://getnera.in" target="_blank" rel="noopener noreferrer" style={{ color: '#a855f7', textDecoration: 'none' }}>getnera.in</a></span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Mail size={15} style={{ color: '#38bdf8', flexShrink: 0 }} />
-                  <span>Support Email: <a href="mailto:admin@abmgroups.org" style={{ color: '#38bdf8', textDecoration: 'none' }}>admin@abmgroups.org</a></span>
+                  <span>Support Email: <a href="mailto:support@getnera.in" style={{ color: '#38bdf8', textDecoration: 'none' }}>support@getnera.in</a></span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Phone size={15} style={{ color: '#10b981', flexShrink: 0 }} />
-                  <span>Phone: <a href="tel:+919944940051" style={{ color: '#10b981', textDecoration: 'none' }}>+91 9944940051</a></span>
+                  <span>Phone: <a href="tel:+918015359971" style={{ color: '#10b981', textDecoration: 'none' }}>+91 80153 59971</a></span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                   <MapPin size={15} style={{ color: '#f59e0b', flexShrink: 0, marginTop: 2 }} />

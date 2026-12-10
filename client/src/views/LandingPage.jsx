@@ -785,15 +785,15 @@ export function LandingPage() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Globe size={15} style={{ color: '#a855f7', flexShrink: 0 }} />
-                  <span>Website: <a href="https://abmgroups.org" target="_blank" rel="noopener noreferrer" style={{ color: '#a855f7', textDecoration: 'none' }}>abmgroups.org</a></span>
+                  <span>Website: <a href="https://getnera.in" target="_blank" rel="noopener noreferrer" style={{ color: '#a855f7', textDecoration: 'none' }}>getnera.in</a></span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Mail size={15} style={{ color: '#38bdf8', flexShrink: 0 }} />
-                  <span>Support Email: <a href="mailto:admin@abmgroups.org" style={{ color: '#38bdf8', textDecoration: 'none' }}>admin@abmgroups.org</a></span>
+                  <span>Support Email: <a href="mailto:support@getnera.in" style={{ color: '#38bdf8', textDecoration: 'none' }}>support@getnera.in</a></span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Phone size={15} style={{ color: '#10b981', flexShrink: 0 }} />
-                  <span>Phone: <a href="tel:+919944940051" style={{ color: '#10b981', textDecoration: 'none' }}>+91 9944940051</a></span>
+                  <span>Phone: <a href="tel:+918015359971" style={{ color: '#10b981', textDecoration: 'none' }}>+91 80153 59971</a></span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                   <MapPin size={15} style={{ color: '#f59e0b', flexShrink: 0, marginTop: 2 }} />
