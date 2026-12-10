@@ -13,7 +13,6 @@ const base = {
 export const IconUser = (p) => (<svg {...base} {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" /></svg>)
 export const IconChat = (p) => (<svg {...base} {...p}><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z" /></svg>)
 export const IconCloud = (p) => (<svg {...base} {...p}><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19.4 10 4 4 0 0 1 18 18H7z" /><path d="M12 11v5m-2-2 2 2 2-2" /></svg>)
-export const IconSpark = (p) => (<svg {...base} {...p}><path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6" /></svg>)
 export const IconLayers = (p) => (<svg {...base} {...p}><path d="m12 3 9 5-9 5-9-5 9-5z" /><path d="m3 13 9 5 9-5" /></svg>)
 export const IconBell = (p) => (<svg {...base} {...p}><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16z" /><path d="M10 21h4" /></svg>)
 export const IconInbox = (p) => (<svg {...base} {...p}><path d="M3 13h5l1.5 2.5h5L16 13h5" /><path d="M5 5h14l2 8v6H3v-6l2-8z" /></svg>)
@@ -31,3 +30,19 @@ export function Logo({ size = 30 }) {
     <img src="/logo.png" width={size} height={size} alt="" aria-hidden="true" style={{ borderRadius: size * 0.25, display: 'block' }} />
   )
 }
+
+// AI mark: two four-point stars.
+export function IconAI({ width = 24, height = 24, className, style }) {
+  return (
+    <svg width={width} height={height} viewBox="0 0 24 24" className={className} style={style} aria-hidden="true">
+      <defs>
+        <linearGradient id="ai-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3ddc84" /><stop offset="1" stopColor="#1f8a5b" /></linearGradient>
+        <linearGradient id="ai-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#25c26e" /><stop offset="1" stopColor="#0f766e" /></linearGradient>
+      </defs>
+      <path fill="url(#ai-g1)" d="M9.5 1.5c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5 4.6-.5 7-2.9 7.5-7.5z" />
+      <path fill="url(#ai-g2)" d="M18 13.5c.3 2.6 1.6 3.9 4.2 4.2-2.6.3-3.9 1.6-4.2 4.2-.3-2.6-1.6-3.9-4.2-4.2 2.6-.3 3.9-1.6 4.2-4.2z" />
+    </svg>
+  )
+}
+
+export const IconSpark = IconAI

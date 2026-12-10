@@ -1,7 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { gsap, useGSAP } from '../lib/gsap'
-import { IconUser, IconCloud, IconSpark, IconLayers, IconTeam } from '../components/Icons'
+import { IconUser, IconCloud, IconSpark, IconLayers, IconTeam, IconCheck } from '../components/Icons'
 
 const STEPS = [
   {
@@ -61,119 +60,119 @@ const STEPS = [
   },
 ]
 
-export default function IntegrationFlow() {
-  const root = useRef(null)
-  const track = useRef(null)
-  const activeRef = useRef(0)
-  const [active, setActive] = useState(0)
+const V = { initial: { opacity: 0, y: 14, scale: 0.98 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } }
+const later = (d) => ({ initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0, transition: { delay: d, duration: 0.35 } } })
 
-  useGSAP(
-    () => {
-      const state = { p: 0 }
-      const apply = () => {
-        track.current.style.setProperty('--p', state.p.toFixed(4))
-        const next = Math.min(STEPS.length - 1, Math.floor(state.p * (STEPS.length - 1) + 0.04))
-        if (next !== activeRef.current) {
-          activeRef.current = next
-          setActive(next)
-        }
-      }
-
-      gsap.to(state, {
-        p: 1,
-        ease: 'none',
-        onUpdate: apply,
-        scrollTrigger: {
-          trigger: root.current,
-          start: 'top top',
-          end: () => `+=${window.innerHeight * 2.6}`,
-          pin: true,
-          scrub: 0.7,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-        },
-      })
-
-      gsap.from('.flow-head > *', {
-        y: 40,
-        opacity: 0,
-        stagger: 0.1,
-        duration: 0.9,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: root.current, start: 'top 75%' },
-      })
-    },
-    { scope: root },
+function Typed({ delay, dots, children }) {
+  const [show, setShow] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setShow(true), delay); return () => clearTimeout(t) }, [delay])
+  return (
+    <AnimatePresence mode="wait">
+      {show
+        ? <motion.div key="m" className={`fv2-wrap ${dots}`} initial={{ opacity: 0, y: 10, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 24 }}>{children}</motion.div>
+        : <motion.div key="d" className={`fv2-dots ${dots}`} exit={{ opacity: 0 }}><i /><i /><i /></motion.div>}
+    </AnimatePresence>
   )
+}
 
-  const step = STEPS[active]
+function StepVisual({ i }) {
+  if (i === 0) return (
+    <motion.div className="fv2" {...V}>
+      <div className="fv2-head"><span className="fv2-av">P</span><div><b>Priya S</b><small>+91 98xxx xx021 · WhatsApp</small></div></div>
+      <Typed delay={900} dots="in"><div className="fv2-bubble in">Is the Sunday 11 AM slot free?<small>10:41</small></div></Typed>
+    </motion.div>
+  )
+  if (i === 1) return (
+    <motion.div className="fv2 fv2-row" {...V}>
+      <div className="fv2-box"><IconCloud /><b>Meta</b><small>Cloud API</small></div>
+      <div className="fv2-wire"><motion.i initial={{ left: '0%' }} animate={{ left: '100%' }} transition={{ duration: 0.9, repeat: Infinity, ease: 'easeInOut' }} /></div>
+      <div className="fv2-box on"><IconLayers /><b>Getnera</b><small>Webhook</small></div>
+      <motion.span className="fv2-chip" {...later(0.5)}><IconCheck width={14} height={14} /> 200 OK · signature verified</motion.span>
+    </motion.div>
+  )
+  if (i === 2) return (
+    <motion.div className="fv2" {...V}>
+      <span className="fv2-src"><IconSpark width={14} height={14} /> Reading: Price list › Cleaning</span>
+      <Typed delay={1100} dots="out"><div className="fv2-bubble out"><em>AI reply</em>Yes, 11 AM is free. Shall I book it for you?<small>10:41 ✓✓</small></div></Typed>
+    </motion.div>
+  )
+  if (i === 3) return (
+    <motion.div className="fv2" {...V}>
+      <div className="fv2-head"><span className="fv2-av">P</span><div><b>Priya S</b><small>New lead · from WhatsApp</small></div><motion.span className="fv2-pill" {...later(0.3)}>Interested</motion.span></div>
+      <div className="fv2-kv"><small>Asked about</small><b>Teeth cleaning · Sunday</b></div>
+      <motion.div className="fv2-kv" {...later(0.5)}><small>Owner</small><b>Arun (front desk)</b></motion.div>
+    </motion.div>
+  )
+  return (
+    <motion.div className="fv2" {...V}>
+      <div className="fv2-tpl"><small>Template</small><b>appointment_reminder</b><span>Sat · 6:00 PM</span></div>
+      <motion.div className="fv2-status" {...later(0.4)}><span className="fv2-pill dim">Interested</span>→<span className="fv2-pill">Booked ✓</span></motion.div>
+    </motion.div>
+  )
+}
+
+const STEP_MS = 5000
+
+export default function IntegrationFlow() {
+  const [active, setActive] = useState(0)
+  const [paused, setPaused] = useState(false)
+  useEffect(() => {
+    if (paused) return
+    const t = setTimeout(() => setActive((a) => (a + 1) % STEPS.length), STEP_MS)
+    return () => clearTimeout(t)
+  }, [active, paused])
 
   return (
-    <section id="flow" className="flow" ref={root}>
-      <div className="flow-pin">
-        <div className="wrap">
-          <div className="flow-head">
-            <p className="eyebrow eyebrow-dark"><span className="dot" /> How a message moves</p>
-            <h2>From <em>“Hi”</em> to a booked customer, in one flow.</h2>
-            <p className="flow-sub">Scroll to follow a single WhatsApp message through Getnera.</p>
-          </div>
+    <section id="flow" className="flow2">
+      <div className="wrap flow2-grid">
+        <div className="flow2-left">
+          <p className="eyebrow"><span className="dot" /> How a message moves</p>
+          <h2>From “Hi” to a booked customer, <span className="flow2-hl">in one flow.</span></h2>
+          <p className="flow2-sub">Follow a single WhatsApp message through Getnera.</p>
 
-          <div className="flow-track" ref={track} style={{ '--p': 0 }}>
-            <div className="flow-line"><div className="flow-line-fill" /></div>
-            <div className="flow-packet" aria-hidden="true"><span /></div>
-            {STEPS.map((s, i) => {
-              const Icon = s.icon
+          <div className="flow2-list" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+            {STEPS.map((st, i) => {
+              const Icon = st.icon
+              const on = i === active
               return (
-                <div key={s.label} className={`flow-node ${i <= active ? 'is-on' : ''} ${i === active ? 'is-current' : ''}`}>
-                  <div className="flow-node-icon"><Icon /></div>
-                  <span className="flow-node-label">
-                    <span className="lbl-long">{s.label}</span>
-                    <span className="lbl-short">{s.short}</span>
+                <button key={st.label} type="button" className={`flow2-item ${on ? 'on' : ''}`} onClick={() => setActive(i)}>
+                  <span className="flow2-ico">{on && <i className="flow2-ping" />}<Icon width={20} height={20} /></span>
+                  <span className="flow2-txt">
+                    <b>{st.title}</b>
+                    <AnimatePresence initial={false}>
+                      {on && (
+                        <motion.span className="flow2-desc" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+                          {st.text}
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
                   </span>
-                </div>
+                  {on && <i key={`bar-${active}`} className={`flow2-bar ${paused ? 'paused' : ''}`} style={{ animationDuration: `${STEP_MS}ms` }} />}
+                </button>
               )
             })}
           </div>
 
-          <div className="flow-panel">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={active}
-                className="flow-copy"
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <span className="flow-step">Step {active + 1} / {STEPS.length}</span>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </motion.div>
-            </AnimatePresence>
+          <div className="flow2-cta">
+            <a className="btn btn-green" href="https://app.getnera.in/login">Get started →</a>
+            <a className="flow2-link" href="#features">See all features</a>
+          </div>
+        </div>
 
-            <div className="terminal" aria-label="Example event log">
-              <div className="terminal-bar">
-                <i /><i /><i />
-                <span>getnera · events</span>
-              </div>
-              <div className="terminal-body">
-                {STEPS.slice(0, active + 1).flatMap((s, si) =>
-                  s.log.map(([kind, key, val], li) => (
-                    <motion.div
-                      key={`${si}-${li}`}
-                      className={`log log-${kind} ${si === active ? 'is-new' : ''}`}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: li * 0.12, duration: 0.3 }}
-                    >
-                      <span className="log-key">{key}</span>
-                      <span className="log-val">{val}</span>
-                    </motion.div>
-                  )),
-                )}
-                <span className="caret" />
-              </div>
-            </div>
+        <div className="flow2-card">
+          <div className="flow2-segs">
+            {STEPS.map((st, i) => (
+              <span key={st.label}>{i < active && <i className="full" />}{i === active && <i key={`s-${active}`} className={`run ${paused ? 'paused' : ''}`} style={{ animationDuration: `${STEP_MS}ms` }} />}</span>
+            ))}
+          </div>
+          <span className="flow2-tag">Step {active + 1} · {STEPS[active].label}</span>
+          <div className="flow2-stage">
+            <AnimatePresence mode="wait"><StepVisual key={active} i={active} /></AnimatePresence>
+          </div>
+          <div className="flow2-checks">
+            {STEPS.map((st, i) => (
+              <span key={st.label} className={i <= active ? 'ok' : ''}><i>{i <= active && <motion.span key={`t${i}`} initial={{ scale: 0, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 18, delay: i === active ? 0.6 : 0 }}><IconCheck width={12} height={12} /></motion.span>}</i>{st.short === 'AI' ? 'AI reply' : st.label}</span>
+            ))}
           </div>
         </div>
       </div>
