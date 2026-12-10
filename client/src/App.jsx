@@ -5,6 +5,7 @@ import { Building2, Globe, Mail, Phone, MapPin, FileText, ShieldCheck, ArrowRigh
 import { STYLE } from './constants/theme.js';
 import { PrivacyPolicy } from './views/PrivacyPolicy.jsx';
 import { TermsAndConditions } from './views/TermsAndConditions.jsx';
+import { DataDeletion } from './views/DataDeletion.jsx';
 import AppSidebar, { SECTIONS as MENU } from './components/layout/AppSidebar.jsx';
 import { mySections, hasSection, homePath } from './views/settings/teamPolicy.js';
 import { Card } from '@/components/ui/card';
@@ -177,6 +178,7 @@ export default function App() {
         <Routes>
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+          <Route path="/data-deletion" element={<DataDeletion />} />
           {/* One-time links (password set/reset, invitations): open whether signed in or not. */}
           <Route path="/reset-password/:token" element={<SetPasswordPage mode="reset" />} />
           <Route path="/invite/:token" element={<SetPasswordPage mode="invite" />} />
