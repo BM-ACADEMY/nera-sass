@@ -87,7 +87,7 @@ export default function Hero() {
               Get started <IconArrow width={18} height={18} />
             </a>
           </Magnetic>
-          <a className="btn btn-outline" href="#contact">Book a demo</a>
+          <a className="btn btn-outline" href="#contact">Join the waitlist</a>
         </motion.div>
 
         <motion.ul className="hc-checks" {...fade(0.55)}>

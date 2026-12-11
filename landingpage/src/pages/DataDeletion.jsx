@@ -5,7 +5,7 @@ const links = [
   { href: '/', label: 'Home', minor: true },
   { href: '/privacy-policy', label: 'Privacy', minor: true },
   { href: 'https://app.getnera.in/login', label: 'Login' },
-  { href: '/#contact', label: 'Request a demo', cta: true },
+  { href: '/#contact', label: 'Join the waitlist', cta: true },
 ]
 
 export default function DataDeletion() {

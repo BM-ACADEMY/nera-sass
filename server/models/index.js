@@ -180,6 +180,7 @@ module.exports = {
   TrackedCitations: require('./TrackedCitations'),
   UsageSettings: require('./UsageSettings'),
   Users: require('./Users'),
+  WaitlistSignups: require('./WaitlistSignups'),
   UserSessions: require('./UserSessions'),
   WalletLedger: require('./WalletLedger'),
   WebhookDeliveries: require('./WebhookDeliveries'),
