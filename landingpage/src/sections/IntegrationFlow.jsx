@@ -82,7 +82,7 @@ function Phone({ children, tilt }) {
     <div className={`il-phone ${tilt ? 'tilt' : ''}`}>
       <div className="il-ph-top"><span className="il-ph-av">P</span><div><b>Priya S</b><small>online</small></div></div>
       <div className="il-ph-chat">{children}</div>
-      <div className="il-ph-input"><span>Message</span><i /></div>
+      <div className="il-ph-input"><span>Message</span><i><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg></i></div>
     </div>
   )
 }

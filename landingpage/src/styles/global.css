@@ -1097,3 +1097,6 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 @media (max-width: 560px) { .il-phone { width: 210px; } .il-msg { font-size: 0.74rem; } }
 .il em { font-family: var(--sans); font-style: normal; }
 .il-phone { border: 0; border-radius: 18px; }
+.flow2-checks i span, .flow2-checks span.ok i span { color: #fff !important; }
+.flow2-checks i svg { stroke-width: 3; }
+.il-ph-input i { display: grid; place-items: center; color: #fff; padding-left: 2px; }
