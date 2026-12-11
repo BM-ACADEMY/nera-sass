@@ -793,7 +793,7 @@ export function LandingPage() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Phone size={15} style={{ color: '#10b981', flexShrink: 0 }} />
-                  <span>Phone: <a href="tel:+918015359971" style={{ color: '#10b981', textDecoration: 'none' }}>+91 80153 59971</a></span>
+                  <span>Phone: <a href="tel:+919403892971" style={{ color: '#10b981', textDecoration: 'none' }}>+91 94038 92971</a></span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                   <MapPin size={15} style={{ color: '#f59e0b', flexShrink: 0, marginTop: 2 }} />

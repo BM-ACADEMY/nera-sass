@@ -104,7 +104,7 @@ export const sections = [
   {
     id: 'contact',
     title: '13. Contact and grievance officer',
-    body: <p>Afra Ventures Private Limited<br />78, Lenin Street, Kosapalayam, Saram, Puducherry 605013, India<br />Email: {mail}<br />Phone: <a href="tel:+918015359971">+91 80153 59971</a></p>,
+    body: <p>Afra Ventures Private Limited<br />78, Lenin Street, Kosapalayam, Saram, Puducherry 605013, India<br />Email: {mail}<br />Phone: <a href="tel:+919403892971">+91 94038 92971</a></p>,
   },
 ]
 
