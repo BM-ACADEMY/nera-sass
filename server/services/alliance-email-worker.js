@@ -1,5 +1,6 @@
 const ensureAllianceSchema = require('../db/alliance-schema');
 const { createAllianceEmailTransport, getAllianceEmailConfig, isAllianceSenderAllowed, allowedAllianceFromAddresses } = require('./alliance-email');
+const { unsubscribeUrl, isWithinBusinessHours, minGapMs, isOnSuppressionList } = require('./alliance-email-policy');
 const {
   AllianceTouches,
   AllianceProspects,
@@ -9,6 +10,7 @@ const {
   AllianceDomains,
   AllianceBulkSendLimits,
   AllianceEmailEvents,
+  AllianceSuppression,
 } = require('../models');
 
 let interval;
@@ -223,7 +225,12 @@ function textToHtml(value) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    .replace(/\n/g, '<br>');
+    .replace(/\r\n/g, '\n')
+    .trim()
+    // Blank lines become paragraphs; collapse runs of 3+ newlines so spacing stays even.
+    .split(/\n{2,}/)
+    .map((para) => `<p style="margin:0 0 14px">${para.replace(/\n/g, '<br>')}</p>`)
+    .join('');
 }
 
 // Resets each sender's daily counter once per day.
@@ -361,6 +368,8 @@ async function finalEligibilityCheck(touch) {
   };
   if (state.campaign_status !== 'running') return 'campaign_not_running';
   if (state.suppressed) return 'suppressed';
+  // Re-check the do-not-contact list at send time: an unsubscribe can land after the touch was queued.
+  if (await isOnSuppressionList(AllianceSuppression, { email: context.prospect.email, phone: context.prospect.phone })) return 'suppressed';
   if (['converted', 'closed', 'not_interested', 'unsubscribed'].includes(state.prospect_status)) return `prospect_${state.prospect_status}`;
   if (['stopped', 'completed'].includes(state.enrollment_status)) return `enrollment_${state.enrollment_status}`;
   if (state.sender_status !== 'active') return 'sender_not_active';
@@ -391,7 +400,11 @@ async function deliverTouch(touch, io) {
       throw new Error(`Selected sender ${touch.inbox_email} is not an allowed Zoho SMTP sender. Configured senders: ${[...allowedAllianceFromAddresses(config)].join(', ') || 'none'}.`);
     }
     const subject = renderTemplate(touch.subject, touch);
-    const body = renderTemplate(touch.message_body, touch);
+    const renderedBody = renderTemplate(touch.message_body, touch);
+    const unsubLink = unsubscribeUrl(touch.prospect_id);
+    // Fail closed: no signed one-click link, no send.
+    if (!unsubLink) throw new Error('Unsubscribe link unavailable (PUBLIC_API_URL or signing secret missing).');
+    const body = `${renderedBody.trim()}\n\n--\nTo stop these emails, unsubscribe here: ${unsubLink}`;
     const transporter = createAllianceEmailTransport();
     const result = await transporter.sendMail({
       from: { name: config.fromName, address: touch.inbox_email },
@@ -403,7 +416,8 @@ async function deliverTouch(touch, io) {
       headers: {
         'X-Alliance-Campaign-ID': String(touch.campaign_id),
         'X-Alliance-Prospect-ID': String(touch.prospect_id),
-        'List-Unsubscribe': `<mailto:${config.replyTo}?subject=unsubscribe>`,
+        'List-Unsubscribe': `<${unsubLink}>, <mailto:${config.replyTo}?subject=unsubscribe>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
       },
     });
     await AllianceTouches.updateOne(
@@ -464,10 +478,13 @@ async function processAllianceEmailQueue(io) {
   try {
     await reconcileEmailFollowups();
     await recoverMissingEmailFollowups();
-    for (let count = 0; count < 20; count += 1) {
-      const touch = await claimDueTouch();
-      if (!touch) break;
-      await deliverTouch(touch, io);
+    // Business hours (IST) and one send per gap: touches stay scheduled until both allow.
+    if (isWithinBusinessHours()) {
+      const last = await AllianceTouches.findOne({ channel: 'email', status: 'sent' }, { sent_at: 1 }).sort({ sent_at: -1 }).lean();
+      if (!last?.sent_at || Date.now() - new Date(last.sent_at).getTime() >= minGapMs()) {
+        const touch = await claimDueTouch();
+        if (touch) await deliverTouch(touch, io);
+      }
     }
     await finalizeEmailCampaigns();
   } finally {

@@ -691,6 +691,7 @@ app.use('/api/analyze', modulesAuth, analyzeRoutes);
 app.use('/api/chatbot', (req, res, next) => (req.method === 'POST' && req.path === '/chat' ? next() : modulesAuth(req, res, next)), chatbotRoutes);
 
 if (moduleEnabled('alliance')) {
+  app.use('/api/public/alliance/unsubscribe', require('./routes/publicAllianceUnsubscribe'));
   app.use('/api/alliance', modulesAuth, allianceRoutes);
   app.use('/api/alliance-inbox', createAllianceInboxRouter({ auth: modulesAuth, io }));
   app.use('/api/internal/alliance', internalPlatformAuth, createAllianceAutomationRouter({ io }));
