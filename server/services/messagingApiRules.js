@@ -97,6 +97,25 @@ function resendWait(lastSentAt, now = new Date()) {
   return left > 0 ? left : 0;
 }
 
+// Plain-words reasons for the delivery log (the code is kept next to the words).
+const REASON_TEXT = {
+  RECIPIENT_OPTED_OUT: 'The number asked us to stop (STOP). Nothing was sent.',
+  DAILY_LIMIT: 'This number reached its daily limit.',
+  RESEND_TOO_SOON: 'A code was sent to this number less than 30 seconds ago.',
+  COUNTRY_NOT_ALLOWED: 'Only Indian numbers are allowed for now.',
+  TEMPLATE_NOT_FOUND: 'No approved template with that name for the sending number.',
+  TEMPLATE_NOT_APPROVED: 'The template is not approved by Meta yet.',
+  TEMPLATE_NOT_ALLOWED: 'The template category is not allowed for this kind of message.',
+  INVALID_TEMPLATE: 'The template name is not valid.',
+  INVALID_PARAMETERS: 'The template parameters are not valid.',
+  SEND_BLOCKED: 'This workspace cannot send messages right now.',
+  WHATSAPP_NOT_CONNECTED: 'No connected WhatsApp number matches the approved sending numbers.',
+  WHATSAPP_NOT_VERIFIED: 'The sending number is not verified yet.',
+  SEND_FAILED: 'WhatsApp could not deliver the message.',
+  ERROR: 'The send failed.',
+};
+const reasonText = (code) => (code ? (REASON_TEXT[code] || 'The send was refused.') : null);
+
 /** Start of the current India day (UTC+5:30), as a Date. */
 function startOfIndiaDay(now = new Date()) {
   const offset = 330 * 60 * 1000;
@@ -140,5 +159,5 @@ function usageSummary({ row, month, apiPlanCode = null, basePlanCode = null }) {
 module.exports = {
   API_PLANS, INCLUDED_OTPS, indiaMonth, usageSummary,
   OTP_DIGITS, OTP_TTL_SECONDS, OTP_MAX_ATTEMPTS, OTP_RESEND_SECONDS, OTP_DAILY_LIMIT_PER_NUMBER, NOTIFICATION_DAILY_LIMIT_PER_NUMBER,
-  ApiError, normalisePhone, phoneKey, allowedCountryCodes, countryAllowed, indiaDay, maskPhone, generateCode, hashCode, codesMatch, templateAllowed, cleanParameters, checkVerify, resendWait, startOfIndiaDay,
+  ApiError, normalisePhone, phoneKey, allowedCountryCodes, countryAllowed, indiaDay, maskPhone, generateCode, hashCode, codesMatch, templateAllowed, cleanParameters, checkVerify, resendWait, startOfIndiaDay, reasonText,
 };

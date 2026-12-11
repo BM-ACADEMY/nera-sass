@@ -229,3 +229,60 @@ test('POST /api/v1/notifications: utility only, STOP respected, daily cap', asyn
   assert.strictEqual(stopped.status, 403);
   assert.strictEqual(stopped.body.code, 'RECIPIENT_OPTED_OUT');
 });
+
+test('GET /api/api-keys/messages: delivery log shows a reason for every send that did not go out, numbers masked', async () => {
+  const { models, runAsTenant, keys, post, otp } = await setup();
+  const ownerToken = async (tenantId) => makeToken((await runAsTenant(tenantId, () => models.Users.findOne({ role: 'owner' }).lean())));
+  const list = async (tenantId, query = '') => request(app).get(`/api/api-keys/messages${query}`).set('Authorization', `Bearer ${await ownerToken(tenantId)}`);
+  const notify = (key, extra = {}) => post('/notifications', key, { to: TO, template: 'order_update', parameters: ['Order 42'], ...extra });
+
+  // A good send, a refused template, a country refusal, a STOP, and a send Meta refused.
+  assert.strictEqual((await notify(keys.a)).status, 200);
+  assert.strictEqual((await notify(keys.a, { template: 'big_sale' })).body.code, 'TEMPLATE_NOT_ALLOWED');
+  assert.strictEqual((await notify(keys.a, { to: '447700900123' })).body.code, 'COUNTRY_NOT_ALLOWED');
+  const consent = require('../services/consent');
+  await runAsTenant(1, () => consent.recordOptOut({ phone: '918888877777', source: 'inbound_keyword', text: 'STOP' }));
+  assert.strictEqual((await notify(keys.a, { to: '918888877777' })).body.code, 'RECIPIENT_OPTED_OUT');
+  metaFails = 400;
+  assert.strictEqual((await notify(keys.a, { to: '919000000001' })).body.code, 'SEND_FAILED');
+  metaFails = null;
+  // A bad request with no usable number leaves nothing to mask: not logged.
+  assert.strictEqual((await notify(keys.a, { to: 'abc' })).body.code, 'INVALID_PHONE');
+
+  const res = await list(1);
+  assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+  const rows = res.body.messages;
+  assert.strictEqual(rows.length, 5, JSON.stringify(rows));
+  const by = (reason) => rows.find((r) => r.reason === reason);
+  assert.strictEqual(rows.find((r) => r.status === 'sent').phone, '********3210');
+  assert.strictEqual(by('TEMPLATE_NOT_ALLOWED').status, 'refused');
+  assert.strictEqual(by('COUNTRY_NOT_ALLOWED').phone, '********0123');
+  assert.strictEqual(by('RECIPIENT_OPTED_OUT').status, 'refused');
+  const failed = by('SEND_FAILED');
+  assert.strictEqual(failed.status, 'failed');
+  assert.strictEqual(failed.detail, 'WhatsApp error 132001');
+  assert.ok(failed.reason_text && failed.reason_text.length > 0, 'a failed send shows a reason in words');
+  assert.ok(rows.every((r) => r.api_key === 'Messaging API tests' && r.type === 'notification' && r.template));
+  // No full number, code or message text anywhere in the answer.
+  const text = JSON.stringify(res.body);
+  assert.ok(!text.includes(TO) && !text.includes('918888877777') && !text.includes('Order 42'));
+
+  // A code refused for the resend gap is logged too, with the reason.
+  assert.strictEqual((await otp(keys.a)).status, 200);
+  assert.strictEqual((await otp(keys.a)).body.code, 'RESEND_TOO_SOON');
+  const again = await list(1, '?status=refused&type=otp');
+  assert.deepStrictEqual(again.body.messages.map((r) => r.reason), ['RESEND_TOO_SOON']);
+
+  // Filters, paging, validation.
+  const page = await list(1, '?limit=2');
+  assert.strictEqual(page.body.messages.length, 2);
+  assert.ok(page.body.next_before);
+  const next = await list(1, `?limit=100&before=${page.body.next_before}`);
+  assert.ok(next.body.messages.every((r) => r.id < page.body.next_before));
+  assert.strictEqual((await list(1, '?status=bogus')).status, 400);
+  assert.strictEqual((await list(1, '?limit=0')).status, 400);
+
+  // Another workspace sees none of it; a missing login is refused.
+  assert.strictEqual((await list(2)).body.messages.length, 0);
+  assert.strictEqual((await request(app).get('/api/api-keys/messages')).status, 401);
+});

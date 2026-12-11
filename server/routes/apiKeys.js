@@ -5,12 +5,17 @@
  *                               the answer carries the key itself, once
  *   GET    /api/api-keys        list the workspace's keys (never the key or hash)
  *   DELETE /api/api-keys/:id    revoke a key; it stops working at once
+ *   GET    /api/api-keys/messages  delivery log of the Messaging API (newest first):
+ *                               time, masked number, type, status, reason. Filters:
+ *                               status (sent|failed|refused), type (otp|notification),
+ *                               limit (1-200, default 50), before (id, for the next page)
  *
  * Every query runs in the caller's workspace (auth + tenant-scope plugin), so
  * a key of another workspace answers 404 like one that does not exist.
  */
 const express = require('express');
-const { ApiKeys } = require('../models');
+const { ApiKeys, MessagingApiMessages } = require('../models');
+const { reasonText } = require('../services/messagingApiRules');
 const { auth } = require('../middleware/authMiddleware');
 const { requirePermission } = require('../services/permissions');
 const audit = require('../services/audit');
@@ -31,6 +36,45 @@ router.get('/', async (req, res) => {
   try {
     const rows = await ApiKeys.find({}, { _id: 0, key_hash: 0 }).sort({ created_at: -1 }).lean();
     return res.json({ keys: rows.map(apiKeys.publicKey) });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+const LOG_STATUSES = ['sent', 'failed', 'refused'];
+const LOG_TYPES = ['otp', 'notification'];
+
+router.get('/messages', async (req, res) => {
+  try {
+    const filter = {};
+    if (req.query.status !== undefined) {
+      if (!LOG_STATUSES.includes(req.query.status)) return res.status(400).json({ error: 'status must be sent, failed or refused.' });
+      filter.status = req.query.status;
+    }
+    if (req.query.type !== undefined) {
+      if (!LOG_TYPES.includes(req.query.type)) return res.status(400).json({ error: 'type must be otp or notification.' });
+      filter.type = req.query.type;
+    }
+    const limit = req.query.limit === undefined ? 50 : Number(req.query.limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) return res.status(400).json({ error: 'limit must be a whole number from 1 to 200.' });
+    if (req.query.before !== undefined) {
+      const before = Number(req.query.before);
+      if (!Number.isInteger(before) || before < 1) return res.status(400).json({ error: 'before must be a message id.' });
+      filter.id = { $lt: before };
+    }
+    // Only the columns the list shows: never the full number, a code or message text.
+    const rows = await MessagingApiMessages.find(filter, { _id: 0, id: 1, api_key_id: 1, type: 1, template: 1, phone_masked: 1, status: 1, reason: 1, detail: 1, created_at: 1 })
+      .sort({ id: -1 }).limit(limit + 1).lean();
+    const page = rows.slice(0, limit);
+    const keys = await ApiKeys.find({ id: { $in: [...new Set(page.map((r) => r.api_key_id))] } }, { _id: 0, id: 1, name: 1 }).lean();
+    const keyName = new Map(keys.map((k) => [k.id, k.name]));
+    return res.json({
+      messages: page.map((r) => ({
+        id: r.id, time: r.created_at, type: r.type, template: r.template, phone: r.phone_masked, status: r.status,
+        reason: r.reason, reason_text: reasonText(r.reason), detail: r.detail, api_key: keyName.get(r.api_key_id) ?? null,
+      })),
+      next_before: rows.length > limit ? page[page.length - 1].id : null,
+    });
   } catch (error) {
     return fail(res, error);
   }

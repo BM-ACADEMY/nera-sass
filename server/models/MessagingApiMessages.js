@@ -13,6 +13,8 @@ module.exports = defineModel('messaging_api_messages', {
   // sent | failed | refused
   status: { type: String },
   reason: { type: String, default: null },
+  // Short safe note for a failure (Meta's error number); never message text.
+  detail: { type: String, default: null },
   wa_msg_id: { type: String, default: null },
   created_at: { type: Date, default: Date.now },
 }, { autoId: true, indexes: [['phone_key', 'type', 'created_at'], ['created_at']] });

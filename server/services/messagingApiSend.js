@@ -103,11 +103,33 @@ async function claimSend({ type, key, now, dailyLimit, gapSeconds = 0 }) {
   };
 }
 
-async function logSend({ apiKeyId, type, template, digits, status, reason = null, waMsgId = null }) {
+async function logSend({ apiKeyId, type, template, digits, status, reason = null, detail = null, waMsgId = null }) {
   await MessagingApiMessages.create([{
-    api_key_id: apiKeyId, type, template, phone_key: rules.phoneKey(digits), phone_masked: rules.maskPhone(digits), status, reason, wa_msg_id: waMsgId,
+    api_key_id: apiKeyId, type, template, phone_key: rules.phoneKey(digits), phone_masked: rules.maskPhone(digits), status, reason, detail, wa_msg_id: waMsgId,
   }]).catch((error) => console.error('[messaging-api] log not written:', error.message));
 }
+
+/** What went wrong, short and safe to show: Meta's error number only, never its text. */
+const detailOf = (error) => (error.extra?.meta_code ? `WhatsApp error ${error.extra.meta_code}` : null);
+
+/**
+ * Every send that does not go out leaves a log row with its reason, also when
+ * it is refused before Meta is called (limit, STOP, template, country, switch).
+ * Failures already logged by the send itself carry `logged`. Bad requests with
+ * no usable number cannot be logged (nothing to mask) and are not.
+ */
+const withRefusalLog = (type, fn) => async (args) => {
+  try {
+    return await fn(args);
+  } catch (error) {
+    if (error instanceof ApiError && !error.logged) {
+      const digits = rules.normalisePhone(args.body?.to);
+      const template = typeof args.body?.template === 'string' ? args.body.template.trim().slice(0, 100) : null;
+      if (digits) await logSend({ apiKeyId: args.apiKey.id, type, template, digits, status: 'refused', reason: error.code, detail: detailOf(error) });
+    }
+    throw error;
+  }
+};
 
 async function postTemplate(sender, digits, template, components) {
   try {
@@ -153,7 +175,8 @@ async function sendOtp({ tenant, apiKey, body, now = new Date() }) {
   } catch (error) {
     await MessagingApiOtps.updateOne({ id: row.id }, { $set: { status: 'failed', code_hash: '' } });
     if (error.refused) await giveBack();
-    await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR' });
+    await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR', detail: detailOf(error) });
+    error.logged = true;
     throw error;
   }
   return { request_id: row.id, expires_in_seconds: rules.OTP_TTL_SECONDS, resend_after_seconds: rules.OTP_RESEND_SECONDS };
@@ -206,7 +229,9 @@ async function sendNotification({ tenant, apiKey, body, now = new Date() }) {
   const record = await consent.getConsent({ phone: digits });
   if (record && record.status === 'opted_out') {
     await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'refused', reason: 'RECIPIENT_OPTED_OUT' });
-    throw new ApiError(403, 'RECIPIENT_OPTED_OUT', 'This number asked us to stop. Nothing was sent.');
+    const stopped = new ApiError(403, 'RECIPIENT_OPTED_OUT', 'This number asked us to stop. Nothing was sent.');
+    stopped.logged = true;
+    throw stopped;
   }
   const giveBack = await claimSend({ type: 'notification', key, now, dailyLimit: rules.NOTIFICATION_DAILY_LIMIT_PER_NUMBER });
   try {
@@ -215,9 +240,10 @@ async function sendNotification({ tenant, apiKey, body, now = new Date() }) {
     return { status: 'sent', message_id: waMsgId };
   } catch (error) {
     if (error.refused) await giveBack();
-    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR' });
+    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR', detail: detailOf(error) });
+    error.logged = true;
     throw error;
   }
 }
 
-module.exports = { sendOtp, verifyOtp, sendNotification, senderFor };
+module.exports = { sendOtp: withRefusalLog('otp', sendOtp), verifyOtp, sendNotification: withRefusalLog('notification', sendNotification), senderFor };
