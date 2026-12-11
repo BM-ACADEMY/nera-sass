@@ -99,7 +99,7 @@ function StepVisual({ i }) {
   )
   if (i === 1) return (
     <motion.div className="il il-1" {...V}>
-      <svg className="il-path" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+      <svg className="il-path" viewBox="0 0 400 200" aria-hidden="true">
         <path id="ilp" d="M70 100 C 150 20, 250 180, 330 100" />
         <circle r="7"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#ilp" /></animateMotion></circle>
       </svg>

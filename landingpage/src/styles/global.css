@@ -1101,3 +1101,16 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .flow2-checks i svg { stroke-width: 3; }
 .il-ph-input i { display: grid; place-items: center; color: #fff; padding-left: 2px; }
 .flow2-item.on .flow2-ico svg path { fill: #fff; }
+.il-f2 { left: 0; right: 0; transform: none; margin-inline: auto; width: max-content; max-width: 90%; }
+@media (max-width: 560px) {
+  .il-1 { padding: 0; min-height: 260px; }
+  .il-path { inset: 0 14%; width: 72%; height: 100%; }
+  .il-node { width: 108px; padding: 14px 6px; }
+  .il-node b { font-size: 0.9rem; } .il-node small { font-size: 0.64rem; }
+  .il-node-ico { width: 44px; height: 44px; border-radius: 13px; }
+  .il-f2 { bottom: 2%; font-size: 0.72rem; white-space: nowrap; }
+  .flow2-checks { display: grid; grid-template-columns: 1fr 1fr; justify-items: start; gap: 10px 12px; padding: 14px 16px; }
+  .flow2-checks span { font-size: 0.78rem; }
+  .flow2-tag { margin-top: 10px; }
+}
+@media (max-width: 560px) { .flow2-stage { height: 340px; min-height: 0; } .il { min-height: 0; height: 100%; } .il-4 .il-team { padding: 10px; } .il-mem { padding: 4px 6px; } }
