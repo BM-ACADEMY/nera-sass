@@ -286,3 +286,33 @@ test('GET /api/api-keys/messages: delivery log shows a reason for every send tha
   assert.strictEqual((await list(2)).body.messages.length, 0);
   assert.strictEqual((await request(app).get('/api/api-keys/messages')).status, 401);
 });
+
+test('delivery receipts: a message WhatsApp accepted but could not deliver turns its log row to failed, with the reason', async () => {
+  const { models, runAsTenant, keys, post } = await setup();
+  const receipts = require('../services/messagingApiReceipts');
+  const ownerToken = async (tenantId) => makeToken((await runAsTenant(tenantId, () => models.Users.findOne({ role: 'owner' }).lean())));
+  const list = async (tenantId) => (await request(app).get('/api/api-keys/messages').set('Authorization', `Bearer ${await ownerToken(tenantId)}`)).body.messages;
+
+  const sent = await post('/notifications', keys.a, { to: TO, template: 'order_update', parameters: ['Order 42'] });
+  assert.strictEqual(sent.status, 200, JSON.stringify(sent.body));
+  const wamid = sent.body.message_id;
+  assert.strictEqual((await list(1))[0].status, 'sent');
+
+  const errors = [{ code: 131026, title: 'Message undeliverable', message: 'Message undeliverable', error_data: { details: 'Receiver is incapable of receiving this message' } }];
+  // Only a "failed" receipt changes the row; delivered or read leave it alone.
+  assert.strictEqual(await runAsTenant(1, () => receipts.recordDeliveryFailure({ wamid, status: 'delivered' })), 0);
+  // Another workspace's webhook cannot touch this workspace's row.
+  assert.strictEqual(await runAsTenant(2, () => receipts.recordDeliveryFailure({ wamid, status: 'failed', errors })), 0);
+  assert.strictEqual((await list(1))[0].status, 'sent');
+
+  assert.strictEqual(await runAsTenant(1, () => receipts.recordDeliveryFailure({ wamid, status: 'failed', errors })), 1);
+  const [row] = await list(1);
+  assert.strictEqual(row.status, 'failed');
+  assert.strictEqual(row.reason, 'DELIVERY_FAILED');
+  assert.strictEqual(row.detail, 'WhatsApp error 131026: Message undeliverable');
+  assert.ok(/could not deliver/.test(row.reason_text), row.reason_text);
+  assert.strictEqual(row.phone, '********3210');
+  // The same receipt twice changes nothing more; the details of the person (error_data) are not kept.
+  assert.strictEqual(await runAsTenant(1, () => receipts.recordDeliveryFailure({ wamid, status: 'failed', errors })), 0);
+  assert.ok(!JSON.stringify(await list(1)).includes('incapable'));
+});

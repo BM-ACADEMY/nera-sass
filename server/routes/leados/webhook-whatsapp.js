@@ -7,6 +7,7 @@ const { postToN8n } = require('../../services/n8n');
 const aiLatency = require('../../services/aiLatency');
 const { reviewTiming } = require('../../services/metaTemplateApi');
 const { MetaWhatsappTemplates } = require('../../models');
+const messagingApiReceipts = require('../../services/messagingApiReceipts');
 const { notifyStaff } = require('../../services/realtime');
 const alerts = require('../../services/alerts');
 const campaignStats = require('../../services/campaignStats');
@@ -325,6 +326,9 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               const rank = campaignStats.RANK[newStatus];
               const notAhead = rank ? { status: { $nin: Object.keys(campaignStats.RANK).filter((st) => campaignStats.RANK[st] >= rank) } } : {};
               await Messages.updateMany({ wa_msg_id: wamid, ...notAhead }, { $set: { status: newStatus } });
+              // Messaging API sends: a message Meta accepted but could not deliver turns its delivery-log row to failed, with the reason.
+              await messagingApiReceipts.recordDeliveryFailure({ wamid, status: newStatus, errors: s.errors })
+                .catch((err) => console.error('[Webhook Status] API delivery log update failed:', err.message));
               if (newStatus === 'failed') {
                 // Rate-limit and spam-rate errors are signals about the number.
                 const errorCode = s.errors?.[0]?.code;

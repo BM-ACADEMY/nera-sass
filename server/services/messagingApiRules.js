@@ -112,6 +112,7 @@ const REASON_TEXT = {
   WHATSAPP_NOT_CONNECTED: 'No connected WhatsApp number matches the approved sending numbers.',
   WHATSAPP_NOT_VERIFIED: 'The sending number is not verified yet.',
   SEND_FAILED: 'WhatsApp could not deliver the message.',
+  DELIVERY_FAILED: 'WhatsApp accepted the message but could not deliver it (for example the number is not on WhatsApp).',
   ERROR: 'The send failed.',
 };
 const reasonText = (code) => (code ? (REASON_TEXT[code] || 'The send was refused.') : null);
