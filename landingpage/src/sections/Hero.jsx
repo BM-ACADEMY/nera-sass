@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import AppPreview from './AppPreview'
 import Magnetic from '../components/Magnetic'
@@ -42,6 +42,33 @@ function useTyping() {
 }
 
 
+// The box measures the next word and eases to its width; words slide inside it.
+function RotWord({ word }) {
+  const measure = useRef({})
+  const [w, setW] = useState(null)
+  useLayoutEffect(() => {
+    const fit = () => setW(measure.current[word]?.offsetWidth || null)
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [word])
+  return (
+    <span className="hc-rot2">
+      <span className="hc-rot2-measure" aria-hidden="true">
+        {ROT.map((x) => <span key={x} ref={(el) => { measure.current[x] = el }}>{x}</span>)}
+      </span>
+      <motion.span className="hc-rot2-box" animate={w ? { width: w } : {}} transition={{ duration: 0.5, ease }}>
+        <AnimatePresence initial={false}>
+          <motion.span key={word} className="hc-rot2-word"
+            initial={{ y: '100%', opacity: 0 }} animate={{ y: '0%', opacity: 1 }} exit={{ y: '-100%', opacity: 0 }}
+            transition={{ duration: 0.5, ease }}>{word}</motion.span>
+        </AnimatePresence>
+        <span className="hc-rot2-sizer">{word}</span>
+      </motion.span>
+    </span>
+  )
+}
+
 export default function Hero() {
   const [rot, setRot] = useState(0)
   useEffect(() => { const t = setInterval(() => setRot((r) => (r + 1) % ROT.length), 2400); return () => clearInterval(t) }, [])
@@ -64,16 +91,7 @@ export default function Hero() {
         <motion.h1 className="hc-title" {...fade(0.15)}>
           Turn every WhatsApp chat
           <br /> into a{' '}
-          <motion.span className="hc-rot" layout transition={{ layout: { duration: 0.5, ease } }}>
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span key={ROT[rot]} className="hc-rot-word" layout="position"
-                initial={{ y: '90%', opacity: 0, filter: 'blur(6px)' }} animate={{ y: '0%', opacity: 1, filter: 'blur(0px)' }}
-                exit={{ y: '-90%', opacity: 0, filter: 'blur(6px)' }}
-                transition={{ duration: 0.5, ease }}>
-                {ROT[rot]}
-              </motion.span>
-            </AnimatePresence>
-          </motion.span>
+          <RotWord word={ROT[rot]} />
         </motion.h1>
 
         <motion.p className="hc-lead" {...fade(0.3)}>
