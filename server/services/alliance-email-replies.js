@@ -19,6 +19,7 @@ const openRouter = require('./openrouter');
 const { getAllianceBrainContext } = require('./alliance-brain-context');
 const { getAlliancePromptRules } = require('./alliance-prompt-rules');
 const { getAllianceLeadMemory, saveAllianceLeadMemory } = require('./alliance-lead-memory');
+const { isUnsubscribeReply } = require('./alliance-email-policy');
 
 let interval;
 let polling = false;
@@ -94,6 +95,40 @@ async function suppressProspect(prospectId, reason) {
   if (!prospect || (prospect.email == null && prospect.phone == null)) return;
   await AllianceSuppression.create({ email: prospect.email ?? null, phone: prospect.phone ?? null, reason })
     .catch((error) => { if (error.code !== 11000) throw error; });
+}
+
+// Unsubscribe from every AllianceOS campaign: suppression list, prospect status,
+// and all unsent email touches / WhatsApp jobs cancelled. Used by keyword replies
+// and the one-click link. `email` covers senders that are not a known prospect.
+async function unsubscribeProspect({ prospectId = null, email = null, source = 'keyword' }) {
+  const prospects = prospectId != null
+    ? await AllianceProspects.find({ id: prospectId }, { id: 1, email: 1, phone: 1 }).lean()
+    : email ? await AllianceProspects.find({ email: ieq(normalizeEmail(email)) }, { id: 1, email: 1, phone: 1 }).lean() : [];
+  const ids = prospects.map((p) => p.id);
+  const emails = new Set([...prospects.map((p) => p.email), email].filter(Boolean).map(normalizeEmail));
+  for (const address of emails) {
+    await AllianceSuppression.create({ email: address, reason: 'unsubscribed', source })
+      .catch((error) => { if (error.code !== 11000) throw error; });
+  }
+  for (const p of prospects) {
+    if (p.phone) await AllianceSuppression.create({ phone: p.phone, reason: 'unsubscribed', source })
+      .catch((error) => { if (error.code !== 11000) throw error; });
+  }
+  if (!ids.length) return { prospects: 0, emails: emails.size };
+  const now = new Date();
+  await AllianceProspects.updateMany({ id: { $in: ids } }, { $set: { status: 'unsubscribed', suppressed: true, updated_at: now } });
+  await AllianceTouches.updateMany(
+    { prospect_id: { $in: ids }, status: { $in: ['scheduled', 'paused', 'failed'] }, sent_at: null },
+    { $set: { status: 'cancelled', error_message: 'Recipient unsubscribed.' } }
+  );
+  await AllianceCampaignProspects.updateMany(
+    { prospect_id: { $in: ids } },
+    { $set: { enrollment_status: 'stopped', stopped_at: now, stop_reason: 'unsubscribed', next_touch_at: null } }
+  );
+  const { AllianceWhatsappFollowupJobs, AllianceWhatsappCampaignRecipients } = require('../models');
+  await AllianceWhatsappFollowupJobs?.updateMany({ prospect_id: { $in: ids }, status: { $in: ['pending', 'claimed'] } }, { $set: { status: 'cancelled', error_message: 'Prospect unsubscribed.' } });
+  await AllianceWhatsappCampaignRecipients?.updateMany({ prospect_id: { $in: ids }, status: 'queued' }, { $set: { status: 'cancelled', error_message: 'Prospect unsubscribed.' } });
+  return { prospects: ids.length, emails: emails.size };
 }
 
 async function correlateReply(parsed) {
@@ -318,6 +353,15 @@ async function processMessage(parsed, io) {
     }
   }
   try {
+    // Keyword unsubscribe: honoured before any AI drafting, matched or not.
+    if (isUnsubscribeReply(latestReplyText(parsed.text) || parsed.subject)) {
+      const reply = await recordCampaignReply(inboundId, correlation, parsed);
+      await unsubscribeProspect({ prospectId: correlation.prospect_id ?? null, email: fromEmail, source: 'keyword' });
+      if (reply) await AllianceReplies.updateOne({ id: reply.id }, { $set: { ai_intent: 'not_interested', status: 'drafted', ai_draft: null } });
+      await AllianceEmailInbound.updateOne({ id: inboundId }, { $set: { processing_status: 'processed', processing_error: null } });
+      io?.emit('alliance_email_reply', { reply_id: reply?.id ?? null, prospect_id: correlation.prospect_id ?? null, campaign_id: correlation.campaign_id ?? null, unsubscribed: true });
+      return;
+    }
     const reply = await recordCampaignReply(inboundId, correlation, parsed);
     if (!reply) {
       await AllianceEmailInbound.updateOne({ id: inboundId }, { $set: { processing_status: 'unmatched' } });
@@ -409,4 +453,4 @@ async function startAllianceEmailReplyPoller(io) {
   interval.unref?.();
 }
 
-module.exports = { startAllianceEmailReplyPoller, pollAllianceEmailReplies, regenerateReplySuggestion };
+module.exports = { startAllianceEmailReplyPoller, pollAllianceEmailReplies, regenerateReplySuggestion, unsubscribeProspect, processMessage };
