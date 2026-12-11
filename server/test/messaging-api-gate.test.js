@@ -26,7 +26,7 @@ test('Messaging API switch', async (t) => {
   });
   await t.test('M6. Staff input is cleaned: real boolean, numeric ids only, no duplicates, max 20', () => {
     const out = gate.sanitizeSettings({ enabled: 'true', approved_phone_number_ids: ['12345678', '12345678', 'abc', '<x>', 9876543210, null, {}] });
-    assert.deepStrictEqual(out, { enabled: false, approved_phone_number_ids: ['12345678', '9876543210'] });
+    assert.deepStrictEqual(out, { enabled: false, approved_phone_number_ids: ['12345678', '9876543210'], api_plan: null });
     const many = gate.sanitizeSettings({ enabled: true, approved_phone_number_ids: Array.from({ length: 40 }, (_, i) => String(100000 + i)) });
     assert.strictEqual(many.approved_phone_number_ids.length, gate.MAX_NUMBERS);
     for (const bad of [null, 'x', [], undefined]) assert.strictEqual(gate.sanitizeSettings(bad), null);

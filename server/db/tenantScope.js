@@ -65,6 +65,7 @@ const TENANT_SCOPED = new Map([
   ['messaging_api_messages', {}],
   // Per-number Messaging API limits (resend gap, daily counts)
   ['messaging_api_number_limits', {}],
+  ['messaging_api_usage', {}],
   // Lead labels (Leads page, campaign audiences) and which lead carries which.
   ['lead_labels', {}],
   ['lead_label_links', {}],
