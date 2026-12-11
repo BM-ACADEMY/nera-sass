@@ -999,3 +999,18 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
   .ap-cats strong, .ap-cats b { font-size: 0.78rem; }
 }
 @media (max-width: 900px) { .ap-cats b { font-size: 0.68rem; overflow-wrap: anywhere; } }
+/* No phone frame: plain card on tablet + mobile */
+@media (max-width: 900px) {
+  .ap { width: 100%; max-width: 560px; border: 1px solid var(--line); border-radius: 20px; height: 600px; box-shadow: 0 30px 60px -36px rgba(8,19,14,0.35); }
+  .ap-mstatus { display: none; }
+  .ap-mhead { padding-top: 12px; }
+  .ap-mtabs { padding-bottom: 6px; }
+}
+@media (max-width: 480px) { .ap { height: 560px; border-width: 1px; border-radius: 18px; } }
+@media (max-width: 900px) {
+  .ap-chat-head { flex-wrap: nowrap; gap: 8px; padding: 8px 10px; }
+  .ap-chat-head > div { flex: 1; min-width: 0; }
+  .ap-chat-head strong, .ap-chat-head small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ap-chat-head .ap-pill-blue { display: none; }
+  .ap-chat-head .pill { white-space: nowrap; flex: none; }
+}
