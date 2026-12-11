@@ -1096,3 +1096,4 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .il-msg em { font-family: var(--sans); }
 @media (max-width: 560px) { .il-phone { width: 210px; } .il-msg { font-size: 0.74rem; } }
 .il em { font-family: var(--sans); font-style: normal; }
+.il-phone { border: 0; border-radius: 18px; }
