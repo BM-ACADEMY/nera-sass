@@ -23,6 +23,7 @@ import StatsCards from '../components/StatsCards';
 import ClientsManagement from '../components/ClientsManagement';
 import WorkflowLogsView from '../components/WorkflowLogsView';
 import FounderReportsView from '../components/FounderReportsView';
+import WaitlistView from '../components/WaitlistView';
 import AdminSettingsView from '../components/AdminSettingsView';
 import TemplatesPage from '../components/templates/TemplatesPage';
 import axiosClient from '../api/axiosClient';
@@ -48,6 +49,7 @@ const TAB_SLUGS = {
   templates: 'templates',
   workflows: 'workflow-logs',
   'founder-reports': 'founder-reports',
+  waitlist: 'waitlist',
   users: 'users',
   settings: 'settings',
 };
@@ -226,6 +228,7 @@ const Dashboard = () => {
       label: 'Insights',
       items: [
         { key: 'founder-reports', icon: FiBarChart2, label: 'Founder Reports' },
+        { key: 'waitlist', icon: FiUsers, label: 'Waitlist' },
         { key: 'workflows', icon: FiActivity, label: 'Workflow Logs' },
       ],
     },
@@ -239,6 +242,7 @@ const Dashboard = () => {
       case 'templates': return itemId === 'new' ? 'New template' : itemId ? 'Edit template' : 'Template Management';
       case 'workflows': return 'Workflow Automation Engines';
       case 'founder-reports': return 'Founder Reports';
+      case 'waitlist': return 'Waitlist';
       case 'users': return 'Users & Team';
       case 'settings': return ({ profile: 'Profile', 'two-step': 'Two-step verification', password: 'Password & sessions', sessions: 'My sessions', system: 'System' })[itemId] || 'Settings';
       case 'inbox': return 'WhatsApp Chat';
@@ -363,6 +367,7 @@ const Dashboard = () => {
           {activeTab === 'workflows' && <WorkflowLogsView />}
 
           {activeTab === 'founder-reports' && <FounderReportsView />}
+          {activeTab === 'waitlist' && <WaitlistView />}
 
           {activeTab === 'templates' && <TemplatesPage itemId={itemId} basePath={`/dashboard/${TAB_SLUGS.templates}`} canManage={Boolean(permissions['platform.meta'])} />}
           {activeTab === 'settings' && <AdminSettingsView userProfile={userProfile} section={itemId} permissions={permissions} onProfileChanged={fetchProfile} />}

@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
-import Magnetic from '../components/Magnetic'
-import { IconArrow, IconMail, IconPhone } from '../components/Icons'
+import { IconMail, IconPhone } from '../components/Icons'
+import WaitlistForm from './WaitlistForm'
 
 const ease = [0.22, 1, 0.36, 1]
 
@@ -16,14 +16,10 @@ export default function Contact() {
           transition={{ duration: 1, ease }}
         >
           <div className="contact-glow" aria-hidden="true" />
-          <p className="eyebrow eyebrow-dark"><span className="dot" /> Talk to us</p>
+          <p className="eyebrow eyebrow-dark"><span className="dot" /> Join the waitlist</p>
           <h2>Ready to answer every <em>enquiry</em>?</h2>
-          <p className="contact-lead">See Getnera on your own WhatsApp number. We’ll set it up with you.</p>
-          <Magnetic strength={0.25}>
-            <a className="btn btn-primary btn-lg" href="mailto:support@getnera.in?subject=Getnera%20demo">
-              Request a demo <IconArrow width={20} height={20} />
-            </a>
-          </Magnetic>
+          <p className="contact-lead">Getnera opens to new businesses soon. Leave your details and we will set it up on your own WhatsApp number with you.</p>
+          <WaitlistForm />
           <div className="contact-links">
             <a href="mailto:support@getnera.in"><IconMail width={18} height={18} /> support@getnera.in</a>
             <a href="tel:+918015359971"><IconPhone width={18} height={18} /> +91 80153 59971</a>
