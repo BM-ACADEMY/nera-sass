@@ -94,6 +94,17 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   require('./adminTemplates')(router, { permit, fail, metaGraphVersion: metaInventory?.metaGraphVersion });
 
   // ── Tenants ───────────────────────────────────────────────
+  // Waitlist sign-ups from getnera.in (#515), newest first.
+  router.get('/waitlist', permit('platform.tenants.view'), async (req, res) => {
+    try {
+      const { WaitlistSignups } = require('../models');
+      const rows = await WaitlistSignups.find({}, { _id: 0 }).sort({ created_at: -1 }).limit(500).lean();
+      res.json({ signups: rows, total: await WaitlistSignups.countDocuments({}) });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
   router.get('/tenants', permit('platform.tenants.view'), async (req, res) => {
     try {
       const filter = { status: { $ne: 'deleted' } };

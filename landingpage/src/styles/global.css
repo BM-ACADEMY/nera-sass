@@ -1149,3 +1149,19 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .st-cal b { font-size: 1rem !important; }
 @media (max-width: 900px) { .st-grid { grid-template-columns: 1fr; max-width: 520px; margin-inline: auto; } }
 @media (max-width: 600px) { .statement2 { padding: 80px 0; } .st-grid { margin-top: 40px; } .st-card { padding: 20px; } }
+
+/* #515 waitlist form (inside the dark contact card) */
+.wl-form { max-width: 720px; margin: 0 auto; text-align: left; }
+.wl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; margin-bottom: 18px; }
+.wl-form label { display: flex; flex-direction: column; gap: 6px; color: var(--on-dark); font-size: 0.92rem; font-weight: 600; }
+.wl-form input:not([type=checkbox]), .wl-form select { font: inherit; font-weight: 400; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #fff; }
+.wl-form select option { color: #111; }
+.wl-form input:focus, .wl-form select:focus { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.wl-check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; font-weight: 400 !important; margin: 6px 0 12px; }
+.wl-check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent-2); flex: none; }
+.wl-err { color: #fca5a5; font-size: 0.85rem; font-weight: 500; }
+.wl-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.wl-form .btn { margin-top: 8px; }
+.wl-done { display: flex; flex-direction: column; gap: 8px; max-width: 520px; margin: 0 auto; padding: 22px; border-radius: 16px; background: rgba(61,220,132,0.12); color: var(--on-dark); }
+.wl-done strong { color: #fff; font-size: 1.15rem; }
+@media (max-width: 640px) { .wl-grid { grid-template-columns: 1fr; } }

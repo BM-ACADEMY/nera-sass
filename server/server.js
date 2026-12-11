@@ -625,6 +625,8 @@ const salesosRoutes = require('./routes/salesos');
 
 // Public price list for the getnera.in landing page (no login, active plans only).
 app.use('/api/public/plans', require('./routes/publicPlans'));
+// Public waitlist form on getnera.in (no login, opt-in required, rate-limited).
+app.use('/api/public/waitlist', require('./routes/publicWaitlist'));
 // Settings > API keys (owner login): create, list, revoke Getnera API keys.
 app.use('/api/api-keys', require('./routes/apiKeys'));
 // Getnera API for customers' own systems: an API key, not a login, with a

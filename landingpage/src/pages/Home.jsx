@@ -13,7 +13,7 @@ const links = [
   { href: '#flow', label: 'How it works', minor: true },
   { href: '#pricing', label: 'Pricing', minor: true },
   { href: 'https://app.getnera.in/login', label: 'Login' },
-  { href: '#contact', label: 'Request a demo', cta: true },
+  { href: '#contact', label: 'Join the waitlist', cta: true },
 ]
 
 export default function Home() {
