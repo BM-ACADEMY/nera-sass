@@ -916,3 +916,44 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .fv2-dots i { width: 6px; height: 6px; border-radius: 50%; background: #aebac1; animation: typing 1s infinite; }
 .fv2-dots i:nth-child(2) { animation-delay: .15s; } .fv2-dots i:nth-child(3) { animation-delay: .3s; }
 .flow2-checks i span { display: grid; place-items: center; }
+
+/* ---------- rotating word v2 (measured width) ---------- */
+.hc-rot2 { position: relative; display: inline-block; vertical-align: bottom; }
+.hc-rot2-measure { position: absolute; visibility: hidden; pointer-events: none; white-space: nowrap; height: 0; overflow: hidden; }
+.hc-rot2-measure span, .hc-rot2-sizer, .hc-rot2-word { display: inline-block; padding: 0 0.18em; white-space: nowrap; }
+.hc-rot2-box { position: relative; display: inline-block; overflow: hidden; border-radius: 0.22em; background: rgba(61, 220, 132, 0.2); box-shadow: inset 0 0 0 1px rgba(37, 194, 110, 0.18); color: #25b463; line-height: 1.12; vertical-align: bottom; }
+.hc-rot2-sizer { visibility: hidden; }
+.hc-rot2-word { position: absolute; left: 0; top: 0; }
+
+/* ---------- responsive pass ---------- */
+.nav-links a { white-space: nowrap; }
+@media (max-width: 960px) {
+  .nav-links .nav-minor { display: none; }
+  .brand { font-size: 1.35rem; }
+}
+@media (max-width: 480px) {
+  .nav { padding: 10px 0; }
+  .nav-inner { padding: 8px 8px 8px 12px; }
+  .brand { font-size: 1.2rem; gap: 8px; }
+  .brand img { width: 32px; height: 32px; }
+  .nav-links { gap: 4px; }
+  .nav-links a { font-size: 0.88rem; padding: 8px 10px; }
+  .nav-links .nav-cta { padding: 9px 14px; font-size: 0.88rem; }
+  .hero-center { padding-top: 104px; }
+  .hc-badge { font-size: 0.76rem; gap: 6px; padding-right: 10px; }
+  .hc-new { padding: 2px 8px; font-size: 0.62rem; }
+  .hc-title { font-size: clamp(2rem, 9.6vw, 2.6rem); }
+  .hc-actions .btn { padding: 13px 20px; }
+  .hc-ask { padding: 6px 6px 6px 14px; }
+  .hc-ask-text { font-size: 0.9rem; }
+  .hc-agent { padding: 10px; gap: 8px; }
+  .hc-agent-ico { width: 32px; height: 32px; }
+  .hc-agent strong { font-size: 0.85rem; }
+  .ap-body { height: 380px; }
+  .flow2 { padding: 72px 0; }
+  .flow2-card { padding: 20px 16px; border-radius: 22px; }
+  .fv2-box { width: 92px; padding: 10px 6px; }
+}
+@media (max-width: 380px) { .nav-links a:not(.nav-cta) { display: none; } }
+.ap-chat { min-height: 0; } .ap-msgs { min-height: 0; }
+@media (max-width: 480px) { .fv2-box { width: 84px; } .fv2-wire { min-width: 28px; } .fv2-row { gap: 8px; } }
