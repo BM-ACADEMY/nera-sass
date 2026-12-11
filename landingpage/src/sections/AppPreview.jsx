@@ -381,6 +381,8 @@ export default function AppPreview({ agent = 'reply' }) {
   return (
     <div className="ap">
       <div className="hc-app-bar ap-mac"><i /><i /><i /><span>app.getnera.in/{URL[agent]}</span></div>
+      <div className="ap-mstatus" aria-hidden="true"><b>9:41</b><i className="ap-notch" /><span>▂▄▆ ◔</span></div>
+      <div className="ap-mhead" aria-hidden="true"><Logo size={24} /><strong>{ACTIVE_NAV[agent]}</strong><small>Sunrise Homes</small></div>
       <div className="ap-body">
         <aside className="ap-side">
           <div className="ap-brand"><Logo size={28} /><div><strong>Getnera</strong><small>Sunrise Homes</small></div></div>
@@ -407,6 +409,14 @@ export default function AppPreview({ agent = 'reply' }) {
           {agent !== 'reply' && <Cursor key={`c-${agent}`} label={cur.label} clicks={2} screen={agent} />}
         </div>
       </div>
+      <nav className="ap-mtabs" aria-hidden="true">
+        {[['WhatsApp Chat', 'Chats', IconChat], ['Leads', 'Leads', IconTag], ['Templates', 'Templates', IconInbox], ['Campaigns', 'Campaigns', IconBell]].map(([k, l, Icon]) => (
+          <span key={k} className={ACTIVE_NAV[agent] === k ? 'on' : ''}>
+            {ACTIVE_NAV[agent] === k && <motion.i layoutId="ap-mtab" className="ap-mtab-bg" transition={{ type: 'spring', stiffness: 400, damping: 34 }} />}
+            <Icon width={18} height={18} /><b>{l}</b>
+          </span>
+        ))}
+      </nav>
     </div>
   )
 }
