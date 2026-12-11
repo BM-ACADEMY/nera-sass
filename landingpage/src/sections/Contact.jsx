@@ -22,7 +22,7 @@ export default function Contact() {
           <WaitlistForm />
           <div className="contact-links">
             <a href="mailto:support@getnera.in"><IconMail width={18} height={18} /> support@getnera.in</a>
-            <a href="tel:+918015359971"><IconPhone width={18} height={18} /> +91 80153 59971</a>
+            <a href="tel:+919403892971"><IconPhone width={18} height={18} /> +91 94038 92971</a>
           </div>
         </motion.div>
       </div>

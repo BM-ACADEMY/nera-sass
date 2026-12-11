@@ -50,7 +50,7 @@ export default function LegalPage({ meta, sections }) {
         </div>
       </main>
       <footer className="gl-foot">
-        <span>© {new Date().getFullYear()} Afra Ventures Private Limited · <a href="mailto:support@getnera.in">support@getnera.in</a> · <a href="tel:+918015359971">+91 80153 59971</a></span>
+        <span>© {new Date().getFullYear()} Afra Ventures Private Limited · <a href="mailto:support@getnera.in">support@getnera.in</a> · <a href="tel:+919403892971">+91 94038 92971</a></span>
         <div>
           <Link to="/privacy-policy">Privacy Policy</Link>
           <Link to="/data-deletion">Data deletion</Link>
