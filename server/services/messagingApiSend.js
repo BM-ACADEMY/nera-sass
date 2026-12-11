@@ -26,6 +26,7 @@ const tenantSender = require('./tenantSender');
 const consent = require('./consent');
 const gate = require('./messagingApiGate');
 const rules = require('./messagingApiRules');
+const usage = require('./messagingApiUsage');
 
 const { ApiError } = rules;
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
@@ -92,10 +93,14 @@ async function claimSend({ type, key, now, dailyLimit, gapSeconds = 0 }) {
     const wait = rules.resendWait(row?.last_sent_at, now) || 1;
     throw new ApiError(429, 'RESEND_TOO_SOON', `Wait ${wait} seconds before sending another code to this number.`, { retry_after_seconds: wait });
   }
-  return () => MessagingApiNumberLimits.updateOne(
-    { type, phone_key: key, day, last_sent_at: now, count: { $gt: 0 } },
-    { $inc: { count: -1 }, $set: { last_sent_at: before.last_sent_at ?? null } },
-  );
+  const giveBackUsage = await usage.count(type, now);
+  return async () => {
+    await giveBackUsage();
+    await MessagingApiNumberLimits.updateOne(
+      { type, phone_key: key, day, last_sent_at: now, count: { $gt: 0 } },
+      { $inc: { count: -1 }, $set: { last_sent_at: before.last_sent_at ?? null } },
+    );
+  };
 }
 
 async function logSend({ apiKeyId, type, template, digits, status, reason = null, waMsgId = null }) {

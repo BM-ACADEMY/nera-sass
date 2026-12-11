@@ -105,7 +105,40 @@ function startOfIndiaDay(now = new Date()) {
   return new Date(local.getTime() - offset);
 }
 
+
+// Messaging API plans: messages a month (OTPs and notifications together).
+// Customers pay Meta directly for each message; Getnera adds no markup.
+const API_PLANS = Object.freeze({
+  starter: Object.freeze({ code: 'starter', name: 'Starter', price_inr: 299, messages_month: 10000 }),
+  growth: Object.freeze({ code: 'growth', name: 'Growth', price_inr: 799, messages_month: 30000 }),
+  scale: Object.freeze({ code: 'scale', name: 'Scale', price_inr: 1999, messages_month: 100000 }),
+});
+// OTPs a month included with the main Getnera plan (plans.code).
+const INCLUDED_OTPS = Object.freeze({ desk: 0, whatsapp: 1000, complete: 5000 });
+
+// India-time month (YYYY-MM) that the monthly usage counts.
+const indiaMonth = (now = new Date()) => indiaDay(now).slice(0, 7);
+
+/** What a workspace has used this month against its plans (pure). */
+function usageSummary({ row, month, apiPlanCode = null, basePlanCode = null }) {
+  const n = (v) => Math.max(0, Number(v) || 0);
+  const otp = n(row?.otp);
+  const notification = n(row?.notification);
+  const plan = API_PLANS[apiPlanCode] || null;
+  const includedOtps = Object.prototype.hasOwnProperty.call(INCLUDED_OTPS, basePlanCode) ? INCLUDED_OTPS[basePlanCode] : 0;
+  const total = otp + notification;
+  return {
+    month,
+    used: { otp, notification, total },
+    plan: plan ? { code: plan.code, name: plan.name, price_inr: plan.price_inr, messages_month: plan.messages_month } : null,
+    messages_left: plan ? Math.max(0, plan.messages_month - total) : null,
+    included_otps: includedOtps,
+    included_otps_left: Math.max(0, includedOtps - otp),
+  };
+}
+
 module.exports = {
+  API_PLANS, INCLUDED_OTPS, indiaMonth, usageSummary,
   OTP_DIGITS, OTP_TTL_SECONDS, OTP_MAX_ATTEMPTS, OTP_RESEND_SECONDS, OTP_DAILY_LIMIT_PER_NUMBER, NOTIFICATION_DAILY_LIMIT_PER_NUMBER,
   ApiError, normalisePhone, phoneKey, allowedCountryCodes, countryAllowed, indiaDay, maskPhone, generateCode, hashCode, codesMatch, templateAllowed, cleanParameters, checkVerify, resendWait, startOfIndiaDay,
 };
