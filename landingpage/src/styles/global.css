@@ -1100,3 +1100,4 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .flow2-checks i span, .flow2-checks span.ok i span { color: #fff !important; }
 .flow2-checks i svg { stroke-width: 3; }
 .il-ph-input i { display: grid; place-items: center; color: #fff; padding-left: 2px; }
+.flow2-item.on .flow2-ico svg path { fill: #fff; }
