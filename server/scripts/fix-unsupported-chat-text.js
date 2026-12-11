@@ -28,6 +28,18 @@ const MAP = {
       await conversations.updateMany({ last_message: from }, { $set: { last_message: to } });
     }
   }
+  // The admin panel's own inbox (platform number) printed "[<type>]" the same way.
+  const platformMessages = mongoose.connection.db.collection('platform_wa_messages');
+  const platformContacts = mongoose.connection.db.collection('platform_wa_contacts');
+  for (const [from, to] of Object.entries(MAP)) {
+    const m = await platformMessages.countDocuments({ direction: 'inbound', text: from });
+    const c = await platformContacts.countDocuments({ last_message_preview: from });
+    console.log(`admin inbox ${from}: ${m} messages, ${c} chat previews${apply ? '' : ' (dry run)'}`);
+    if (apply) {
+      await platformMessages.updateMany({ direction: 'inbound', text: from }, { $set: { text: to } });
+      await platformContacts.updateMany({ last_message_preview: from }, { $set: { last_message_preview: to.slice(0, 160) } });
+    }
+  }
   console.log(apply ? 'APPLIED' : 'Dry run only. Add --apply to write.');
   await mongoose.disconnect();
 })().catch((e) => { console.error(e.message); process.exit(1); });
