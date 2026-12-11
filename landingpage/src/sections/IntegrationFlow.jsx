@@ -75,38 +75,82 @@ function Typed({ delay, dots, children }) {
   )
 }
 
+const sp = (d = 0) => ({ initial: { opacity: 0, y: 12, scale: 0.96 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { delay: d, type: 'spring', stiffness: 260, damping: 24 } })
+
+function Phone({ children, tilt }) {
+  return (
+    <div className={`il-phone ${tilt ? 'tilt' : ''}`}>
+      <div className="il-ph-top"><span className="il-ph-av">P</span><div><b>Priya S</b><small>online</small></div></div>
+      <div className="il-ph-chat">{children}</div>
+      <div className="il-ph-input"><span>Message</span><i /></div>
+    </div>
+  )
+}
+
 function StepVisual({ i }) {
   if (i === 0) return (
-    <motion.div className="fv2" {...V}>
-      <div className="fv2-head"><span className="fv2-av">P</span><div><b>Priya S</b><small>+91 98xxx xx021 · WhatsApp</small></div></div>
-      <Typed delay={900} dots="in"><div className="fv2-bubble in">Is the Sunday 11 AM slot free?<small>10:41</small></div></Typed>
+    <motion.div className="il il-0" {...V}>
+      <Phone>
+        <motion.div className="il-msg in" {...sp(0.2)}>Hi 👋<small>10:40</small></motion.div>
+        <Typed delay={900} dots="in"><div className="il-msg in">Is the Sunday 11 AM slot free?<small>10:41</small></div></Typed>
+      </Phone>
+      <motion.div className="il-float il-f1" {...sp(1.3)}><span className="il-dot" />New message · your business number</motion.div>
     </motion.div>
   )
   if (i === 1) return (
-    <motion.div className="fv2 fv2-row" {...V}>
-      <div className="fv2-box"><IconCloud /><b>Meta</b><small>Cloud API</small></div>
-      <div className="fv2-wire"><motion.i initial={{ left: '0%' }} animate={{ left: '100%' }} transition={{ duration: 0.9, repeat: Infinity, ease: 'easeInOut' }} /></div>
-      <div className="fv2-box on"><IconLayers /><b>Getnera</b><small>Webhook</small></div>
-      <motion.span className="fv2-chip" {...later(0.5)}><IconCheck width={14} height={14} /> 200 OK · signature verified</motion.span>
+    <motion.div className="il il-1" {...V}>
+      <svg className="il-path" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+        <path id="ilp" d="M70 100 C 150 20, 250 180, 330 100" />
+        <circle r="7"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#ilp" /></animateMotion></circle>
+      </svg>
+      <motion.div className="il-node" {...sp(0.1)}><span className="il-node-ico wa"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5 13.6c-.2.6-1.2 1.2-1.7 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2Z"/></svg></span><b>WhatsApp</b><small>Meta Cloud API</small></motion.div>
+      <motion.div className="il-node on" {...sp(0.3)}><span className="il-node-ico"><IconLayers width={26} height={26} /></span><b>Getnera</b><small>Webhook</small></motion.div>
+      <motion.div className="il-float il-f2" {...sp(0.9)}><IconCheck width={14} height={14} /> Received in 0.4s · verified</motion.div>
     </motion.div>
   )
   if (i === 2) return (
-    <motion.div className="fv2" {...V}>
-      <span className="fv2-src"><IconSpark width={14} height={14} /> Reading: Price list › Cleaning</span>
-      <Typed delay={1100} dots="out"><div className="fv2-bubble out"><em>AI reply</em>Yes, 11 AM is free. Shall I book it for you?<small>10:41 ✓✓</small></div></Typed>
+    <motion.div className="il il-2" {...V}>
+      <motion.div className="il-doc" {...sp(0.1)}>
+        <small>📄 Price list</small>
+        <span>Consultation <b>₹300</b></span>
+        <motion.span className="hit" initial={{ backgroundColor: 'rgba(198,243,107,0)' }} animate={{ backgroundColor: 'rgba(198,243,107,0.22)' }} transition={{ delay: 0.6 }}>Teeth cleaning <b>₹800</b></motion.span>
+        <span>Sunday <b>10 AM – 2 PM</b></span>
+      </motion.div>
+      <Phone>
+        <div className="il-msg in">Is the Sunday 11 AM slot free?<small>10:41</small></div>
+        <Typed delay={1200} dots="out"><div className="il-msg out"><em>✦ AI reply</em>Yes, 11 AM is free 😊 Cleaning is ₹800. Shall I book it?<small>10:41 ✓✓</small></div></Typed>
+      </Phone>
     </motion.div>
   )
   if (i === 3) return (
-    <motion.div className="fv2" {...V}>
-      <div className="fv2-head"><span className="fv2-av">P</span><div><b>Priya S</b><small>New lead · from WhatsApp</small></div><motion.span className="fv2-pill" {...later(0.3)}>Interested</motion.span></div>
-      <div className="fv2-kv"><small>Asked about</small><b>Teeth cleaning · Sunday</b></div>
-      <motion.div className="fv2-kv" {...later(0.5)}><small>Owner</small><b>Arun (front desk)</b></motion.div>
+    <motion.div className="il il-3" {...V}>
+      {[['New', []], ['Interested', ['P']], ['Booked', []]].map(([col, items], c) => (
+        <motion.div key={col} className={`il-col ${c === 1 ? 'on' : ''}`} {...sp(0.1 + c * 0.1)}>
+          <small>{col}</small>
+          {c === 0 && <div className="il-lead ghost"><span className="il-ph-av">K</span><div><b>Karthik</b><small>Price enquiry</small></div></div>}
+          {c === 1 && (
+            <motion.div className="il-lead" initial={{ opacity: 0, x: -60, rotate: -4 }} animate={{ opacity: 1, x: 0, rotate: 0 }} transition={{ delay: 0.6, type: 'spring', stiffness: 200, damping: 20 }}>
+              <span className="il-ph-av">P</span><div><b>Priya S</b><small>Teeth cleaning · Sun</small></div>
+              <motion.em {...sp(1.2)}>Owner · Arun</motion.em>
+            </motion.div>
+          )}
+          {c === 2 && <div className="il-lead ghost"><span className="il-ph-av">M</span><div><b>Meena</b><small>Root canal</small></div></div>}
+        </motion.div>
+      ))}
     </motion.div>
   )
   return (
-    <motion.div className="fv2" {...V}>
-      <div className="fv2-tpl"><small>Template</small><b>appointment_reminder</b><span>Sat · 6:00 PM</span></div>
-      <motion.div className="fv2-status" {...later(0.4)}><span className="fv2-pill dim">Interested</span>→<span className="fv2-pill">Booked ✓</span></motion.div>
+    <motion.div className="il il-4" {...V}>
+      <motion.div className="il-team" {...sp(0.1)}>
+        <small>Shared inbox</small>
+        {[['A', 'Arun', 'Front desk', true], ['K', 'Kavya', 'Doctor'], ['S', 'Siva', 'Billing']].map(([x, n, r, on]) => (
+          <div key={n} className={`il-mem ${on ? 'on' : ''}`}><span className="il-ph-av">{x}</span><div><b>{n}</b><small>{r}</small></div>{on && <motion.em {...sp(0.5)}>Picked up</motion.em>}</div>
+        ))}
+      </motion.div>
+      <motion.div className="il-notif" initial={{ opacity: 0, y: -30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, type: 'spring', stiffness: 220, damping: 18 }}>
+        <span className="il-node-ico wa sm">✓</span><div><b>Reminder sent · Sat 6:00 PM</b><small>“Hi Priya, see you tomorrow at 11 AM.”</small></div>
+      </motion.div>
+      <motion.div className="il-status" {...sp(1.4)}><span className="fv2-pill dim">Interested</span>→<span className="fv2-pill">Booked ✓</span></motion.div>
     </motion.div>
   )
 }
@@ -137,6 +181,7 @@ export default function IntegrationFlow() {
               return (
                 <button key={st.label} type="button" className={`flow2-item ${on ? 'on' : ''}`} onClick={() => setActive(i)}>
                   <span className="flow2-ico">{on && <i className="flow2-ping" />}<Icon width={20} height={20} /></span>
+                  <em className="flow2-num">0{i + 1}</em>
                   <span className="flow2-txt">
                     <b>{st.title}</b>
                     <AnimatePresence initial={false}>
