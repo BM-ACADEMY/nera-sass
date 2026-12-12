@@ -1192,3 +1192,12 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .st-prog { height: 4px; border-radius: 4px; background: rgba(0,0,0,0.06); overflow: hidden; }
 .st-prog i { display: block; height: 100%; background: var(--c); }
 .st-demo em { font-family: var(--sans); }
+
+/* ---------- OTP demo (#518) ---------- */
+.otp-demo { min-height: 100vh; display: grid; place-items: center; padding: 140px 16px 80px; }
+.otp-card { width: 100%; max-width: 520px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(24px, 5vw, 44px); box-shadow: 0 30px 60px -40px rgba(8, 19, 14, 0.35); }
+.otp-card h1 { font-size: clamp(2rem, 6vw, 2.8rem); line-height: 1.05; margin: 10px 0 12px; letter-spacing: -0.02em; }
+.otp-lead { color: var(--muted); margin: 0 0 26px; line-height: 1.6; }
+.otp-card .wl-form label { display: grid; gap: 8px; font-weight: 600; }
+.otp-sent { background: var(--accent-soft); color: var(--ink); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; }
+.otp-note { color: var(--muted); font-size: 0.85rem; margin: 14px 0 0; }
