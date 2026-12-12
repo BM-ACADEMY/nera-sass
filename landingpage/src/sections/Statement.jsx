@@ -90,6 +90,9 @@ function OwnerDemo() {
           </motion.div>
         )}
       </AnimatePresence>
+      <motion.div className={`st-hub ${s >= 2 ? 'on' : ''}`} animate={s === 2 ? { scale: [1, 1.12, 1] } : { scale: 1 }} transition={{ duration: 0.6, repeat: s === 2 ? Infinity : 0 }}>
+        <img src="/logo.png" alt="Getnera" width="36" height="36" />
+      </motion.div>
       <svg className="st-routes" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
         {TEAM.map((t, i) => (
           <path key={t.k} d={`M50 0 C50 30, ${t.x} 26, ${t.x} 58`} className={`${s >= 2 ? 'scan' : ''} ${s >= 3 && i === 0 ? 'win' : ''} ${s >= 3 && i !== 0 ? 'off' : ''}`} style={{ animationDelay: `${i * 0.15}s` }} />

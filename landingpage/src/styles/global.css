@@ -1310,3 +1310,14 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .st-card2 .st-demo.st-stage { height: 340px; }
 .st-thread { padding: 8px 10px; }
 .st-routes { top: 86px; } .st-teamrow { top: 160px; }
+/* owner card: lead -> Getnera hub -> arrows to the team */
+.st-hub { position: absolute; left: 50%; top: 100px; z-index: 2; margin-left: -20px; width: 40px; height: 40px; padding: 2px; border-radius: 12px; background: #fff; box-shadow: 0 10px 24px -10px rgba(8,19,14,.5); }
+.st-hub img { display: block; width: 36px; height: 36px; border-radius: 10px; }
+.st-hub.on { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent), 0 10px 24px -10px var(--c); }
+.st-hub::before { content: ""; position: absolute; left: 50%; top: -16px; width: 2px; height: 14px; margin-left: -1px; background: var(--c); opacity: .5; }
+.st-routes { top: 140px !important; height: 40px !important; }
+.st-teamrow { top: 186px !important; }
+.st-member { position: relative; }
+.st-member::before { content: ""; position: absolute; top: -8px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 7px solid color-mix(in srgb, var(--c) 30%, transparent); transition: border-top-color .4s; }
+.st-member.on::before { border-top-color: var(--c); }
+.st-member.dim::before { opacity: .3; }
