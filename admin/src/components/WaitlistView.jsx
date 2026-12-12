@@ -31,7 +31,7 @@ const SourceBadge = ({ source, detail }) => (
 );
 
 const Stat = ({ label, value, hint }) => (
-  <div className="rounded-xl border bg-card p-4">
+  <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
     <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
     <div className="mt-1 text-2xl font-semibold">{value}</div>
     {hint && <div className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</div>}
@@ -100,7 +100,7 @@ const WaitlistView = () => {
             <div className="flex flex-wrap gap-1.5">
               {['all', ...Object.keys(SOURCE).filter((k) => counts[k])].map((k) => (
                 <button key={k} type="button" onClick={() => setSource(k)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${source === k ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-muted'}`}>
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${source === k ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:bg-muted'}`}>
                   {k === 'all' ? 'All' : SOURCE[k]} <span className="opacity-70">{k === 'all' ? signups.length : counts[k]}</span>
                 </button>
               ))}
@@ -111,7 +111,7 @@ const WaitlistView = () => {
         {state === 'loading' && !signups.length && <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>}
         {state === 'error' && <p className="text-sm text-red-600">Could not load the waitlist. Try Refresh.</p>}
         {state === 'ok' && signups.length === 0 && (
-          <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">No sign-ups yet. They appear here as soon as someone fills the form on getnera.in.</div>
+          <div className="rounded-lg border border-dashed border-border py-10 text-center text-sm text-muted-foreground">No sign-ups yet. They appear here as soon as someone fills the form on getnera.in.</div>
         )}
         {signups.length > 0 && rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No sign-ups match this search.</p>}
 
@@ -120,7 +120,7 @@ const WaitlistView = () => {
             {/* Phones: one card per sign-up */}
             <div className="space-y-2 md:hidden">
               {rows.map((s) => (
-                <div key={s.id} className="rounded-lg border p-3">
+                <div key={s.id} className="rounded-lg border border-border p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate font-medium">{s.name}</div>
@@ -138,7 +138,7 @@ const WaitlistView = () => {
             </div>
 
             {/* Wider screens: table */}
-            <div className="hidden overflow-x-auto rounded-lg border md:block">
+            <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50"><tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-3 py-2.5 font-medium">Person</th><th className="px-3 py-2.5 font-medium">Contact</th>
@@ -146,7 +146,7 @@ const WaitlistView = () => {
                 </tr></thead>
                 <tbody>
                   {rows.map((s) => (
-                    <tr key={s.id} className="border-t transition hover:bg-muted/30">
+                    <tr key={s.id} className="border-t border-border transition hover:bg-muted/30">
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{initials(s.name)}</div>
