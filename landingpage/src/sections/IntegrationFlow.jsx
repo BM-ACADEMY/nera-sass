@@ -174,6 +174,18 @@ export default function IntegrationFlow() {
           <h2>From “Hi” to a booked customer, <span className="flow2-hl">in one flow.</span></h2>
           <p className="flow2-sub">Follow a single WhatsApp message through Getnera.</p>
 
+          <div className="flow2-stack">
+          {/* invisible copies, one per open step: the stack takes the tallest height so the page below never moves */}
+          {STEPS.map((_, g) => (
+            <div key={`ghost-${g}`} className="flow2-list flow2-ghost" aria-hidden="true">
+              {STEPS.map((st, i) => (
+                <div key={st.label} className={`flow2-item ${i === g ? 'on' : ''}`}>
+                  <span className="flow2-ico" />
+                  <span className="flow2-txt"><b>{st.title}</b>{i === g && <span className="flow2-desc">{st.text}</span>}</span>
+                </div>
+              ))}
+            </div>
+          ))}
           <div className="flow2-list" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
             {STEPS.map((st, i) => {
               const Icon = st.icon
@@ -196,6 +208,7 @@ export default function IntegrationFlow() {
                 </button>
               )
             })}
+          </div>
           </div>
 
           <div className="flow2-cta">
