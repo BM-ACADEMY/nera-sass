@@ -1236,3 +1236,5 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .flow2-stack { display: grid; align-items: start; }
 .flow2-stack > .flow2-list { grid-area: 1 / 1; }
 .flow2-ghost { visibility: hidden; pointer-events: none; }
+/* demo boxes keep one height while their animation loops, so the cards never shrink */
+.st-demo { height: 250px; min-height: 0; flex: none; }
