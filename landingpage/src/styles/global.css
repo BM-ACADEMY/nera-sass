@@ -1321,3 +1321,4 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .st-member::before { content: ""; position: absolute; top: -8px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 7px solid color-mix(in srgb, var(--c) 30%, transparent); transition: border-top-color .4s; }
 .st-member.on::before { border-top-color: var(--c); }
 .st-member.dim::before { opacity: .3; }
+.st-member::before { display: none; }
