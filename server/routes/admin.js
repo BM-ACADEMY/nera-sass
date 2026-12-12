@@ -14,6 +14,9 @@ const { sanitizeClient } = require('../services/clientSecrets');
 const { escapeRegex } = require('../db/mongo');
 const provisioning = require('../services/provisioning');
 const messagingApiGate = require('../services/messagingApiGate');
+const messagingApiRules = require('../services/messagingApiRules');
+const messagingApiUsage = require('../services/messagingApiUsage');
+const billingSubscriptions = require('../services/billing/subscriptions');
 const alerts = require('../services/alerts');
 const invitations = require('../services/invitations');
 const userAdmin = require('../services/userAdmin');
@@ -320,6 +323,31 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   // ── Messaging API switch ──────────────────────────────────
   // Off by default. Founder only. Each workspace also needs its sending numbers
   // listed; a number not on the list can never send through the API.
+  // What staff see on the workspace page: the switch as stored, plus this
+  // India-time month's usage against the API plan and the included OTPs.
+  router.get('/tenants/:id/messaging-api', permit('platform.messaging_api.manage'), async (req, res) => {
+    try {
+      const tenant = await loadTenant(tenantIdParam(req));
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+      const usage = await runAsTenant(tenant.id, async () => {
+        const { month, row } = await messagingApiUsage.current();
+        const live = await billingSubscriptions.active(tenant.id).catch(() => null);
+        return messagingApiRules.usageSummary({ row, month, apiPlanCode: messagingApiGate.settingsOf(tenant).api_plan, basePlanCode: live?.plan?.code || null });
+      });
+      const raw = tenant.messaging_api || {};
+      const changer = raw.changed_by != null
+        ? await runAsSystem(() => Users.findOne({ id: raw.changed_by }, { _id: 0, id: 1, name: 1, email: 1 }).lean(), 'admin')
+        : null;
+      return res.json({
+        messaging_api: { ...messagingApiGate.settingsOf(tenant), changed_at: raw.changed_at || null, changed_by: raw.changed_by ?? null, changed_by_name: changer?.name || changer?.email || null },
+        usage,
+        api_plans: Object.values(messagingApiRules.API_PLANS),
+      });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
   router.put('/tenants/:id/messaging-api', permit('platform.messaging_api.manage'), async (req, res) => {
     try {
       const settings = messagingApiGate.sanitizeSettings(req.body);
