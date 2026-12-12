@@ -5,6 +5,8 @@ import IntegrationFlow from '../sections/IntegrationFlow'
 import Statement from '../sections/Statement'
 import Features from '../sections/Features'
 import HowItWorks from '../sections/HowItWorks'
+import MoreFeatures from '../sections/MoreFeatures'
+import Faq from '../sections/Faq'
 import Pricing from '../sections/Pricing'
 import Contact from '../sections/Contact'
 
@@ -26,7 +28,9 @@ export default function Home() {
         <Statement />
         <Features />
         <HowItWorks />
+        <MoreFeatures />
         <Pricing />
+        <Faq />
         <Contact />
       </main>
     </Layout>
