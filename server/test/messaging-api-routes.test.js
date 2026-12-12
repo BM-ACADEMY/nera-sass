@@ -316,3 +316,74 @@ test('delivery receipts: a message WhatsApp accepted but could not deliver turns
   assert.strictEqual(await runAsTenant(1, () => receipts.recordDeliveryFailure({ wamid, status: 'failed', errors })), 0);
   assert.ok(!JSON.stringify(await list(1)).includes('incapable'));
 });
+
+test('GET /api/api-keys/messages: number, key and date filters, numbered pages with a total', async () => {
+  const { models, runAsTenant, keys, post } = await setup();
+  const ownerToken = async (tenantId) => makeToken((await runAsTenant(tenantId, () => models.Users.findOne({ role: 'owner' }).lean())));
+  const token = await ownerToken(1);
+  const list = (query = '') => request(app).get(`/api/api-keys/messages${query}`).set('Authorization', `Bearer ${token}`);
+  const notify = (to) => post('/notifications', keys.a, { to, template: 'order_update', parameters: ['x'] });
+  for (const to of [TO, '919000000001', '919000000002']) assert.strictEqual((await notify(to)).status, 200);
+
+  // Number: the last digits or the whole number; never echoes the full number.
+  const byLast = await list('?phone=3210');
+  assert.deepStrictEqual(byLast.body.messages.map((r) => r.phone), ['********3210']);
+  assert.strictEqual((await list(`?phone=${TO}`)).body.messages.length, 1);
+  assert.strictEqual((await list('?phone=12ab')).status, 400);
+
+  // Key.
+  const [key] = (await request(app).get('/api/api-keys').set('Authorization', `Bearer ${token}`)).body.keys;
+  assert.strictEqual((await list(`?api_key_id=${key.id}`)).body.messages.length, 3);
+  assert.strictEqual((await list(`?api_key_id=${key.id + 999}`)).body.messages.length, 0);
+  assert.strictEqual((await list('?api_key_id=x')).status, 400);
+
+  // Dates (India time, "to" inclusive).
+  await runAsTenant(1, () => models.MessagingApiMessages.updateOne({ phone_masked: '********3210' }, { $set: { created_at: new Date('2026-01-10T10:00:00+05:30') } }));
+  assert.strictEqual((await list('?from=2026-01-10&to=2026-01-10')).body.messages.length, 1);
+  assert.strictEqual((await list('?to=2026-01-09')).body.messages.length, 0);
+  assert.strictEqual((await list('?from=2026-01-11')).body.messages.length, 2);
+  assert.strictEqual((await list('?from=10-01-2026')).status, 400);
+
+  // Numbered pages carry the total of the filtered rows.
+  const p1 = await list('?page=1&limit=2');
+  assert.strictEqual(p1.body.total, 3);
+  assert.strictEqual(p1.body.messages.length, 2);
+  const p2 = await list('?page=2&limit=2');
+  assert.strictEqual(p2.body.messages.length, 1);
+  assert.ok(p2.body.messages[0].id < p1.body.messages[1].id);
+  assert.strictEqual((await list('?page=0')).status, 400);
+  assert.strictEqual((await list('?page=1&before=5')).status, 400);
+});
+
+test('GET /api/api-keys/usage and GET /api/tenant: this month against the plan, and the switch for the sidebar', async () => {
+  const { models, runAsTenant, keys, post, sys } = await setup();
+  const ownerToken = async (tenantId) => makeToken((await runAsTenant(tenantId, () => models.Users.findOne({ role: 'owner' }).lean())));
+  await sys(() => models.Tenants.updateOne({ id: 1 }, { $set: { 'messaging_api.api_plan': 'growth' } }));
+  assert.strictEqual((await post('/notifications', keys.a, { to: TO, template: 'order_update', parameters: ['x'] })).status, 200);
+
+  const token1 = await ownerToken(1);
+  const res = await request(app).get('/api/api-keys/usage').set('Authorization', `Bearer ${token1}`);
+  assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+  assert.strictEqual(res.body.enabled, true);
+  assert.deepStrictEqual(res.body.used, { otp: 0, notification: 1, total: 1 });
+  assert.strictEqual(res.body.plan.code, 'growth');
+  assert.strictEqual(res.body.messages_left, 29999);
+  // Same numbers as the API key's own /api/v1/usage.
+  const v1 = await request(app).get('/api/v1/usage').set('Authorization', `Bearer ${keys.a}`);
+  const { enabled, ...rest } = res.body;
+  assert.deepStrictEqual(rest, v1.body);
+
+  // Workspace never switched on: answers, but says so.
+  const off = await request(app).get('/api/api-keys/usage').set('Authorization', `Bearer ${await ownerToken(3)}`);
+  assert.strictEqual(off.body.enabled, false);
+  assert.strictEqual(off.body.used.total, 0);
+  assert.strictEqual((await request(app).get('/api/api-keys/usage')).status, 401);
+
+  // The sidebar flags; the approved numbers never reach the browser.
+  const tenant = await request(app).get('/api/tenant').set('Authorization', `Bearer ${token1}`);
+  assert.strictEqual(tenant.body.tenant.messaging_api_enabled, true);
+  assert.strictEqual(tenant.body.permissions.manage_api_keys, true);
+  assert.ok(!JSON.stringify(tenant.body).includes(SENDER_A));
+  const tenantOff = await request(app).get('/api/tenant').set('Authorization', `Bearer ${await ownerToken(3)}`);
+  assert.strictEqual(tenantOff.body.tenant.messaging_api_enabled, false);
+});
