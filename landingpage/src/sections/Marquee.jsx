@@ -1,19 +1,23 @@
-const industries = [
-  'Clinics', 'Real estate', 'Salons & spas', 'Coaching institutes', 'Retail stores',
-  'Travel agencies', 'Restaurants', 'Car dealers', 'Interior studios', 'Gyms',
+const clients = [
+  ['bm-techx-logo-black.png', 'BM TechX'],
+  ['the-plot-logo-on-white.png', 'The Plot One'],
+  ['core-talent-logo.png', 'Core Talents'],
+  ['bm-academy-logo.png', 'BM Academy'],
+  ['dadas.png', "Dada's Kitchen"],
+  ['edu-consultant.png', 'EDU Consultants'],
+  ['travellers-need.png', 'Travellers Need'],
 ]
 
 export default function Marquee() {
-  const row = [...industries, ...industries]
+  const row = [...clients, ...clients]
   return (
-    <section className="marquee" aria-label="Built for businesses that sell on WhatsApp">
+    <section className="marquee" aria-label="Businesses that sell on WhatsApp with Getnera">
       <p className="marquee-label">Built for businesses that sell on WhatsApp</p>
       <div className="marquee-mask">
         <div className="marquee-row">
-          {row.map((name, i) => (
-            <span key={i} aria-hidden={i >= industries.length}>
-              {name}
-              <i />
+          {row.map(([file, name], i) => (
+            <span key={i} className="mq-logo" aria-hidden={i >= clients.length}>
+              <img src={`/clients/${file}`} alt={i < clients.length ? name : ''} loading="lazy" draggable="false" />
             </span>
           ))}
         </div>

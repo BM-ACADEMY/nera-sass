@@ -1223,3 +1223,9 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .faq-a { overflow: hidden; }
 .faq-a p { margin: 0; padding: 0 20px 18px; color: var(--muted); line-height: 1.6; }
 @media (max-width: 900px) { .faq-grid { grid-template-columns: 1fr; gap: 28px; } .faq { padding: 80px 0; } }
+
+/* ---------- client logos marquee ---------- */
+.marquee-row .mq-logo { padding: 0 44px; display: inline-flex; align-items: center; height: 72px; }
+.mq-logo img { height: 56px; width: auto; max-width: 200px; object-fit: contain; filter: grayscale(1); opacity: .7; transition: filter .3s, opacity .3s, transform .3s; }
+.mq-logo img:hover { filter: none; opacity: 1; transform: scale(1.06); }
+@media (max-width: 600px) { .marquee-row .mq-logo { padding: 0 26px; height: 56px; } .mq-logo img { height: 40px; max-width: 140px; } }
