@@ -182,6 +182,7 @@ module.exports = {
   UsageSettings: require('./UsageSettings'),
   Users: require('./Users'),
   WaitlistSignups: require('./WaitlistSignups'),
+  OtpDemoSends: require('./OtpDemoSends'),
   UserSessions: require('./UserSessions'),
   WalletLedger: require('./WalletLedger'),
   WebhookDeliveries: require('./WebhookDeliveries'),
