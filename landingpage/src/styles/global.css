@@ -1230,3 +1230,5 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .mq-logo img:hover { transform: scale(1.06); }
 @media (max-width: 600px) { .marquee-row .mq-logo { padding: 0 26px; height: 56px; } .mq-logo img { height: 40px; max-width: 140px; } }
 .marquee { background: linear-gradient(180deg, var(--bg) 0%, #fff 100%); }
+/* hero bottom fades into the page so the cut shadow/glow edge disappears */
+.hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; background: linear-gradient(180deg, rgba(248,250,247,0), var(--bg)); }
