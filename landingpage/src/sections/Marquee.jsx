@@ -7,6 +7,7 @@ const clients = [
   ['edu-consultant.png', 'EDU Consultants'],
   ['travellers-need.png', 'Travellers Need'],
   ['velaivaaipu.png', 'Velaivaaipu'],
+  ['afra-ventures.png', 'AFRA Ventures'],
 ]
 
 export default function Marquee() {
