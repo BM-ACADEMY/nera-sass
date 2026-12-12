@@ -1198,6 +1198,15 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .otp-card { width: 100%; max-width: 520px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(24px, 5vw, 44px); box-shadow: 0 30px 60px -40px rgba(8, 19, 14, 0.35); }
 .otp-card h1 { font-size: clamp(2rem, 6vw, 2.8rem); line-height: 1.05; margin: 10px 0 12px; letter-spacing: -0.02em; }
 .otp-lead { color: var(--muted); margin: 0 0 26px; line-height: 1.6; }
-.otp-card .wl-form label { display: grid; gap: 8px; font-weight: 600; }
+.otp-card .wl-form label { color: var(--ink); }
+.otp-card .wl-form label:not(.wl-check) { display: grid; gap: 8px; font-weight: 600; }
+.otp-card .wl-check { display: flex; color: var(--ink-2); font-size: 0.9rem; line-height: 1.5; }
+.otp-card .wl-check input { accent-color: var(--accent); }
+.otp-card .wl-form input:not([type=checkbox]) { color: var(--ink); background: var(--paper); border: 1px solid #c9d4cd; font-size: 1.05rem; }
+.otp-card .wl-form input::placeholder { color: #8a9a92; }
+.otp-card .wl-form input:focus { outline: 2px solid var(--accent); }
+.otp-card .wl-err { color: #b42318; }
+.otp-card .wl-done { background: var(--accent-soft); color: var(--ink); max-width: none; }
+.otp-card .wl-done strong { color: var(--ink); }
 .otp-sent { background: var(--accent-soft); color: var(--ink); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; }
 .otp-note { color: var(--muted); font-size: 0.85rem; margin: 14px 0 0; }
