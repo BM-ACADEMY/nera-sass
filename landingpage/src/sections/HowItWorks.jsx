@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { gsap, useGSAP } from '../lib/gsap'
 import { IconLink, IconBook, IconTeam, IconBell } from '../components/Icons'
@@ -39,12 +39,36 @@ function TeamArt() {
     </div>
   )
 }
+// A real chat: each automated message goes out, ticks go grey then blue, the customer answers.
+const FOLLOW = [
+  { me: true, t: 'Booking confirmed for Sat 11 AM ✅', tag: 'booking_confirmed', time: 'Thu 4:02 PM' },
+  { me: true, t: 'Reminder: see you tomorrow at 11 AM 🦷', tag: 'appointment_reminder', time: 'Fri 6:00 PM' },
+  { me: false, t: 'Thank you! Will be there 👍', time: 'Fri 6:03 PM' },
+  { me: true, t: 'Thanks for visiting 🙏 Rate us?', tag: 'feedback_request', time: 'Sat 1:00 PM' },
+]
 function FollowArt() {
+  const [s, setS] = useState(0)
+  useEffect(() => {
+    const t = setTimeout(() => setS((x) => (x + 1) % 14), s === 13 ? 2200 : 700)
+    return () => clearTimeout(t)
+  }, [s])
+  // each message: appears, sent ✓, delivered ✓✓, read (blue) — 3 ticks of 700ms
+  const shown = Math.min(FOLLOW.length, Math.floor(s / 3) + 1)
+  const tick = (k) => { const age = s - k * 3; return age >= 2 ? 'read' : age >= 1 ? 'dlv' : 'sent' }
   return (
-    <div className="hw-art hw-follow" aria-hidden="true">
-      {['Booking confirmed ✅', 'Reminder: tomorrow 11 AM', 'Thanks for visiting 🙏'].map((t, i) => (
-        <span key={t} className={`hw-msg m${i}`}>{t}<small>✓✓</small></span>
-      ))}
+    <div className="hw-art hw-follow hw-chat" aria-hidden="true">
+      <div className="hw-chat-h"><i>P</i><div><b>Priya S</b><small>{s % 3 === 0 && FOLLOW[shown - 1]?.me ? 'Getnera sending…' : 'online'}</small></div><span className="hw-auto">Auto</span></div>
+      <div className="hw-chat-body">
+        <AnimatePresence initial={false}>
+          {FOLLOW.slice(0, shown).map((m, k) => (
+            <motion.div key={k} layout className={`hw-b ${m.me ? 'me' : 'them'}`} initial={{ opacity: 0, y: 18, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
+              {m.tag && <em>⚡ {m.tag}</em>}
+              {m.t}
+              <small>{m.time}{m.me && <span className={`tk ${tick(k)}`}>{tick(k) === 'sent' ? '✓' : '✓✓'}</span>}</small>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }
