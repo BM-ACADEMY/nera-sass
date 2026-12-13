@@ -1621,3 +1621,31 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .wa-field em { flex: 1; font-style: normal; }
 .wa-mic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #00a884; color: #fff; flex: none; }
 .how2-card.sm .wa-b { font-size: .76rem; }
+/* ---------- getting started: phone + camera ---------- */
+.how2-card { padding: 0; background: radial-gradient(60% 50% at 30% 10%, rgba(74,160,60,.35), transparent 70%), radial-gradient(50% 45% at 85% 90%, rgba(37,194,110,.25), transparent 70%), #07140e; }
+.how2-stage { height: 100%; }
+.ph-scene { position: relative; flex: 1; display: grid; place-items: center; overflow: hidden; border-radius: inherit; }
+.ph-cam { will-change: transform; }
+.ph { position: relative; height: min(400px, calc(100svh - 300px)); min-height: 300px; aspect-ratio: 9 / 18; padding: 9px; border-radius: 44px; background: #1b1f1d; box-shadow: inset 0 0 0 2px #3a403c, 0 40px 80px -30px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.06); }
+.ph-island { position: absolute; left: 50%; top: 16px; z-index: 3; width: 84px; height: 22px; margin-left: -42px; border-radius: 999px; background: #000; }
+.ph-screen { position: relative; height: 100%; border-radius: 36px; overflow: hidden; background: #efeae2; display: flex; flex-direction: column; padding-top: 34px; }
+.ph-screen .hw-art { flex: 1; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background-color: #f6f7f5 !important; background-image: radial-gradient(rgba(0,0,0,.05) 1px, transparent 1px) !important; color: var(--ink) !important; font-size: .8rem !important; padding: 14px !important; }
+.ph-screen .hw-chat.wa { padding: 0 !important; background: #efeae2 !important; background-image: none !important; margin-top: -34px !important; padding-top: 34px !important; }
+.ph-screen .wa-h { padding-top: 6px; }
+.ph-screen .hw-chat.wa { background: #008069 !important; }
+.ph-screen .wa-body, .ph-screen .wa-in { background-color: #efeae2; }
+.ph-screen .wa-b { font-size: .76rem; max-width: 84%; }
+.ph-screen .wa-h svg:nth-of-type(2), .ph-screen .wa-h svg:nth-of-type(3) { display: none; }
+.ph-screen .hw-fb { font-size: .78rem !important; padding: 8px 10px !important; align-self: stretch; justify-content: center; }
+.ph-screen .hw-num { font-size: .76rem !important; flex-wrap: wrap; }
+.ph-screen .hw-checks span { color: var(--ink-2); font-size: .72rem; }
+.ph-screen .hw-doc { font-size: .78rem !important; }
+.ph-screen .hw-chips span { background: #dff5e8; color: #128c4a; }
+.ph-screen .hw-qa span { font-size: .74rem; max-width: 92%; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
+.ph-screen .hw-hub { width: 76px !important; height: 76px !important; font-size: .85rem !important; }
+.ph-screen .hw-av { width: 38px !important; height: 38px !important; border-color: #fff !important; }
+.ph-screen .hw-av.a0, .ph-screen .hw-av.a2 { left: 8%; } .ph-screen .hw-av.a1, .ph-screen .hw-av.a3 { right: 8%; }
+.how2-card.sm { height: 440px; }
+.how2-card.sm .ph { height: 400px; }
+@media (prefers-reduced-motion: reduce) { .ph-cam { transform: none !important; } }
+.ph { aspect-ratio: 10 / 18.5; } .ph-screen .wa-h b, .ph-screen .wa-h small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ph-screen .wa-h b { font-size: .82rem; } .ph-screen .wa-h { gap: 7px; padding-inline: 8px; } .ph-screen .wa-h i { width: 28px; height: 28px; } .wa-field em { font-family: var(--sans); }

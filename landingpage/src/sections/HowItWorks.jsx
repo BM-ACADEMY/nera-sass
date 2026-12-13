@@ -85,6 +85,24 @@ function FollowArt() {
 }
 
 const ART = [ConnectArt, BrainArt, TeamArt, FollowArt]
+// Where the camera leans in on each step's phone screen (transform-origin).
+const FOCUS = ['50% 45%', '50% 70%', '50% 50%', '50% 85%']
+
+// Phone mockup with a slow camera push-in and pull-out.
+function PhoneCam({ i, children }) {
+  return (
+    <div className="ph-scene">
+      <motion.div className="ph-cam" style={{ transformOrigin: FOCUS[i] }}
+        animate={{ scale: [1, 1, 1.32, 1.32, 1], rotate: [0, 0, -1.5, -1.5, 0] }}
+        transition={{ duration: 7, times: [0, 0.18, 0.38, 0.78, 1], ease: [0.65, 0, 0.35, 1], repeat: Infinity }}>
+        <div className="ph">
+          <span className="ph-island" />
+          <div className="ph-screen">{children}</div>
+        </div>
+      </motion.div>
+    </div>
+  )
+}
 
 const CHIPS = [['Facebook sign-in', 'Official Cloud API'], ['Price list', 'FAQs'], ['Shared inbox', 'Roles'], ['Templates', 'Reminders']]
 
@@ -153,7 +171,7 @@ export default function HowItWorks() {
             <div className="how2-bar">{STEPS.map((_, i) => <i key={i} className={i <= active ? 'on' : ''} />)}</div>
             <AnimatePresence mode="wait">
               <motion.div key={active} className="how2-stage" initial={{ opacity: 0, scale: 0.94, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: -16 }} transition={{ duration: 0.5, ease }}>
-                <Art />
+                <PhoneCam i={active}><Art /></PhoneCam>
               </motion.div>
             </AnimatePresence>
           </div>
@@ -166,7 +184,7 @@ export default function HowItWorks() {
               <p className="how2-kicker"><span>{i + 1}</span> Step {i + 1}</p>
               <h3>{title}</h3>
               <p className="how2-text">{text}</p>
-              <div className="how2-card sm"><div className="how2-stage"><A /></div></div>
+              <div className="how2-card sm"><div className="how2-stage"><PhoneCam i={i}><A /></PhoneCam></div></div>
             </motion.article>
           ) })}
         </div>
