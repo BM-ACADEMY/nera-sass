@@ -105,10 +105,11 @@ function StepVisual({ i }) {
         </defs>
         <path id="ilp" d="M70 100 C 150 20, 250 180, 330 100" />
         <path className="il-flowline" d="M70 100 C 150 20, 250 180, 330 100" />
-        {[0, -1.07, -2.13].map((b) => (
+        {[0].map((b) => (
           <g key={b} className="il-pkt">
             <rect x="-11" y="-8" width="22" height="16" rx="5" />
             <path d="M-5 -1h10M-5 3h6" />
+            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.9;1" dur="3.2s" repeatCount="indefinite" />
             <animateMotion dur="3.2s" begin={`${b}s`} repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.25 1"><mpath href="#ilp" /></animateMotion>
           </g>
         ))}
