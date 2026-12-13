@@ -183,7 +183,7 @@ export default function ApiDocsPage() {
               <ol className="list-decimal space-y-1 pl-5">
                 <li>Ask Getnera support to switch the Messaging API on for your workspace and approve your sending number.</li>
                 <li>Get an approved <strong>AUTHENTICATION</strong> template for codes, and <strong>UTILITY</strong> templates for notifications.</li>
-                <li>Create an API key in Settings. Start with a <strong>test key</strong>: it runs every check but sends nothing.</li>
+                <li>Create an API key in <strong>Developer → API Keys</strong>. Start with a <strong>test key</strong>: it runs every check but sends nothing.</li>
                 <li>Call <Mono>GET /account</Mono> to check the key, then send your first code.</li>
               </ol>
               <div className="flex flex-wrap items-center gap-2">
@@ -194,7 +194,7 @@ export default function ApiDocsPage() {
             </Section>
 
             <Section id="authentication" title="Authentication">
-              <p>Send your key in the <Mono>Authorization</Mono> header as a bearer token, or in <Mono>X-API-Key</Mono>. Keep keys on your server, never in a browser or app. A key is shown once when you create it; revoke it in Settings and it stops working on the next request.</p>
+              <p>Send your key in the <Mono>Authorization</Mono> header as a bearer token, or in <Mono>X-API-Key</Mono>. Keep keys on your server, never in a browser or app. A key is shown once when you create it; revoke it in Developer → API Keys and it stops working on the next request.</p>
               <CodeBlock title="Headers" code={'Authorization: Bearer gnr_live_...\n# or\nX-API-Key: gnr_live_...'} />
               <h4 className="font-semibold text-foreground">Live and test keys</h4>
               <Table head={['Prefix', 'Kind', 'What happens']} rows={[
