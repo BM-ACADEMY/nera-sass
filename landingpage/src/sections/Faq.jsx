@@ -24,7 +24,7 @@ export default function Faq() {
           {QA.map(([q, a], i) => (
             <div key={q} className={`faq-item ${open === i ? 'on' : ''}`}>
               <button type="button" onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i}>
-                <span>{q}</span><i aria-hidden="true">+</i>
+                <em className="faq-n">0{i + 1}</em><span>{q}</span><i aria-hidden="true">+</i>
               </button>
               <AnimatePresence initial={false}>
                 {open === i && (
