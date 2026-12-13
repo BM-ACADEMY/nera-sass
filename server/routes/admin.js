@@ -326,6 +326,14 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   // listed; a number not on the list can never send through the API.
   // What staff see on the workspace page: the switch as stored, plus this
   // India-time month's usage against the API plan and the included OTPs.
+  // The workspace's connected WhatsApp numbers (its brands with a phone
+  // number id): offered as the sending numbers, and used when the switch is
+  // turned on with none listed.
+  const connectedNumbers = (tenantId) => runAsTenant(tenantId, async () => {
+    const rows = await Clients.find({ phone_number_id: { $nin: [null, ''] } }, { _id: 0, phone_number_id: 1, whatsapp_number: 1, name: 1 }).lean();
+    return rows.map((r) => ({ phone_number_id: String(r.phone_number_id), whatsapp_number: r.whatsapp_number || null, name: r.name || null }));
+  });
+
   router.get('/tenants/:id/messaging-api', permit('platform.messaging_api.manage'), async (req, res) => {
     try {
       const tenant = await loadTenant(tenantIdParam(req));
@@ -343,6 +351,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
         messaging_api: { ...messagingApiGate.settingsOf(tenant), changed_at: raw.changed_at || null, changed_by: raw.changed_by ?? null, changed_by_name: changer?.name || changer?.email || null },
         usage,
         api_plans: Object.values(messagingApiRules.API_PLANS),
+        connected_numbers: await connectedNumbers(tenant.id),
       });
     } catch (error) {
       return fail(res, error);
@@ -354,7 +363,13 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       const settings = messagingApiGate.sanitizeSettings(req.body);
       if (!settings) return res.status(400).json({ error: 'Send { enabled, approved_phone_number_ids }' });
       if (settings.enabled && settings.approved_phone_number_ids.length === 0) {
-        return res.status(400).json({ error: 'List at least one approved sending number before turning the Messaging API on' });
+        // None listed: use the workspace's connected WhatsApp number(s).
+        const exists = await Tenants.exists({ id: tenantIdParam(req), status: 'active' });
+        const connected = exists ? await connectedNumbers(tenantIdParam(req)) : [];
+        settings.approved_phone_number_ids = [...new Set(connected.map((n) => n.phone_number_id))].slice(0, messagingApiGate.MAX_NUMBERS);
+        if (settings.approved_phone_number_ids.length === 0) {
+          return res.status(400).json({ error: 'Connect a WhatsApp number to this workspace, or list an approved sending number, before turning the Messaging API on' });
+        }
       }
       const tenant = await Tenants.findOneAndUpdate(
         { id: tenantIdParam(req), status: 'active' },

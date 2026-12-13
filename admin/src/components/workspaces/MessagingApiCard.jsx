@@ -42,7 +42,10 @@ const MessagingApiCard = ({ tenantId }) => {
       const res = await axiosClient.get(`/admin/tenants/${tenantId}/messaging-api`);
       setData(res.data);
       setPlan(res.data.messaging_api.api_plan || '');
-      setNumbers((res.data.messaging_api.approved_phone_number_ids || []).join(', '));
+      const saved = res.data.messaging_api.approved_phone_number_ids || [];
+      const connected = (res.data.connected_numbers || []).map((n) => n.phone_number_id);
+      // Nothing saved yet: fill in the workspace's connected WhatsApp number.
+      setNumbers((saved.length ? saved : connected).join(', '));
       setHidden(false);
     } catch (err) {
       if (err.response?.status === 403) setHidden(true);
@@ -60,6 +63,7 @@ const MessagingApiCard = ({ tenantId }) => {
   const settings = data?.messaging_api || null;
   const usage = data?.usage || null;
   const plans = data?.api_plans || [];
+  const connected = data?.connected_numbers || [];
   const savedPlan = settings?.api_plan || '';
   const savedNumbers = (settings?.approved_phone_number_ids || []).join(', ');
   const dirty = Boolean(settings) && (plan !== savedPlan || parseNumbers(numbers).join(',') !== parseNumbers(savedNumbers).join(','));
@@ -68,7 +72,7 @@ const MessagingApiCard = ({ tenantId }) => {
   const save = async (enabled) => {
     const ids = parseNumbers(numbers);
     if (ids.some((id) => !/^\d{5,30}$/.test(id))) { setError('Sending numbers are WhatsApp phone number ids: digits only, separated by commas.'); return false; }
-    if (enabled && ids.length === 0) { setError('Add at least one approved sending number before switching on.'); return false; }
+    if (enabled && ids.length === 0 && connected.length === 0) { setError('Connect a WhatsApp number to this workspace, or add a sending number, before switching on.'); return false; }
     setSaving(true);
     try {
       await axiosClient.put(`/admin/tenants/${tenantId}/messaging-api`, { enabled, approved_phone_number_ids: ids, api_plan: plan || null });
@@ -139,6 +143,28 @@ const MessagingApiCard = ({ tenantId }) => {
                 </FormField>
                 <FormField label="Approved sending numbers" htmlFor="mapi-numbers" error={error} hint="WhatsApp phone number ids (not the phone number), separated by commas. Up to 20.">
                   <Input id="mapi-numbers" className="h-10 bg-background font-mono text-sm" value={numbers} disabled={saving} onChange={(e) => { setNumbers(e.target.value); setError(''); }} placeholder="e.g. 123456789012345" />
+                  {connected.length > 0 ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      Connected WhatsApp:
+                      {connected.map((n) => {
+                        const added = parseNumbers(numbers).includes(n.phone_number_id);
+                        return (
+                          <button
+                            key={n.phone_number_id}
+                            type="button"
+                            disabled={saving || added}
+                            onClick={() => { setNumbers([...parseNumbers(numbers), n.phone_number_id].join(', ')); setError(''); }}
+                            className={`rounded-full px-2 py-0.5 font-medium ring-1 ${added ? 'bg-green-50 text-green-700 ring-green-200' : 'cursor-pointer text-primary ring-primary/30 hover:bg-primary/5'}`}
+                            title={n.phone_number_id}
+                          >
+                            {n.whatsapp_number ? `+${n.whatsapp_number}` : n.phone_number_id}{added ? ' ✓ added' : ' + Add'}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="mt-1 text-xs text-amber-700">No WhatsApp number is connected to this workspace yet.</div>
+                  )}
                 </FormField>
               </div>
               <div className="flex items-center justify-end gap-3">
