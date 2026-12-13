@@ -15,6 +15,7 @@ const { escapeRegex } = require('../db/mongo');
 const provisioning = require('../services/provisioning');
 const messagingApiGate = require('../services/messagingApiGate');
 const workspaceType = require('../services/workspaceType');
+const { confirmPassword } = require('../services/stepUp');
 const messagingApiRules = require('../services/messagingApiRules');
 const messagingApiUsage = require('../services/messagingApiUsage');
 const billingSubscriptions = require('../services/billing/subscriptions');
@@ -376,6 +377,12 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
     try {
       const type = workspaceType.cleanType(req.body && req.body.workspace_type);
       if (!type) return res.status(400).json({ error: "Send { workspace_type: 'full' | 'api_only' }" });
+      // Changing the type hides or brings back whole parts of a customer's
+      // app, so the staff member confirms with their own password (counted
+      // toward their sign-in lockout).
+      const staffUser = await runAsSystem(() => Users.findOne({ id: req.user.id }, { _id: 0 }).lean());
+      const refused = staffUser ? await confirmPassword(staffUser, req.body || {}, req) : { status: 403, body: { error: 'Enter your password to continue.', code: 'PASSWORD_REQUIRED' } };
+      if (refused) return res.status(refused.status).json(refused.body);
       const before = await Tenants.findOne({ id: tenantIdParam(req), status: 'active' }, { _id: 0, id: 1, workspace_type: 1 }).lean();
       if (!before) return res.status(404).json({ error: 'Tenant not found or not active' });
       const tenant = await Tenants.findOneAndUpdate(

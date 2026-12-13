@@ -89,7 +89,7 @@ test('Workspace type: routes', async (t) => {
   await t.test('W5. Founder sets api_only; GET /api/tenant shows it; a main feature route is refused', async () => {
     const owner = await workspace(2);
     const founder = await staff('founder');
-    const put = await request(app).put('/api/admin/tenants/2/workspace-type').set(bearer(founder)).send({ workspace_type: 'api_only' });
+    const put = await request(app).put('/api/admin/tenants/2/workspace-type').set(bearer(founder)).send({ workspace_type: 'api_only', password: 'Original-Pass-1' });
     assert.strictEqual(put.status, 200);
     assert.strictEqual(put.body.workspace_type, 'api_only');
     const tenant = await request(app).get('/api/tenant').set(bearer(owner));
@@ -97,7 +97,7 @@ test('Workspace type: routes', async (t) => {
     const campaigns = await request(app).get('/api/campaigns').set(bearer(owner));
     assert.strictEqual(campaigns.status, 403);
     assert.strictEqual(campaigns.body.code, 'WORKSPACE_API_ONLY');
-    const back = await request(app).put('/api/admin/tenants/2/workspace-type').set(bearer(founder)).send({ workspace_type: 'full' });
+    const back = await request(app).put('/api/admin/tenants/2/workspace-type').set(bearer(founder)).send({ workspace_type: 'full', password: 'Original-Pass-1' });
     assert.strictEqual(back.body.workspace_type, 'full');
     const again = await request(app).get('/api/campaigns').set(bearer(owner));
     assert.notStrictEqual(again.body.code, 'WORKSPACE_API_ONLY');
@@ -112,7 +112,20 @@ test('Workspace type: routes', async (t) => {
     const denied = await request(app).put('/api/admin/tenants/3/workspace-type').set(bearer(ops)).send({ workspace_type: 'api_only' });
     assert.strictEqual(denied.status, 403);
     assert.strictEqual(denied.body.permission, 'platform.messaging_api.manage');
-    const missing = await request(app).put('/api/admin/tenants/999/workspace-type').set(bearer(founder)).send({ workspace_type: 'api_only' });
+    const missing = await request(app).put('/api/admin/tenants/999/workspace-type').set(bearer(founder)).send({ workspace_type: 'api_only', password: 'Original-Pass-1' });
     assert.strictEqual(missing.status, 404);
+  });
+
+  await t.test('W7. No password or a wrong one is refused and the type stays', async () => {
+    await workspace(4);
+    const founder = await staff('founder');
+    const none = await request(app).put('/api/admin/tenants/4/workspace-type').set(bearer(founder)).send({ workspace_type: 'api_only' });
+    assert.strictEqual(none.status, 403);
+    assert.strictEqual(none.body.code, 'PASSWORD_REQUIRED');
+    const wrong = await request(app).put('/api/admin/tenants/4/workspace-type').set(bearer(founder)).send({ workspace_type: 'api_only', password: 'nope-nope-1' });
+    assert.strictEqual(wrong.status, 403);
+    assert.strictEqual(wrong.body.code, 'CONFIRM_FAILED');
+    const row = await runAsSystem(() => Tenants.findOne({ id: 4 }, { _id: 0, workspace_type: 1 }).lean());
+    assert.notStrictEqual(row.workspace_type, 'api_only');
   });
 });
