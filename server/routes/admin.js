@@ -15,6 +15,7 @@ const { escapeRegex } = require('../db/mongo');
 const provisioning = require('../services/provisioning');
 const messagingApiGate = require('../services/messagingApiGate');
 const workspaceType = require('../services/workspaceType');
+const { confirmPassword } = require('../services/stepUp');
 const messagingApiRules = require('../services/messagingApiRules');
 const messagingApiUsage = require('../services/messagingApiUsage');
 const billingSubscriptions = require('../services/billing/subscriptions');
@@ -326,6 +327,14 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   // listed; a number not on the list can never send through the API.
   // What staff see on the workspace page: the switch as stored, plus this
   // India-time month's usage against the API plan and the included OTPs.
+  // The workspace's connected WhatsApp numbers (its brands with a phone
+  // number id): offered as the sending numbers, and used when the switch is
+  // turned on with none listed.
+  const connectedNumbers = (tenantId) => runAsTenant(tenantId, async () => {
+    const rows = await Clients.find({ phone_number_id: { $nin: [null, ''] } }, { _id: 0, phone_number_id: 1, whatsapp_number: 1, name: 1 }).lean();
+    return rows.map((r) => ({ phone_number_id: String(r.phone_number_id), whatsapp_number: r.whatsapp_number || null, name: r.name || null }));
+  });
+
   router.get('/tenants/:id/messaging-api', permit('platform.messaging_api.manage'), async (req, res) => {
     try {
       const tenant = await loadTenant(tenantIdParam(req));
@@ -343,6 +352,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
         messaging_api: { ...messagingApiGate.settingsOf(tenant), changed_at: raw.changed_at || null, changed_by: raw.changed_by ?? null, changed_by_name: changer?.name || changer?.email || null },
         usage,
         api_plans: Object.values(messagingApiRules.API_PLANS),
+        connected_numbers: await connectedNumbers(tenant.id),
       });
     } catch (error) {
       return fail(res, error);
@@ -354,7 +364,13 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       const settings = messagingApiGate.sanitizeSettings(req.body);
       if (!settings) return res.status(400).json({ error: 'Send { enabled, approved_phone_number_ids }' });
       if (settings.enabled && settings.approved_phone_number_ids.length === 0) {
-        return res.status(400).json({ error: 'List at least one approved sending number before turning the Messaging API on' });
+        // None listed: use the workspace's connected WhatsApp number(s).
+        const exists = await Tenants.exists({ id: tenantIdParam(req), status: 'active' });
+        const connected = exists ? await connectedNumbers(tenantIdParam(req)) : [];
+        settings.approved_phone_number_ids = [...new Set(connected.map((n) => n.phone_number_id))].slice(0, messagingApiGate.MAX_NUMBERS);
+        if (settings.approved_phone_number_ids.length === 0) {
+          return res.status(400).json({ error: 'Connect a WhatsApp number to this workspace, or list an approved sending number, before turning the Messaging API on' });
+        }
       }
       const tenant = await Tenants.findOneAndUpdate(
         { id: tenantIdParam(req), status: 'active' },
@@ -376,6 +392,12 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
     try {
       const type = workspaceType.cleanType(req.body && req.body.workspace_type);
       if (!type) return res.status(400).json({ error: "Send { workspace_type: 'full' | 'api_only' }" });
+      // Changing the type hides or brings back whole parts of a customer's
+      // app, so the staff member confirms with their own password (counted
+      // toward their sign-in lockout).
+      const staffUser = await runAsSystem(() => Users.findOne({ id: req.user.id }, { _id: 0 }).lean());
+      const refused = staffUser ? await confirmPassword(staffUser, req.body || {}, req) : { status: 403, body: { error: 'Enter your password to continue.', code: 'PASSWORD_REQUIRED' } };
+      if (refused) return res.status(refused.status).json(refused.body);
       const before = await Tenants.findOne({ id: tenantIdParam(req), status: 'active' }, { _id: 0, id: 1, workspace_type: 1 }).lean();
       if (!before) return res.status(404).json({ error: 'Tenant not found or not active' });
       const tenant = await Tenants.findOneAndUpdate(

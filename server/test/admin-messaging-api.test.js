@@ -81,3 +81,17 @@ test('PUT messaging-api: switching on needs a number; switching off keeps plan a
   assert.strictEqual(off.body.messaging_api.api_plan, 'scale');
   assert.deepStrictEqual(off.body.messaging_api.approved_phone_number_ids, ['111111111111111']);
 });
+
+test('Connected WhatsApp number: listed on GET and used when switching on with none listed', async () => {
+  const { founder, as } = await setup();
+  const { Clients } = require('../models');
+  const { runAsTenant } = require('../services/tenantContext');
+  await runAsTenant(2, () => Clients.create({ id: 20, tenant_id: 2, name: 'Brand 2', phone_number_id: '1423662627506348', whatsapp_number: '919360512347' }));
+  const get = await request(app).get('/api/admin/tenants/2/messaging-api').set(as(founder));
+  assert.deepStrictEqual(get.body.connected_numbers, [{ phone_number_id: '1423662627506348', whatsapp_number: '919360512347', name: 'Brand 2' }]);
+  const none = await request(app).get('/api/admin/tenants/1/messaging-api').set(as(founder));
+  assert.deepStrictEqual(none.body.connected_numbers, []);
+  const on = await request(app).put('/api/admin/tenants/2/messaging-api').set(as(founder)).send({ enabled: true, approved_phone_number_ids: [], api_plan: 'starter' });
+  assert.strictEqual(on.status, 200, JSON.stringify(on.body));
+  assert.deepStrictEqual(on.body.messaging_api.approved_phone_number_ids, ['1423662627506348']);
+});
