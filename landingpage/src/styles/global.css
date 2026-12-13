@@ -1555,3 +1555,24 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
   .how2-wrap { min-height: 0; padding-block: 80px 60px; }
   .how2-card.sm { height: 300px; margin-top: 8px; }
 }
+/* how v3: fit one screen + fuller scenes */
+.how2-wrap { padding-block: 72px 28px; }
+.how2-head { margin-bottom: clamp(16px, 3vh, 36px); }
+.how2-head h2 { font-size: clamp(2rem, 4.2vw, 3.4rem); }
+.how2-card { height: min(460px, calc(100svh - 250px)); min-height: 340px; }
+.how2-copy { min-height: 0; }
+.how2-copy h3 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); }
+.how2-stage .hw-art { justify-content: center; gap: 12px; padding: 20px; }
+.hw-checks { display: none; }
+.how2-stage .hw-checks { display: grid; gap: 6px; margin-top: 4px; }
+.hw-checks span { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: rgba(255,255,255,.75); opacity: 0; animation: hwchip 6s ease-in-out infinite; }
+.hw-checks span:nth-child(2) { animation-delay: .5s; } .hw-checks span:nth-child(3) { animation-delay: 1s; }
+.hw-checks i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #25c26e; color: #fff; font-style: normal; font-size: .65rem; }
+.hw-qa { display: none; }
+.how2-stage .hw-qa { display: flex; flex-direction: column; gap: 6px; }
+.hw-qa span { max-width: 80%; padding: 8px 12px; border-radius: 12px; font-size: .85rem; opacity: 0; animation: hwmsg 6s ease-in-out infinite; }
+.hw-qa .q { align-self: flex-start; background: #fff; color: #111b21; border-top-left-radius: 2px; animation-delay: 1.4s; }
+.hw-qa .a { align-self: flex-end; background: #d9fdd3; color: #111b21; border-top-right-radius: 2px; animation-delay: 2.2s; }
+.hw-qa em { display: block; font-style: normal; font-size: .62rem; font-weight: 800; color: #128c4a; font-family: var(--sans); }
+.how2-stage .hw-chips span { animation-duration: 6s; }
+@media (max-height: 760px) and (min-width: 900px) { .how2-head .eyebrow { display: none; } .how2-wrap { padding-block: 64px 16px; } .how2-cta { margin-top: 14px; } .how2-text { margin-bottom: 12px; } }

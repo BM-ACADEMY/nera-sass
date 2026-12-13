@@ -10,6 +10,11 @@ function ConnectArt() {
       <span className="hw-fb">f <b>Continue with Facebook</b></span>
       <span className="hw-wire"><i /></span>
       <span className="hw-num"><em className="hw-wa">●</em> +91 98XXX XX210<small className="hw-ok">Connected ✓</small></span>
+      <div className="hw-checks">
+        <span><i>✓</i> Business verified by Meta</span>
+        <span><i>✓</i> Webhook connected</span>
+        <span><i>✓</i> Display name approved</span>
+      </div>
     </div>
   )
 }
@@ -18,6 +23,10 @@ function BrainArt() {
     <div className="hw-art hw-brain" aria-hidden="true">
       <div className="hw-doc"><b>Price list.pdf</b><i /><i /><i className="s" /><i /><span className="hw-scan" /></div>
       <div className="hw-chips"><span>₹499 combo</span><span>Free delivery</span><span>Open 9 to 9</span></div>
+      <div className="hw-qa">
+        <span className="q">Combo price enna?</span>
+        <span className="a"><em>✦ AI · from Price list.pdf</em>₹499 combo, free delivery 🚚</span>
+      </div>
     </div>
   )
 }
