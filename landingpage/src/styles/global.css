@@ -1783,3 +1783,9 @@ img.ap2-logo { width: auto; height: 18px; border-radius: 0; }
 .ap2-brand { flex: 1; display: flex; align-items: center; gap: 6px; } .ap2-brand strong { font-size: .82rem; letter-spacing: -0.02em; color: var(--ink); } .ap2-title { padding: 8px 10px 0; font-size: .86rem; font-weight: 800; letter-spacing: -0.02em; }
 img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 img.ap2-logo { background: none !important; }
+/* phone app header: frosted glass */
+.ap2 { background: radial-gradient(120% 40% at 20% 0%, rgba(61,220,132,.28), transparent 70%), radial-gradient(90% 35% at 100% 5%, rgba(13,27,20,.18), transparent 70%), #f4f6f5; }
+.ph-screen:has(.ap2) .ph-status { background: transparent; }
+.ap2-top { position: relative; z-index: 3; margin: 2px 8px 0; border-radius: 14px; border: 1px solid rgba(255,255,255,.7); border-bottom-color: rgba(255,255,255,.4);
+  background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.25)); backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: 0 8px 20px -12px rgba(8,19,14,.35), inset 0 1px 0 rgba(255,255,255,.8); }
