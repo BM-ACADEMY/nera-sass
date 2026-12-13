@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import { Building2, Globe, Mail, Phone, MapPin, FileText, ShieldCheck, ArrowRight, Lock } from 'lucide-react';
 import { STYLE } from './constants/theme.js';
@@ -36,6 +36,7 @@ import { LoginScreen } from './views/auth/LoginScreen.jsx';
 import { SetPasswordPage } from './views/auth/SetPasswordPage.jsx';
 import { ChangePasswordRequired } from './views/auth/ChangePasswordRequired.jsx';
 import { api } from './services/api.js';
+import { isApiOnly, hiddenForWorkspace } from './views/developer/workspaceTypePolicy.js';
 
 
 
@@ -82,8 +83,26 @@ function SectionRoute({ user, section, children, sendHome = false }) {
   return sendHome ? <Navigate to={home} replace /> : <NoAccess home={home} />;
 }
 
+// API-only workspaces (Messaging API customers): a sidebar page their menu
+// hides sends them to the dashboard. Everyone else: nothing changes. Someone
+// without the Dashboard section goes to Templates or Settings instead, so the
+// dashboard's own "send home" redirect cannot loop back here.
+function WorkspaceTypeGuard({ apiOnly, user, children }) {
+  const location = useLocation();
+  if (hiddenForWorkspace(location.pathname, MENU, apiOnly)) {
+    const sections = mySections(user);
+    const home = hasSection(sections, 'dashboard') ? '/dashboard' : hasSection(sections, 'templates') ? '/templates' : '/settings';
+    return <Navigate to={home} replace />;
+  }
+  return children;
+}
+
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
+  const [apiOnly, setApiOnly] = useState(false);
+  useEffect(() => {
+    api.getTenant().then((data) => setApiOnly(isApiOnly(data))).catch(() => {});
+  }, [user?.tenant_id]);
 
   // Keep the displayed name and role in step with the server (display only;
   // the server checks the role on every request).
@@ -104,6 +123,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
           <div className="min-h-0 flex-1 overflow-y-auto bg-background">
+            <WorkspaceTypeGuard apiOnly={apiOnly} user={user}>
             <Routes>
               {/* Only the pages in the sidebar (and Settings and Billing in the profile menu).
                   Any other address, typed or old, goes to the dashboard. */}
@@ -133,6 +153,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               <Route path="/developer/usage" element={user?.role === 'owner' ? <UsagePlanPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </WorkspaceTypeGuard>
           </div>
         </SidebarInset>
       </SidebarProvider>
