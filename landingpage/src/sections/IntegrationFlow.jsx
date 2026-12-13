@@ -105,7 +105,7 @@ function StepVisual({ i }) {
         </defs>
         <path id="ilp" d="M70 100 C 150 20, 250 180, 330 100" />
         <path className="il-flowline" d="M70 100 C 150 20, 250 180, 330 100" />
-        {[0, 1.07, 2.13].map((b) => (
+        {[0, -1.07, -2.13].map((b) => (
           <g key={b} className="il-pkt">
             <rect x="-11" y="-8" width="22" height="16" rx="5" />
             <path d="M-5 -1h10M-5 3h6" />
