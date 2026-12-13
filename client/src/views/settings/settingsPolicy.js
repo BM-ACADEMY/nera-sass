@@ -28,8 +28,12 @@ export const canViewActivity = (role) => role === 'owner';
 
 // The sections this person may open; one with `permission` needs that flag
 // (GET /api/tenant permissions).
-export function settingsSections(permissions) {
-  return SETTINGS_SECTIONS.filter((s) => !s.permission || Boolean(permissions?.[s.permission]));
+// Sections an API only workspace does not get (automated replies, Facebook
+// lead ads belong to the full app).
+export const FULL_APP_SETTINGS = ['brand', 'integrations'];
+
+export function settingsSections(permissions, apiOnly = false) {
+  return SETTINGS_SECTIONS.filter((s) => (!s.permission || Boolean(permissions?.[s.permission])) && !(apiOnly && FULL_APP_SETTINGS.includes(s.key)));
 }
 
 export const findSection = (key) => SETTINGS_SECTIONS.find((s) => s.key === key) || null;

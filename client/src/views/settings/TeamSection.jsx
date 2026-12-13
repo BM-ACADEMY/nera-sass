@@ -24,7 +24,11 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { useApiOnly } from '../developer/ApiOnlyContext.js';
 import { cn } from '@/lib/utils';
+
+// API only workspaces have only these sections.
+const API_ONLY_SECTIONS = ['dashboard', 'templates'];
 
 // Success, or a longer-lasting warning when the email did not go out.
 const showNotice = ({ ok, text }) => (ok
@@ -45,7 +49,9 @@ const RoleSelect = ({ id, value, onChange, roles, disabled }) => (
 // The sections an Admin or Staff member can open, as tick boxes. Only the
 // sections the person adding may give are listed (an Admin: their own).
 const SectionPicker = ({ value, onChange, grantable, disabled }) => {
-  const shown = SECTIONS.filter((section) => grantable.includes(section.key));
+  const apiOnly = useApiOnly();
+  // API only workspaces have only Dashboard and Templates as sections.
+  const shown = SECTIONS.filter((section) => grantable.includes(section.key) && (!apiOnly || API_ONLY_SECTIONS.includes(section.key)));
   const toggle = (key) => onChange(value.includes(key) ? value.filter((k) => k !== key) : SECTION_KEYS.filter((k) => k === key || value.includes(k)));
   return (
     <div className="grid gap-2">
