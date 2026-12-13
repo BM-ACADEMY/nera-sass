@@ -38,6 +38,8 @@ import { SetPasswordPage } from './views/auth/SetPasswordPage.jsx';
 import { ChangePasswordRequired } from './views/auth/ChangePasswordRequired.jsx';
 import { api } from './services/api.js';
 import { isApiOnly, hiddenForWorkspace } from './views/developer/workspaceTypePolicy.js';
+import { ApiOnlyContext } from './views/developer/ApiOnlyContext.js';
+import ApiOnlyDashboard from './views/developer/ApiOnlyDashboard.jsx';
 
 
 
@@ -119,6 +121,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       <style>{STYLE}</style>
       <Toaster position="top-right" containerStyle={{ zIndex: 999999 }} toastOptions={{ style: { background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155' } }} />
       {/* Same shell as the admin panel: shadcn sidebar + inset with a sticky top bar. */}
+      <ApiOnlyContext.Provider value={apiOnly}>
       <SidebarProvider className="h-svh overflow-hidden">
         <AppSidebar onLogout={logout} />
         <SidebarInset className="min-w-0 overflow-hidden">
@@ -129,7 +132,8 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               {/* Only the pages in the sidebar (and Settings and Billing in the profile menu).
                   Any other address, typed or old, goes to the dashboard. */}
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome><Dashboard /></SectionRoute>} />
+              {/* API only workspaces get their own dashboard: API usage and shortcuts, no leads. */}
+              <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome>{apiOnly ? <ApiOnlyDashboard /> : <Dashboard />}</SectionRoute>} />
               <Route path="/leads" element={<SectionRoute user={user} section="leads"><LeadsView onLeadClick={handleLeadClick} refreshTrigger={leadRefresh} /></SectionRoute>} />
               <Route path="/sales-tasks" element={<SectionRoute user={user} section="sales_tasks"><SalesTasksView /></SectionRoute>} />
               <Route path="/inbox" element={<SectionRoute user={user} section="inbox"><InboxView /></SectionRoute>} />
@@ -146,7 +150,8 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               <Route path="/settings/team" element={<Navigate to="/team" replace />} />
               <Route path="/settings/:section?" element={<SettingsView />} />
               {/* Billing: Owners pay, Admins can look; not for Staff. */}
-              <Route path="/billing" element={user?.role === 'staff' ? <NoAccess home={homePath(mySections(user), MENU)} /> : <BillingPage />} />
+              {/* API only workspaces have no app plan: their plan is on Developer → Usage & Plan. */}
+              <Route path="/billing" element={apiOnly ? <Navigate to="/developer/usage" replace /> : user?.role === 'staff' ? <NoAccess home={homePath(mySections(user), MENU)} /> : <BillingPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
               {/* Developer (Messaging API): API keys are for Owners (api_keys.manage); the server checks again. */}
               <Route path="/developer/api-keys" element={user?.role === 'owner' ? <ApiKeysPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
@@ -159,6 +164,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
           </div>
         </SidebarInset>
       </SidebarProvider>
+      </ApiOnlyContext.Provider>
     </>
   );
 }

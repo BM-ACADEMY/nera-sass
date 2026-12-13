@@ -194,7 +194,8 @@ const AppSidebar = ({ onLogout }) => {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => go('/settings')}><FiSettings /> Settings</DropdownMenuItem>
                 {/* Billing is for Owners and Admins (Admins can look, only Owners pay). */}
-                {user?.role !== 'staff' && <DropdownMenuItem onSelect={() => go('/billing')}><FiCreditCard /> Billing</DropdownMenuItem>}
+                {/* API only workspaces: their plan is on Developer → Usage & Plan. */}
+                {user?.role !== 'staff' && !access.api_only && <DropdownMenuItem onSelect={() => go('/billing')}><FiCreditCard /> Billing</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => go('/account/sessions')}><FiMonitor /> My sessions</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={onLogout}><FiLogOut /> Log out</DropdownMenuItem>
