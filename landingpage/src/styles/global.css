@@ -1748,3 +1748,25 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .ph-status > .ph-sig, .ph-status > .ph-bat { grid-column: 3; grid-row: 1; }
 .ph-status > .ph-sig { justify-self: end; margin-right: 26px; }
 .ph-status > .ph-bat { justify-self: end; }
+/* real-app screens */
+.ap2-top { display: flex; align-items: center; gap: 8px; padding: 6px 10px 8px; background: #fff; border-bottom: 1px solid #e9edef; }
+.ap2-top b { font-size: .8rem; flex: 1; }
+.ap2-logo { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #0d1b14; color: #3ddc84; font-size: .55rem; font-weight: 800; font-style: italic; }
+.ap2-menu { color: #667781; }
+.ap2-body.center { align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 14px; }
+.ap2-body.center small { color: #667781; font-size: .66rem; line-height: 1.4; }
+.ap2-bigico { font-size: 1.6rem; }
+.ap2-pill { align-self: flex-start; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: .6rem; font-weight: 800; font-style: normal; }
+.ap2-pill.ok { background: #dff5e8; color: #128c4a; } .ap2-pill.wait { background: #fff4e0; color: #b45309; }
+.ap2-chat .ap2-pill { margin: 0; }
+.ap2-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ap2-stats span { display: flex; flex-direction: column; padding: 6px; border-radius: 10px; background: #fff; text-align: center; }
+.ap2-stats b { font-size: .9rem; } .ap2-stats small { font-size: .5rem; color: #667781; }
+.ap2-link { display: block; padding: 5px 0; color: #128c4a; font-weight: 700; border-top: 1px solid #f0f2f1; }
+.ap2-row2 { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ap2-mini { position: relative; padding: 4px 8px; border-radius: 8px; background: #25c26e; color: #fff; font-size: .62rem; font-weight: 700; white-space: nowrap; }
+.ap2-mini.press { transform: scale(.92); box-shadow: 0 0 0 3px rgba(37,194,110,.25); }
+.ap2-field { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 8px; border: 1px solid #dfe5e2; font-weight: 600; }
+.ap2-field small { font-size: .56rem; color: #667781; font-weight: 500; }
+.ap2-card small { font-size: .62rem; }
+.ap2 em { font-family: var(--sans); font-style: normal; }

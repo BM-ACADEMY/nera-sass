@@ -26,90 +26,117 @@ function Done({ title, sub }) {
   )
 }
 
-// 1. Connect: Connect button, Meta sheet, number picked, connected.
-function ConnectArt() {
-  const s = useSeq(5, [1100, 1300, 1300, 1300, 2200])
+// Screens below copy the real app.getnera.in pages (WhatsApp Number, AI Brain, Team, Templates).
+function Page({ title, children }) {
   return (
     <div className="ap2">
-      <AppHead title="Getnera" sub="Set up your workspace" />
-      <div className="ap2-body">
-        <div className="ap2-card"><b>WhatsApp channel</b><small>Not connected yet</small>
-          <span className={`ap2-btn ${s === 0 ? 'press' : ''}`}>Connect WhatsApp</span></div>
-        <div className="ap2-card ghost"><b>Team</b><small>Invite later</small></div>
-      </div>
+      <div className="ap2-top"><span className="ap2-logo">Gn</span><b>{title}</b><span className="ap2-menu">☰</span></div>
+      {children}
+    </div>
+  )
+}
+
+// 1. WhatsApp Number: empty state, Connect WhatsApp, Meta sign-up, then the connected page.
+function ConnectArt() {
+  const s = useSeq(5, [1300, 1300, 1300, 1400, 2600])
+  return (
+    <Page title="WhatsApp Number">
+      <AnimatePresence mode="wait">
+        {s < 4 ? (
+          <motion.div key="empty" className="ap2-body center" exit={{ opacity: 0 }}>
+            <span className="ap2-bigico">🟢</span>
+            <b>No WhatsApp number connected yet</b>
+            <small>Once it is connected you can chat with customers, send templates and run campaigns from here.</small>
+            <span className={`ap2-btn ${s === 0 ? 'press' : ''}`}>Connect WhatsApp</span>
+          </motion.div>
+        ) : (
+          <motion.div key="done" className="ap2-body" {...pop}>
+            <div className="ap2-card"><small>Your business</small><b>+91 98XXX XX210</b><span className="ap2-pill ok">Verified</span></div>
+            <div className="ap2-stats"><span><b>12</b><small>Approved templates</small></span><span><b>2</b><small>In review</small></span><span><b>0</b><small>Rejected</small></span></div>
+            <div className="ap2-card"><small>Quick actions</small><span className="ap2-link">Open WhatsApp Chat</span><span className="ap2-link">Manage templates</span></div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {s >= 1 && s <= 3 && (
           <motion.div key="m" className="ap2-sheet" {...sheet}>
             <i className="ap2-grab" />
-            <b className="ap2-meta"><span>f</span> Continue with Facebook</b>
-            <small>Choose the number to connect</small>
-            {['+91 98XXX XX210', '+91 90XXX XX455'].map((n, k) => (
-              <div key={n} className={`ap2-row ${s >= 2 && k === 0 ? 'on' : ''}`}><span className="ap2-wa">●</span>{n}{s >= 2 && k === 0 && <em>✓</em>}</div>
+            <b className="ap2-meta"><span>f</span> Meta · WhatsApp Business</b>
+            <small>{s === 1 ? 'Log in with Facebook to continue' : s === 2 ? 'Choose your business and number' : 'Verify the number'}</small>
+            {s >= 2 && ['+91 98XXX XX210', '+91 90XXX XX455'].map((n, k) => (
+              <motion.div key={n} className={`ap2-row ${k === 0 ? 'on' : ''}`} {...pop}><span className="ap2-wa">●</span>{n}{k === 0 && <em>✓</em>}</motion.div>
             ))}
-            {s === 3 && <motion.span className="ap2-btn full" {...pop}>Verify with OTP</motion.span>}
+            <span className={`ap2-btn full ${s === 3 ? 'press' : ''}`}>{s === 1 ? 'Continue' : s === 2 ? 'Next' : 'Finish'}</span>
           </motion.div>
         )}
-        {s === 4 && <motion.div key="d" className="ap2-sheet" {...sheet}><i className="ap2-grab" /><Done title="Number connected" sub="+91 98XXX XX210 is live on the Cloud API" /></motion.div>}
       </AnimatePresence>
-    </div>
+    </Page>
   )
 }
 
-// 2. Price list: upload sheet, learning, then the AI answers a customer.
+// 2. AI Brain: Add knowledge, upload the price list, then Test your AI.
 function BrainArt() {
-  const s = useSeq(5, [1200, 1400, 1200, 1500, 2200])
+  const s = useSeq(6, [1200, 1300, 1300, 1200, 1500, 2400])
   return (
-    <div className="ap2">
-      <AppHead title="AI Brain" sub="What should the AI know?" />
+    <Page title="AI Brain">
       <div className="ap2-body">
-        <div className={`ap2-file ${s >= 1 ? 'on' : ''}`}><span>📄</span><div><b>Price list.pdf</b><small>{s >= 2 ? '42 answers learned' : s === 1 ? 'Reading…' : 'Tap to upload'}</small></div>{s >= 1 && s < 2 && <i className="ap2-spin" />}{s >= 2 && <em>✓</em>}</div>
-        <div className={`ap2-file ${s >= 2 ? 'on' : ''}`}><span>❓</span><div><b>FAQs</b><small>{s >= 2 ? '12 questions' : 'Add questions'}</small></div>{s >= 2 && <em>✓</em>}</div>
-        {s >= 1 && <div className="ap2-prog"><motion.i initial={{ scaleX: 0 }} animate={{ scaleX: s >= 2 ? 1 : 0.6 }} transition={{ duration: 1.1 }} /></div>}
+        <div className="ap2-card"><small>Your business</small><b>Smile Dental</b><small>Warm and professional · Book an appointment</small></div>
+        <div className="ap2-card">
+          <div className="ap2-row2"><b>What the AI knows</b><span className={`ap2-mini ${s === 0 ? 'press' : ''}`}>Add knowledge</span></div>
+          {s >= 2 ? (
+            <motion.div className="ap2-file on" {...pop}><span>📄</span><div><b>Price list</b><small>{s === 2 ? 'Reading the file…' : 'File added'}</small></div>{s === 2 ? <i className="ap2-spin" /> : <em>✓</em>}</motion.div>
+          ) : <small>Nothing yet. Add your opening hours, location, prices and booking process.</small>}
+        </div>
       </div>
       <AnimatePresence>
-        {s >= 3 && (
-          <motion.div key="c" className="ap2-sheet chat" {...sheet}>
-            <i className="ap2-grab" />
-            <small className="ap2-label">Test the AI</small>
-            <motion.span className="wa-b out" {...pop}>Combo price enna?</motion.span>
-            {s >= 4 && <motion.span className="wa-b in" {...pop}><em className="ap2-ai">✦ AI Agent</em>₹499 combo, free delivery 🚚</motion.span>}
+        {s === 1 && (
+          <motion.div key="u" className="ap2-sheet" {...sheet}>
+            <i className="ap2-grab" /><b>Add knowledge</b>
+            <div className="ap2-row"><span>Type</span><small>Price list</small></div>
+            <span className="ap2-btn full press">Upload PDF or text</span>
+          </motion.div>
+        )}
+        {s >= 4 && (
+          <motion.div key="t" className="ap2-sheet chat" {...sheet}>
+            <i className="ap2-grab" /><small className="ap2-label">Test your AI</small>
+            <motion.span className="wa-b out" {...pop}>What are your timings?</motion.span>
+            {s === 4 ? <motion.span className="wa-b in" {...pop}>Typing…</motion.span>
+              : <motion.span className="wa-b in" {...pop}>We are open 9 AM to 8 PM, Monday to Saturday 😊 Shall I book a slot?</motion.span>}
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </Page>
   )
 }
 
-// 3. Team: invite sheet, teammates join, a chat gets assigned.
+// 3. Team: Add a person, pick a role and sections, invitation sent.
 function TeamArt() {
-  const s = useSeq(5, [1100, 1300, 1300, 1300, 2200])
-  const team = [['Ar', 'Arun', 'Sales', '#f97316'], ['Ka', 'Kavya', 'Support', '#3b82f6'], ['Sa', 'Sam', 'Sales', '#a855f7']]
+  const s = useSeq(5, [1200, 1400, 1400, 1300, 2400])
+  const people = [['Aakash', 'Owner', 'Active'], ['Kavya', 'Admin', 'Active']]
   return (
-    <div className="ap2">
-      <AppHead title="Shared inbox" sub="3 new chats" />
+    <Page title="Team">
       <div className="ap2-body">
-        {[['Priya S', 'Price for 2BHK?'], ['Ravi K', 'Open on Sunday?'], ['Meena', 'Can I come at 5?']].map(([n, m], k) => (
-          <div key={n} className={`ap2-chat ${k === 0 && s >= 3 ? 'hl' : ''}`}><i>{n[0]}</i><div><b>{n}</b><small>{m}</small></div>{k === 0 && s >= 4 ? <em className="ap2-own">Arun</em> : <em className="ap2-un">1</em>}</div>
-        ))}
+        <div className="ap2-row2"><b>People</b><span className={`ap2-mini ${s === 0 ? 'press' : ''}`}>Add a person</span></div>
+        {people.map(([n, r, st]) => <div key={n} className="ap2-chat"><i>{n[0]}</i><div><b>{n}</b><small>{r}</small></div><em className="ap2-pill ok">{st}</em></div>)}
+        {s >= 4 && <motion.div className="ap2-chat hl" {...pop}><i>A</i><div><b>Arun</b><small>Staff</small></div><em className="ap2-pill wait">Not joined yet</em></motion.div>}
       </div>
       <AnimatePresence>
         {s >= 1 && s <= 3 && (
-          <motion.div key="t" className="ap2-sheet" {...sheet}>
-            <i className="ap2-grab" />
-            <b>{s === 3 ? 'Assign Priya S to' : 'Invite your team'}</b>
-            {team.slice(0, s === 1 ? 1 : 3).map(([k2, n, r, c], k) => (
-              <motion.div key={n} className={`ap2-row ${s === 3 && k === 0 ? 'on' : ''}`} {...pop}><span className="ap2-av" style={{ background: c }}>{k2}</span>{n}<small>{r}</small>{s === 3 && k === 0 && <em>✓</em>}</motion.div>
-            ))}
+          <motion.div key="a" className="ap2-sheet" {...sheet}>
+            <i className="ap2-grab" /><b>Add a person</b>
+            <div className="ap2-field"><small>Name</small>Arun</div>
+            <div className="ap2-field"><small>Role</small>{s >= 2 ? 'Staff' : 'Choose a role'}</div>
+            {s >= 2 && <motion.div className="ap2-field" {...pop}><small>What can they open?</small>WhatsApp Chat · Leads</motion.div>}
+            {s >= 3 && <motion.div className="ap2-row on" {...pop}>Send an invitation email<em>✓</em></motion.div>}
           </motion.div>
         )}
-        {s === 4 && <motion.div key="d" className="ap2-toast" {...pop}>Assigned to Arun ✓</motion.div>}
       </AnimatePresence>
-    </div>
+    </Page>
   )
 }
 
-const TAGS = [['Facebook sign-in', 'Pick your number', 'Verify by OTP'], ['Upload price list', 'Add FAQs', 'AI answers'], ['Invite team', 'Assign chats', 'Set roles'], ['Confirm', 'Remind', 'Ask feedback']]
-const RESULT = [['Live in 10 min', 'Official Cloud API number'], ['42 answers learned', 'From your own price list'], ['4 teammates · 1 inbox', 'Every chat has an owner'], ['3 sent · 0 missed', 'Follow-ups on autopilot']]
+const TAGS = [['Connect WhatsApp', 'Meta sign-up', 'Verified'], ['Your business', 'Add knowledge', 'Test your AI'], ['Add a person', 'Pick a role', 'Choose sections'], ['Approved templates', 'Reminders', 'Campaigns']]
+const RESULT = [['Number verified', 'Templates sync from Meta'], ['AI is answering', 'From what you added'], ['Invitation sent', 'Staff open only their sections'], ['Sent on time', 'Only to customers who opted in']]
 
 // A real chat: each automated message goes out, ticks go grey then blue, the customer answers.
 const FOLLOW = [
@@ -158,14 +185,14 @@ function FollowArt() {
 
 const ART = [ConnectArt, BrainArt, TeamArt, FollowArt]
 // Where the camera leans in on each step's phone screen (transform-origin).
-const FOCUS = ['50% 45%', '50% 70%', '50% 50%', '50% 85%']
+const FOCUS = ['50% 60%', '50% 60%', '50% 60%', '50% 75%']
 
 // Phone mockup with a slow camera push-in and pull-out.
 function PhoneCam({ i, children }) {
   return (
     <div className="ph-scene">
       <motion.div className="ph-cam" style={{ transformOrigin: FOCUS[i] }}
-        animate={{ scale: [1, 1, 1.22, 1.22, 1] }}
+        animate={{ scale: [1, 1, 1.14, 1.14, 1] }}
         transition={{ duration: 7, times: [0, 0.2, 0.42, 0.78, 1], ease: [0.65, 0, 0.35, 1], repeat: Infinity }}>
         <div className="ph">
           <i className="ph-btn ph-act" /><i className="ph-btn ph-vu" /><i className="ph-btn ph-vd" /><i className="ph-btn ph-pw" />
@@ -187,12 +214,12 @@ function PhoneCam({ i, children }) {
   )
 }
 
-const CHIPS = [['Facebook sign-in', 'Official Cloud API'], ['Price list', 'FAQs'], ['Shared inbox', 'Roles'], ['Templates', 'Reminders']]
+const CHIPS = [['Facebook sign-in', 'Official Cloud API'], ['Price list', 'FAQs'], ['Owner · Admin · Staff', 'Sections'], ['Templates', 'Reminders']]
 
 const STEPS = [
   { icon: IconLink, title: 'Connect your WhatsApp Business number', text: 'Sign in with Facebook and link your official number through Meta. Your customers keep messaging the number they already know.' },
   { icon: IconBook, title: 'Add your price list and FAQs', text: 'Getnera uses your own information to answer common questions, so replies sound like your business.' },
-  { icon: IconTeam, title: 'Invite your team', text: 'Everyone works from one shared inbox. Assign conversations and leads to the right person.' },
+  { icon: IconTeam, title: 'Invite your team', text: 'Add the people who answer customers, pick each one's role and choose which sections they can open.' },
   { icon: IconBell, title: 'Follow up automatically', text: 'Send approved templates for confirmations and reminders to customers who opted in, on time, every time.' },
 ]
 
