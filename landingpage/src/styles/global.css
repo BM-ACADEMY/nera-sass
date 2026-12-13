@@ -1779,3 +1779,4 @@ img.ap2-logo { width: 22px; height: 22px; border-radius: 6px; display: block; }
 .ap2-wa { display: inline-grid; color: #25d366; }
 .ap2-file svg { flex: none; }
 .ap2-meta svg { flex: none; display: block; } .ph { height: min(400px, calc(100svh - 300px)); } .ap2-row2 b { white-space: nowrap; font-size: .72rem; }
+img.ap2-logo { width: auto; height: 18px; border-radius: 0; }
