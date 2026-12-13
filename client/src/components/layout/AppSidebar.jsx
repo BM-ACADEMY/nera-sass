@@ -8,6 +8,7 @@ import { api } from '../../services/api.js';
 import { roleLabel } from '../../views/settings/settingsPolicy.js';
 import { canSeeTeam, menuSections, mySections, hasSection } from '../../views/settings/teamPolicy.js';
 import { canSeeDeveloper } from '../../views/developer/developerPolicy.js';
+import { isApiOnly, menuForWorkspace } from '../../views/developer/workspaceTypePolicy.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
@@ -83,6 +84,7 @@ const AppSidebar = ({ onLogout }) => {
         view_team: canSeeTeam(data.permissions),
         manage_whatsapp: Boolean(data.permissions?.manage_whatsapp),
         developer: canSeeDeveloper(data),
+        api_only: isApiOnly(data),
         sections: Array.isArray(data.sections) ? data.sections : mySections(user),
       }))
       .catch(() => { askedFor.current = null; });
@@ -137,7 +139,7 @@ const AppSidebar = ({ onLogout }) => {
       </SidebarHeader>
 
       <SidebarContent>
-        {menuSections(SECTIONS, access).map((section) => (
+        {menuForWorkspace(menuSections(SECTIONS, access), Boolean(access.api_only)).map((section) => (
           <SidebarGroup key={section.label}>
             <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
             <SidebarGroupContent>

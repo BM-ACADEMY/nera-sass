@@ -18,6 +18,8 @@
  * everything except billing grants, staff management and data deletion).
  * A customer role never grants a platform permission.
  */
+const workspaceType = require('./workspaceType');
+
 const TENANT_ROLES = ['owner', 'admin', 'staff'];
 const STAFF_ROLES = ['founder', 'ops'];
 
@@ -218,6 +220,10 @@ function requirePermission(permission) {
 function requireSection(...sections) {
   const wanted = sections.flat();
   return (req, res, next) => {
+    // API-only workspaces (services/workspaceType.js) use only a few sections.
+    if (req.tenant && !workspaceType.sectionsAllowed(req.tenant, wanted)) {
+      return res.status(403).json({ error: 'This workspace is set up for the Messaging API only.', code: 'WORKSPACE_API_ONLY', sections: wanted });
+    }
     if (wanted.some((section) => hasSection(req.identity, section))) return next();
     return res.status(403).json({ error: 'You do not have access to this part of the workspace', code: 'SECTION_FORBIDDEN', sections: wanted });
   };

@@ -12,6 +12,7 @@ import EditBrandDialog from './EditBrandDialog';
 import WhatsAppProfileDialog from './WhatsAppProfileDialog';
 import BusinessProfileCard from './BusinessProfileCard';
 import BillingCard from './BillingCard';
+import WorkspaceTypeCard from './WorkspaceTypeCard';
 import MessagingApiCard from './MessagingApiCard';
 import TeamCard from './TeamCard';
 import WorkspaceActivity from './WorkspaceActivity';
@@ -356,6 +357,8 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
       {/* Plan and AI replies (staff with billing access) */}
       <BillingCard tenantId={tenant.id} />
 
+      {/* Full app or Messaging API only */}
+      <WorkspaceTypeCard tenantId={tenant.id} type={tenant.workspace_type} onChanged={load} />
       {/* Messaging API add-on (founder only) */}
       <MessagingApiCard tenantId={tenant.id} />
 
