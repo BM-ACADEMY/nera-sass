@@ -26,11 +26,16 @@ function Done({ title, sub }) {
   )
 }
 
+const WA_PATH = 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5 13.6c-.2.6-1.2 1.2-1.7 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.3.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2Z'
+const WaIcon = ({ size = 22 }) => (<svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><path fill="currentColor" d={WA_PATH} /></svg>)
+const FbIcon = ({ size = 20 }) => (<svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2" /><path fill="#fff" d="M13.4 19.5v-6.1h2l.3-2.4h-2.3V9.5c0-.7.2-1.2 1.2-1.2h1.2V6.2a17 17 0 0 0-1.8-.1c-1.8 0-3 1.1-3 3.1V11H9v2.4h2v6.1z" /></svg>)
+const PdfIcon = () => (<svg viewBox="0 0 24 30" width="20" height="25" aria-hidden="true"><path fill="#fff" stroke="#d6dbd8" d="M2 1h14l6 6v21a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" /><path fill="#e2e8e4" d="M16 1v5a1 1 0 0 0 1 1h5" /><rect x="3" y="17" width="18" height="8" rx="2" fill="#e5484d" /><text x="12" y="23.2" textAnchor="middle" fontSize="5.6" fontWeight="800" fill="#fff" fontFamily="Arial">PDF</text></svg>)
+
 // Screens below copy the real app.getnera.in pages (WhatsApp Number, AI Brain, Team, Templates).
 function Page({ title, children }) {
   return (
     <div className="ap2">
-      <div className="ap2-top"><span className="ap2-logo">Gn</span><b>{title}</b><span className="ap2-menu">☰</span></div>
+      <div className="ap2-top"><img className="ap2-logo" src="/logo.png" alt="" /><b>{title}</b><span className="ap2-menu">☰</span></div>
       {children}
     </div>
   )
@@ -44,7 +49,7 @@ function ConnectArt() {
       <AnimatePresence mode="wait">
         {s < 4 ? (
           <motion.div key="empty" className="ap2-body center" exit={{ opacity: 0 }}>
-            <span className="ap2-bigico">🟢</span>
+            <span className="ap2-bigico"><WaIcon size={26} /></span>
             <b>No WhatsApp number connected yet</b>
             <small>Once it is connected you can chat with customers, send templates and run campaigns from here.</small>
             <span className={`ap2-btn ${s === 0 ? 'press' : ''}`}>Connect WhatsApp</span>
@@ -61,10 +66,10 @@ function ConnectArt() {
         {s >= 1 && s <= 3 && (
           <motion.div key="m" className="ap2-sheet" {...sheet}>
             <i className="ap2-grab" />
-            <b className="ap2-meta"><span>f</span> Meta · WhatsApp Business</b>
+            <b className="ap2-meta"><FbIcon /> WhatsApp Business</b>
             <small>{s === 1 ? 'Log in with Facebook to continue' : s === 2 ? 'Choose your business and number' : 'Verify the number'}</small>
             {s >= 2 && ['+91 98XXX XX210', '+91 90XXX XX455'].map((n, k) => (
-              <motion.div key={n} className={`ap2-row ${k === 0 ? 'on' : ''}`} {...pop}><span className="ap2-wa">●</span>{n}{k === 0 && <em>✓</em>}</motion.div>
+              <motion.div key={n} className={`ap2-row ${k === 0 ? 'on' : ''}`} {...pop}><span className="ap2-wa"><WaIcon size={14} /></span>{n}{k === 0 && <em>✓</em>}</motion.div>
             ))}
             <span className={`ap2-btn full ${s === 3 ? 'press' : ''}`}>{s === 1 ? 'Continue' : s === 2 ? 'Next' : 'Finish'}</span>
           </motion.div>
@@ -84,7 +89,7 @@ function BrainArt() {
         <div className="ap2-card">
           <div className="ap2-row2"><b>What the AI knows</b><span className={`ap2-mini ${s === 0 ? 'press' : ''}`}>Add knowledge</span></div>
           {s >= 2 ? (
-            <motion.div className="ap2-file on" {...pop}><span>📄</span><div><b>Price list</b><small>{s === 2 ? 'Reading the file…' : 'File added'}</small></div>{s === 2 ? <i className="ap2-spin" /> : <em>✓</em>}</motion.div>
+            <motion.div className="ap2-file on" {...pop}><PdfIcon /><div><b>Price list.pdf</b><small>{s === 2 ? 'Reading the file…' : 'File added'}</small></div>{s === 2 ? <i className="ap2-spin" /> : <em>✓</em>}</motion.div>
           ) : <small>Nothing yet. Add your opening hours, location, prices and booking process.</small>}
         </div>
       </div>
