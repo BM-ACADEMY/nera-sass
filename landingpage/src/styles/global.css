@@ -1738,3 +1738,13 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 @keyframes tap { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
 .ph-cam { margin-right: 140px; }
 @media (prefers-reduced-motion: reduce) { .ph-cam { transform: none !important; } }
+/* phone: no sway, camera zoom only; tidy status bar */
+.ph-scene { perspective: none; }
+.ph-status { display: grid; grid-template-columns: 1fr auto 1fr; padding: 0 18px; height: 32px; font-size: .64rem; }
+.ph-status b { justify-self: center; }
+.ph-island { position: static; width: 62px; height: 20px; margin: 0; }
+.ph-status .ph-sig { margin: 0 4px 0 auto; justify-self: end; }
+.ph-status { column-gap: 0; }
+.ph-status > .ph-sig, .ph-status > .ph-bat { grid-column: 3; grid-row: 1; }
+.ph-status > .ph-sig { justify-self: end; margin-right: 26px; }
+.ph-status > .ph-bat { justify-self: end; }

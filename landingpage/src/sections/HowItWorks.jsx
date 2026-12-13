@@ -165,9 +165,8 @@ function PhoneCam({ i, children }) {
   return (
     <div className="ph-scene">
       <motion.div className="ph-cam" style={{ transformOrigin: FOCUS[i] }}
-        initial={{ rotateY: -18, rotateX: 8, y: 30, opacity: 0 }}
-        animate={{ rotateY: [-14, -6, -14], rotateX: [6, 2, 6], y: [0, -10, 0], opacity: 1 }}
-        transition={{ duration: 6, ease: 'easeInOut', repeat: Infinity, opacity: { duration: 0.5 } }}>
+        animate={{ scale: [1, 1, 1.22, 1.22, 1] }}
+        transition={{ duration: 7, times: [0, 0.2, 0.42, 0.78, 1], ease: [0.65, 0, 0.35, 1], repeat: Infinity }}>
         <div className="ph">
           <i className="ph-btn ph-act" /><i className="ph-btn ph-vu" /><i className="ph-btn ph-vd" /><i className="ph-btn ph-pw" />
           <div className="ph-screen">
