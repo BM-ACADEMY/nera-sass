@@ -1787,3 +1787,13 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 .ph-screen { min-width: 0; overflow: hidden; }
 .ph-screen > * { min-width: 0; max-width: 100%; }
 .how2-card.sm .ph { --ph-h: 400px; }
+/* phone content stays inside the screen at any phone size */
+.ap2, .ap2 * { min-width: 0; box-sizing: border-box; }
+.ap2-body, .ap2-sheet { overflow: hidden; }
+.ap2-row2 { flex-wrap: wrap; row-gap: 6px; }
+.ap2-row2 b { flex: 1 1 auto; white-space: normal; }
+.ap2-mini { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ap2-card, .ap2-file, .ap2-chat, .ap2-row, .ap2-field { max-width: 100%; }
+.ap2-file > div, .ap2-chat > div { flex: 1; overflow: hidden; }
+.ap2-file b, .ap2-chat b, .ap2-row, .ap2-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap2 small { overflow-wrap: anywhere; }
