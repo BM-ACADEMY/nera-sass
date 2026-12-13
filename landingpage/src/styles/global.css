@@ -1489,3 +1489,5 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 @media (max-width: 1100px) { .ct-float { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mm *, .ct-float span, .price-featured::before { animation: none !important; } }
 .price-features { align-content: start; } .mm em { font-family: var(--sans); }
+/* flow card keeps one size on every step */
+@media (min-width: 561px) { .flow2-stage { height: 360px; min-height: 0; overflow: hidden; } .flow2-stage > * { max-height: 100%; } }
