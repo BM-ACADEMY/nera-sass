@@ -57,3 +57,22 @@ test('usage bar: amber from 80 percent, red from 100', () => {
   assert.strictEqual(monthLabel('2026-12'), 'December 2026');
   assert.strictEqual(monthLabel('bad'), '');
 });
+
+test('usage alert settings: defaults, cleaning and change detection', async () => {
+  const { ALERT_DEFAULTS, cleanAlerts, alertsChanged } = await import('./developerPolicy.js');
+  assert.deepStrictEqual(cleanAlerts(null), { ...ALERT_DEFAULTS });
+  assert.deepStrictEqual(cleanAlerts({ email: false, threshold_80: 'x', extra: true }), { threshold_80: true, threshold_100: true, email: false, whatsapp: true });
+  assert.strictEqual(alertsChanged(ALERT_DEFAULTS, { ...ALERT_DEFAULTS }), false);
+  assert.strictEqual(alertsChanged(ALERT_DEFAULTS, { ...ALERT_DEFAULTS, whatsapp: false }), true);
+});
+
+test('dashboard usage card numbers', async () => {
+  const { dashboardUsage } = await import('./developerPolicy.js');
+  assert.strictEqual(dashboardUsage(null), null);
+  const card = dashboardUsage({ used: { total: 8500, otp: 100 }, plan: { name: 'Starter', messages_month: 10000 }, messages_left: 1500, included_otps: 500, included_otps_left: 400 });
+  assert.deepStrictEqual({ ...card, bar: card.bar.tone }, { sent: 8500, planName: 'Starter', planLeft: 1500, bar: 'warn', freeOtpsLeft: 400 });
+  const none = dashboardUsage({ used: { total: 3 }, plan: null, messages_left: null, included_otps: 0, included_otps_left: 0 });
+  assert.strictEqual(none.planLeft, null);
+  assert.strictEqual(none.bar, null);
+  assert.strictEqual(none.freeOtpsLeft, null);
+});

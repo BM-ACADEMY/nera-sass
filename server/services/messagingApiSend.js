@@ -34,6 +34,7 @@ const consent = require('./consent');
 const gate = require('./messagingApiGate');
 const rules = require('./messagingApiRules');
 const usage = require('./messagingApiUsage');
+const usageAlerts = require('./messagingApiAlerts');
 
 const { ApiError } = rules;
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
@@ -182,6 +183,7 @@ async function sendOtp({ tenant, apiKey, body, now = new Date() }) {
     await MessagingApiOtps.updateMany({ phone_key: key, status: 'pending', test: { $ne: true }, id: { $ne: row.id } }, { $set: { status: 'superseded' } });
     await MessagingApiOtps.updateOne({ id: row.id }, { $set: { status: 'pending' } });
     await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'sent', waMsgId });
+    usageAlerts.afterSend(tenant.id); // not awaited: never slows or fails the send
   } catch (error) {
     await MessagingApiOtps.updateOne({ id: row.id }, { $set: { status: 'failed', code_hash: '' } });
     if (error.refused) await giveBack();
@@ -264,6 +266,7 @@ async function sendNotification({ tenant, apiKey, body, now = new Date() }) {
   try {
     const waMsgId = await postTemplate(sender, digits, template, parameters.length ? [{ type: 'body', parameters: parameters.map((text) => ({ type: 'text', text })) }] : []);
     await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'sent', waMsgId });
+    usageAlerts.afterSend(tenant.id); // not awaited: never slows or fails the send
     return { status: 'sent', message_id: waMsgId };
   } catch (error) {
     if (error.refused) await giveBack();
