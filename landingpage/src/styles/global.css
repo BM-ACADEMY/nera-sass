@@ -1780,3 +1780,4 @@ img.ap2-logo { width: 22px; height: 22px; border-radius: 6px; display: block; }
 .ap2-file svg { flex: none; }
 .ap2-meta svg { flex: none; display: block; } .ph { height: min(400px, calc(100svh - 300px)); } .ap2-row2 b { white-space: nowrap; font-size: .72rem; }
 img.ap2-logo { width: auto; height: 18px; border-radius: 0; }
+.ap2-brand { flex: 1; display: flex; align-items: center; gap: 6px; } .ap2-brand strong { font-size: .82rem; letter-spacing: -0.02em; color: var(--ink); } .ap2-title { padding: 8px 10px 0; font-size: .86rem; font-weight: 800; letter-spacing: -0.02em; }
