@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { io as socketIO } from 'socket.io-client';
-import { FiGrid, FiUsers, FiCheckSquare, FiSmartphone, FiFileText, FiSend, FiCpu, FiBarChart2, FiSettings, FiCalendar, FiPackage, FiLogOut, FiMoreVertical, FiCreditCard, FiMonitor, FiUserPlus, FiKey, FiList, FiActivity } from 'react-icons/fi';
+import { FiGrid, FiUsers, FiCheckSquare, FiSmartphone, FiFileText, FiSend, FiCpu, FiBarChart2, FiSettings, FiCalendar, FiPackage, FiLogOut, FiMoreVertical, FiCreditCard, FiMonitor, FiUserPlus, FiKey, FiList, FiActivity, FiBookOpen } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import getneraLogo from '../../assets/getnera-logo.png';
 import { api } from '../../services/api.js';
@@ -57,6 +57,7 @@ export const SECTIONS = [
       { path: '/developer/api-keys', icon: FiKey, label: 'API Keys', permission: 'developer' },
       { path: '/developer/delivery-log', icon: FiList, label: 'Delivery Log', permission: 'developer' },
       { path: '/developer/usage', icon: FiActivity, label: 'Usage & Plan', permission: 'developer' },
+      { path: '/developer/docs', icon: FiBookOpen, label: 'API Docs', permission: 'developer' },
     ],
   },
 ];
