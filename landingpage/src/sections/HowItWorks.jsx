@@ -3,42 +3,114 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { gsap, useGSAP } from '../lib/gsap'
 import { IconLink, IconBook, IconTeam, IconBell } from '../components/Icons'
 
-// Small looping scenes for each step. Pure CSS keyframes, so they run smooth.
+// Steps a counter every `ms` while mounted; loops.
+function useSeq(n, ms) {
+  const [s, setS] = useState(0)
+  useEffect(() => { const t = setTimeout(() => setS((x) => (x + 1) % n), Array.isArray(ms) ? ms[s] : ms); return () => clearTimeout(t) }, [s])
+  return s
+}
+const sheet = { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: { type: 'spring', stiffness: 260, damping: 30 } }
+const pop = { initial: { opacity: 0, y: 10, scale: 0.95 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0 }, transition: { type: 'spring', stiffness: 320, damping: 26 } }
+
+function AppHead({ title, sub, av = 'G', green }) {
+  return (
+    <div className={`ap2-h ${green ? 'g' : ''}`}><i>{av}</i><div><b>{title} {green && <span className="wa-v">✓</span>}</b><small>{sub}</small></div></div>
+  )
+}
+function Done({ title, sub }) {
+  return (
+    <motion.div className="ap2-done" {...pop}>
+      <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 14, delay: 0.1 }}>✓</motion.span>
+      <b>{title}</b><small>{sub}</small>
+    </motion.div>
+  )
+}
+
+// 1. Connect: Connect button, Meta sheet, number picked, connected.
 function ConnectArt() {
+  const s = useSeq(5, [1100, 1300, 1300, 1300, 2200])
   return (
-    <div className="hw-art hw-connect" aria-hidden="true">
-      <span className="hw-fb">f <b>Continue with Facebook</b></span>
-      <span className="hw-wire"><i /></span>
-      <span className="hw-num"><em className="hw-wa">●</em> +91 98XXX XX210<small className="hw-ok">Connected ✓</small></span>
-      <div className="hw-checks">
-        <span><i>✓</i> Business verified by Meta</span>
-        <span><i>✓</i> Webhook connected</span>
-        <span><i>✓</i> Display name approved</span>
+    <div className="ap2">
+      <AppHead title="Getnera" sub="Set up your workspace" />
+      <div className="ap2-body">
+        <div className="ap2-card"><b>WhatsApp channel</b><small>Not connected yet</small>
+          <span className={`ap2-btn ${s === 0 ? 'press' : ''}`}>Connect WhatsApp</span></div>
+        <div className="ap2-card ghost"><b>Team</b><small>Invite later</small></div>
       </div>
+      <AnimatePresence>
+        {s >= 1 && s <= 3 && (
+          <motion.div key="m" className="ap2-sheet" {...sheet}>
+            <i className="ap2-grab" />
+            <b className="ap2-meta"><span>f</span> Continue with Facebook</b>
+            <small>Choose the number to connect</small>
+            {['+91 98XXX XX210', '+91 90XXX XX455'].map((n, k) => (
+              <div key={n} className={`ap2-row ${s >= 2 && k === 0 ? 'on' : ''}`}><span className="ap2-wa">●</span>{n}{s >= 2 && k === 0 && <em>✓</em>}</div>
+            ))}
+            {s === 3 && <motion.span className="ap2-btn full" {...pop}>Verify with OTP</motion.span>}
+          </motion.div>
+        )}
+        {s === 4 && <motion.div key="d" className="ap2-sheet" {...sheet}><i className="ap2-grab" /><Done title="Number connected" sub="+91 98XXX XX210 is live on the Cloud API" /></motion.div>}
+      </AnimatePresence>
     </div>
   )
 }
+
+// 2. Price list: upload sheet, learning, then the AI answers a customer.
 function BrainArt() {
+  const s = useSeq(5, [1200, 1400, 1200, 1500, 2200])
   return (
-    <div className="hw-art hw-brain" aria-hidden="true">
-      <div className="hw-doc"><b>Price list.pdf</b><i /><i /><i className="s" /><i /><span className="hw-scan" /></div>
-      <div className="hw-chips"><span>₹499 combo</span><span>Free delivery</span><span>Open 9 to 9</span></div>
-      <div className="hw-qa">
-        <span className="q">Combo price enna?</span>
-        <span className="a"><em>✦ AI · from Price list.pdf</em>₹499 combo, free delivery 🚚</span>
+    <div className="ap2">
+      <AppHead title="AI Brain" sub="What should the AI know?" />
+      <div className="ap2-body">
+        <div className={`ap2-file ${s >= 1 ? 'on' : ''}`}><span>📄</span><div><b>Price list.pdf</b><small>{s >= 2 ? '42 answers learned' : s === 1 ? 'Reading…' : 'Tap to upload'}</small></div>{s >= 1 && s < 2 && <i className="ap2-spin" />}{s >= 2 && <em>✓</em>}</div>
+        <div className={`ap2-file ${s >= 2 ? 'on' : ''}`}><span>❓</span><div><b>FAQs</b><small>{s >= 2 ? '12 questions' : 'Add questions'}</small></div>{s >= 2 && <em>✓</em>}</div>
+        {s >= 1 && <div className="ap2-prog"><motion.i initial={{ scaleX: 0 }} animate={{ scaleX: s >= 2 ? 1 : 0.6 }} transition={{ duration: 1.1 }} /></div>}
       </div>
+      <AnimatePresence>
+        {s >= 3 && (
+          <motion.div key="c" className="ap2-sheet chat" {...sheet}>
+            <i className="ap2-grab" />
+            <small className="ap2-label">Test the AI</small>
+            <motion.span className="wa-b out" {...pop}>Combo price enna?</motion.span>
+            {s >= 4 && <motion.span className="wa-b in" {...pop}><em className="ap2-ai">✦ AI Agent</em>₹499 combo, free delivery 🚚</motion.span>}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
+
+// 3. Team: invite sheet, teammates join, a chat gets assigned.
 function TeamArt() {
+  const s = useSeq(5, [1100, 1300, 1300, 1300, 2200])
+  const team = [['Ar', 'Arun', 'Sales', '#f97316'], ['Ka', 'Kavya', 'Support', '#3b82f6'], ['Sa', 'Sam', 'Sales', '#a855f7']]
   return (
-    <div className="hw-art hw-team" aria-hidden="true">
-      <span className="hw-hub">Inbox</span>
-      {['Ar', 'Ka', 'Sa', 'Di'].map((x, i) => <span key={x} className={`hw-av a${i}`}>{x}</span>)}
-      <span className="hw-invite">+ Invite</span>
+    <div className="ap2">
+      <AppHead title="Shared inbox" sub="3 new chats" />
+      <div className="ap2-body">
+        {[['Priya S', 'Price for 2BHK?'], ['Ravi K', 'Open on Sunday?'], ['Meena', 'Can I come at 5?']].map(([n, m], k) => (
+          <div key={n} className={`ap2-chat ${k === 0 && s >= 3 ? 'hl' : ''}`}><i>{n[0]}</i><div><b>{n}</b><small>{m}</small></div>{k === 0 && s >= 4 ? <em className="ap2-own">Arun</em> : <em className="ap2-un">1</em>}</div>
+        ))}
+      </div>
+      <AnimatePresence>
+        {s >= 1 && s <= 3 && (
+          <motion.div key="t" className="ap2-sheet" {...sheet}>
+            <i className="ap2-grab" />
+            <b>{s === 3 ? 'Assign Priya S to' : 'Invite your team'}</b>
+            {team.slice(0, s === 1 ? 1 : 3).map(([k2, n, r, c], k) => (
+              <motion.div key={n} className={`ap2-row ${s === 3 && k === 0 ? 'on' : ''}`} {...pop}><span className="ap2-av" style={{ background: c }}>{k2}</span>{n}<small>{r}</small>{s === 3 && k === 0 && <em>✓</em>}</motion.div>
+            ))}
+          </motion.div>
+        )}
+        {s === 4 && <motion.div key="d" className="ap2-toast" {...pop}>Assigned to Arun ✓</motion.div>}
+      </AnimatePresence>
     </div>
   )
 }
+
+const TAGS = [['Facebook sign-in', 'Pick your number', 'Verify by OTP'], ['Upload price list', 'Add FAQs', 'AI answers'], ['Invite team', 'Assign chats', 'Set roles'], ['Confirm', 'Remind', 'Ask feedback']]
+const RESULT = [['Live in 10 min', 'Official Cloud API number'], ['42 answers learned', 'From your own price list'], ['4 teammates · 1 inbox', 'Every chat has an owner'], ['3 sent · 0 missed', 'Follow-ups on autopilot']]
+
 // A real chat: each automated message goes out, ticks go grey then blue, the customer answers.
 const FOLLOW = [
   { me: true, t: 'Booking confirmed for Sat 11 AM ✅', tag: 'booking_confirmed', time: 'Thu 4:02 PM' },
@@ -93,12 +165,18 @@ function PhoneCam({ i, children }) {
   return (
     <div className="ph-scene">
       <motion.div className="ph-cam" style={{ transformOrigin: FOCUS[i] }}
-        animate={{ scale: [1, 1, 1.32, 1.32, 1], rotate: [0, 0, -1.5, -1.5, 0] }}
-        transition={{ duration: 7, times: [0, 0.18, 0.38, 0.78, 1], ease: [0.65, 0, 0.35, 1], repeat: Infinity }}>
+        animate={{ scale: [1, 1, 1.12, 1.12, 1], y: [0, 0, -6, -6, 0] }}
+        transition={{ duration: 8, times: [0, 0.2, 0.4, 0.8, 1], ease: [0.65, 0, 0.35, 1], repeat: Infinity }}>
         <div className="ph">
           <span className="ph-island" />
           <div className="ph-screen">{children}</div>
         </div>
+      </motion.div>
+      <div className="ph-tags">{TAGS[i].map((t, k) => (
+        <motion.span key={t} initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + k * 0.25, type: 'spring', stiffness: 300, damping: 24 }}>{t}</motion.span>
+      ))}</div>
+      <motion.div className="ph-result" initial={{ opacity: 0, y: 20, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 1.2, type: 'spring', stiffness: 220, damping: 22 }}>
+        <span className="ph-r-ico">✓</span><div><b>{RESULT[i][0]}</b><small>{RESULT[i][1]}</small></div>
       </motion.div>
     </div>
   )
