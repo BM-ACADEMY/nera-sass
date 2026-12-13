@@ -1806,3 +1806,9 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 .wa-h .wa-v { display: inline-grid; vertical-align: middle; margin-left: 3px; }
 .ph-screen .wa-h { gap: 6px; padding-right: 6px; }
 .ph-screen .wa-h small { font-size: .62rem; }
+/* WhatsApp input bar, like the real app */
+.wa-in { gap: 6px; padding: 6px 6px 18px; }
+.wa-field { gap: 6px; padding: 6px 10px; min-width: 0; color: #54656f; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
+.wa-field svg { flex: none; }
+.wa-field em { font-family: var(--sans); font-size: .72rem; color: #8696a0; overflow: hidden; white-space: nowrap; }
+.wa-mic { width: 32px; height: 32px; box-shadow: 0 1px .5px rgba(11,20,26,.2); }
