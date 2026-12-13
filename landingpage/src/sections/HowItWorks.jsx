@@ -219,7 +219,7 @@ const CHIPS = [['Facebook sign-in', 'Official Cloud API'], ['Price list', 'FAQs'
 const STEPS = [
   { icon: IconLink, title: 'Connect your WhatsApp Business number', text: 'Sign in with Facebook and link your official number through Meta. Your customers keep messaging the number they already know.' },
   { icon: IconBook, title: 'Add your price list and FAQs', text: 'Getnera uses your own information to answer common questions, so replies sound like your business.' },
-  { icon: IconTeam, title: 'Invite your team', text: 'Add the people who answer customers, pick each one's role and choose which sections they can open.' },
+  { icon: IconTeam, title: 'Invite your team', text: 'Add the people who answer customers, pick a role for each one and choose which sections they can open.' },
   { icon: IconBell, title: 'Follow up automatically', text: 'Send approved templates for confirmations and reminders to customers who opted in, on time, every time.' },
 ]
 
