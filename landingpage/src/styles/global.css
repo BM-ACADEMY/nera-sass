@@ -1797,3 +1797,12 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 .ap2-file > div, .ap2-chat > div { flex: 1; overflow: hidden; }
 .ap2-file b, .ap2-chat b, .ap2-row, .ap2-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ap2 small { overflow-wrap: anywhere; }
+/* WhatsApp header in the phone: name and icons never overlap */
+.wa-h { min-width: 0; overflow: hidden; }
+.wa-h svg, .wa-h i { flex: none; }
+.wa-h > div { flex: 1 1 0; min-width: 0; overflow: hidden; }
+.wa-h b { display: flex; min-width: 0; white-space: nowrap; }
+.wa-h b, .wa-h small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.wa-h .wa-v { display: inline-grid; vertical-align: middle; margin-left: 3px; }
+.ph-screen .wa-h { gap: 6px; padding-right: 6px; }
+.ph-screen .wa-h small { font-size: .62rem; }
