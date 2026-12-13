@@ -28,7 +28,7 @@ const Stat = ({ label, children }) => (
 // The Messaging API add-on (OTP and notifications) of one workspace: on/off,
 // API plan, approved sending numbers and this month's usage. Founder only:
 // the server answers 403 to everyone else and the card is then not shown.
-const MessagingApiCard = ({ tenantId }) => {
+const MessagingApiCard = ({ tenantId, workspaceType }) => {
   const [data, setData] = useState(null);
   const [hidden, setHidden] = useState(false);
   const [plan, setPlan] = useState('');
@@ -61,6 +61,10 @@ const MessagingApiCard = ({ tenantId }) => {
   if (hidden) return null;
 
   const settings = data?.messaging_api || null;
+  const apiOnly = workspaceType === 'api_only';
+  // Only API only workspaces get the Messaging API. A Full workspace that
+  // still has it on keeps the card, so staff can switch it off.
+  if (!apiOnly && (!settings || !settings.enabled)) return null;
   const usage = data?.usage || null;
   const plans = data?.api_plans || [];
   const connected = data?.connected_numbers || [];
@@ -116,6 +120,11 @@ const MessagingApiCard = ({ tenantId }) => {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-5 px-4 sm:px-6">
+        {!apiOnly && (
+          <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            This workspace is Full but the Messaging API is still on. Switch it off, or change the workspace type to API only.
+          </div>
+        )}
         {!data ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground"><Spinner /> Loading</div>
         ) : (

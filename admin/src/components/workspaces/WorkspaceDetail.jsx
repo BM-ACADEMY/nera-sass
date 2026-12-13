@@ -198,10 +198,10 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
         </div>
       )}
 
-      {/* Full app or API only, then the Messaging API add-on (founder only):
-          near the top so staff find them without scrolling */}
+      {/* Full app or API only, then the Messaging API add-on (founder only,
+          API only workspaces): near the top so staff find them */}
       <WorkspaceTypeCard tenantId={tenant.id} type={tenant.workspace_type} onChanged={load} />
-      <MessagingApiCard tenantId={tenant.id} />
+      <MessagingApiCard tenantId={tenant.id} workspaceType={tenant.workspace_type} />
 
       {/* Usage */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

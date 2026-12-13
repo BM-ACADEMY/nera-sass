@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { FiCheck, FiCheckCircle, FiCode, FiEyeOff, FiGrid, FiLayers, FiLock } from 'react-icons/fi';
+import { FiCheck, FiCheckCircle, FiCode, FiEyeOff, FiGrid, FiLayers, FiLock, FiPlus } from 'react-icons/fi';
 import axiosClient from '../../api/axiosClient';
 import PasswordInput from '../security/PasswordInput';
 import { Badge } from '@/components/ui/badge';
@@ -10,28 +10,32 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 
-// Workspace type: Full (the whole app) or API only (Messaging API customers:
-// Dashboard, WhatsApp Number, Templates, Team and Developer only). Founder
-// only on the server (platform.messaging_api.manage); every change asks for
-// the staff member's own password.
+// Workspace type: Full (the whole app) or API only (Messaging API customers).
+// Founder only on the server (platform.messaging_api.manage); every change
+// asks for the staff member's own password. The Messaging API card on the
+// workspace page only shows for API only workspaces.
+
+// Sidebar pages each type keeps (the customer app).
+const COMMON = ['Dashboard', 'WhatsApp Number', 'Templates', 'Team'];
+const FULL_ONLY = ['Leads', 'Sales tasks', 'WhatsApp chat', 'Campaigns', 'AI Brain', 'Plugins', 'Reports'];
+const API_ONLY = ['Developer: API keys, delivery log, usage, API docs'];
+
 export const TYPES = {
   full: {
     label: 'Full',
     title: 'Full app',
     icon: FiGrid,
-    description: 'WhatsApp automation: leads, chat, campaigns, AI Brain, plugins and reports.',
+    tagline: 'WhatsApp automation customers',
+    pages: [...COMMON, ...FULL_ONLY],
   },
   api_only: {
     label: 'API only',
     title: 'API only',
     icon: FiCode,
-    description: 'OTP and notification API customers: Dashboard, WhatsApp Number, Templates, Team and Developer pages only.',
+    tagline: 'OTP and notification API customers',
+    pages: [...COMMON, 'Developer'],
   },
 };
-
-// What the customer sees in the sidebar for each type (shown in the dialog).
-const SHOWN = ['Dashboard', 'WhatsApp Number', 'Templates', 'Team', 'Developer (when the Messaging API is on)'];
-const HIDDEN = ['Leads', 'Sales tasks', 'WhatsApp chat', 'Campaigns', 'AI Brain', 'Plugins', 'Reports'];
 
 const PageList = ({ icon: Icon, tone, title, items }) => (
   <div className="rounded-lg bg-muted/40 p-3">
@@ -41,6 +45,19 @@ const PageList = ({ icon: Icon, tone, title, items }) => (
     </ul>
   </div>
 );
+
+// What a switch to `next` changes, for the review step.
+const changesFor = (next) => (next === 'api_only'
+  ? [
+    { icon: FiPlus, tone: 'text-blue-700', title: 'Added', items: [...API_ONLY, 'Messaging API settings for staff'] },
+    { icon: FiCheck, tone: 'text-green-700', title: 'Stays the same', items: COMMON },
+    { icon: FiEyeOff, tone: 'text-red-600', title: 'Hidden and blocked', items: FULL_ONLY },
+  ]
+  : [
+    { icon: FiPlus, tone: 'text-blue-700', title: 'Comes back', items: FULL_ONLY },
+    { icon: FiCheck, tone: 'text-green-700', title: 'Stays the same', items: COMMON },
+    { icon: FiEyeOff, tone: 'text-red-600', title: 'Removed', items: ['Developer pages', 'Messaging API settings for staff'] },
+  ]);
 
 const WorkspaceTypeCard = ({ tenantId, type, onChanged }) => {
   const current = type === 'api_only' ? 'api_only' : 'full';
@@ -80,61 +97,68 @@ const WorkspaceTypeCard = ({ tenantId, type, onChanged }) => {
   return (
     <Card className="gap-4">
       <CardHeader className="px-4 sm:px-6">
-        <CardTitle className="flex items-center gap-2 text-[15px]">
-          <FiLayers className="text-primary" /> Workspace type
-          <Badge variant={current === 'api_only' ? 'info' : 'outline'}>{TYPES[current].label}</Badge>
-        </CardTitle>
-        <CardDescription className="mt-1 text-xs">What the customer sees in the app. Changing it asks for your password.</CardDescription>
+        <div className="min-w-0">
+          <CardTitle className="flex items-center gap-2 text-[15px]">
+            <FiLayers className="text-primary" /> Workspace type
+          </CardTitle>
+          <CardDescription className="mt-1 text-xs">Decides which pages the customer sees in the app. Changing it asks for your password.</CardDescription>
+        </div>
       </CardHeader>
-      <CardContent className="grid grid-cols-1 gap-3 px-4 sm:grid-cols-2 sm:px-6">
+      <CardContent className="grid grid-cols-1 gap-3 px-4 md:grid-cols-2 sm:px-6">
         {Object.entries(TYPES).map(([key, t]) => {
           const Icon = t.icon;
           const active = key === current;
           return (
-            <button
+            <div
               key={key}
-              type="button"
-              disabled={active}
-              onClick={() => open(key)}
-              className={`flex items-start gap-3 rounded-xl p-4 text-left ring-1 transition ${active
-                ? 'cursor-default bg-primary/5 ring-2 ring-primary'
-                : 'cursor-pointer ring-border hover:bg-muted/50 hover:ring-primary/50'}`}
+              className={`flex flex-col gap-3 rounded-xl p-4 ring-1 ${active ? 'bg-primary/[0.04] ring-2 ring-primary' : 'ring-border'}`}
             >
-              <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
-                <Icon />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2 text-sm font-semibold">
-                  {t.title}
-                  {active && <span className="inline-flex items-center gap-1 text-xs font-medium text-primary"><FiCheck /> Current</span>}
+              <div className="flex items-center gap-3">
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-lg ${active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                  <Icon />
                 </span>
-                <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{t.description}</span>
-                {!active && <span className="mt-2 block text-xs font-semibold text-primary">Switch to {t.label} →</span>}
-              </span>
-            </button>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold">{t.title}</div>
+                  <div className="text-xs text-muted-foreground">{t.tagline}</div>
+                </div>
+                {active ? (
+                  <Badge variant="info" className="shrink-0"><FiCheck /> Current</Badge>
+                ) : (
+                  <Button size="sm" variant="outline" className="shrink-0" onClick={() => open(key)}>Switch to {t.label}</Button>
+                )}
+              </div>
+              <div>
+                <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Customer sees</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {t.pages.map((p) => (
+                    <span key={p} className={`rounded-md px-2 py-0.5 text-xs ${active ? 'bg-background text-foreground ring-1 ring-border' : 'bg-muted/60 text-muted-foreground'}`}>{p}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
           );
         })}
       </CardContent>
 
-      <Dialog open={Boolean(next)} onOpenChange={(open) => { if (!open) close(); }}>
-        <DialogContent className="sm:max-w-lg">
+      <Dialog open={Boolean(next)} onOpenChange={(o) => { if (!o) close(); }}>
+        <DialogContent className="sm:max-w-2xl">
           {step === 'review' && next && (
             <>
               <DialogHeader>
                 <DialogTitle>Switch to {TYPES[next].title}?</DialogTitle>
                 <DialogDescription className="leading-relaxed">
-                  This is what the customer will see in the app after the switch. No data is deleted.
+                  This is what changes in the customer&apos;s app. No data is deleted, and you can switch back any time.
                 </DialogDescription>
               </DialogHeader>
-              {next === 'api_only' ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <PageList icon={FiCheck} tone="text-green-700" title="Customer will see" items={SHOWN} />
-                  <PageList icon={FiEyeOff} tone="text-red-600" title="Hidden and blocked" items={HIDDEN} />
-                </div>
-              ) : (
-                <PageList icon={FiCheck} tone="text-green-700" title="Every page comes back" items={[...HIDDEN, ...SHOWN.slice(0, 4), 'Developer (when the Messaging API is on)']} />
-              )}
-              <p className="text-xs text-muted-foreground">The customer sees the change after they refresh the page.</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {changesFor(next).map((g) => <PageList key={g.title} {...g} />)}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {next === 'full'
+                  ? 'If the Messaging API is on, switch it off first: its settings card is only shown for API only workspaces.'
+                  : 'After the switch, set the plan and switch on the Messaging API in the card below.'}
+                {' '}The customer sees the change after they refresh the page.
+              </p>
               <DialogFooter>
                 <Button variant="outline" onClick={close}>Cancel</Button>
                 <Button onClick={() => setStep('password')}>Confirm</Button>
@@ -178,7 +202,7 @@ const WorkspaceTypeCard = ({ tenantId, type, onChanged }) => {
               <DialogTitle>Workspace switched to {TYPES[next].title}</DialogTitle>
               <DialogDescription className="leading-relaxed">
                 {next === 'api_only'
-                  ? 'The customer now sees only Dashboard, WhatsApp Number, Templates, Team and Developer. Ask them to refresh the page.'
+                  ? 'The customer now sees Dashboard, WhatsApp Number, Templates, Team and Developer. Next: set the plan and switch on the Messaging API below. Ask the customer to refresh the page.'
                   : 'The customer now sees every page of the app again. Ask them to refresh the page.'}
               </DialogDescription>
               <Button className="mt-2" onClick={close}>Done</Button>
