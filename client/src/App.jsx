@@ -29,6 +29,9 @@ import { SettingsView } from './views/SettingsView.jsx';
 import TeamPage from './views/team/TeamPage.jsx';
 import BillingPage from './views/billing/BillingPage.jsx';
 import SessionsPage from './views/account/SessionsPage.jsx';
+import ApiKeysPage from './views/developer/ApiKeysPage.jsx';
+import DeliveryLogPage from './views/developer/DeliveryLogPage.jsx';
+import UsagePlanPage from './views/developer/UsagePlanPage.jsx';
 import ApiDocsPage from './views/developer/ApiDocsPage.jsx';
 import { LoginScreen } from './views/auth/LoginScreen.jsx';
 import { SetPasswordPage } from './views/auth/SetPasswordPage.jsx';
@@ -125,6 +128,10 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               {/* Billing: Owners pay, Admins can look; not for Staff. */}
               <Route path="/billing" element={user?.role === 'staff' ? <NoAccess home={homePath(mySections(user), MENU)} /> : <BillingPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
+              {/* Developer (Messaging API): API keys are for Owners (api_keys.manage); the server checks again. */}
+              <Route path="/developer/api-keys" element={user?.role === 'owner' ? <ApiKeysPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
+              <Route path="/developer/delivery-log" element={user?.role === 'owner' ? <DeliveryLogPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
+              <Route path="/developer/usage" element={user?.role === 'owner' ? <UsagePlanPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
               <Route path="/developer/docs" element={<ApiDocsPage />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

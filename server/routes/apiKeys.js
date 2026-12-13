@@ -8,14 +8,25 @@
  *   GET    /api/api-keys/messages  delivery log of the Messaging API (newest first):
  *                               time, masked number, type, status, reason. Filters:
  *                               status (sent|failed|refused), type (otp|notification),
+ *                               phone (digits the number ends with), api_key_id,
+ *                               from / to (dates, India time, inclusive),
  *                               limit (1-200, default 50), before (id, for the next page)
+ *                               or page (1-based; the answer then carries total)
+ *   GET /api/api-keys/usage  messages sent this India-time month against the API
+ *                               plan (same as GET /api/v1/usage), and whether staff
+ *                               switched the Messaging API on for the workspace
  *
  * Every query runs in the caller's workspace (auth + tenant-scope plugin), so
  * a key of another workspace answers 404 like one that does not exist.
  */
 const express = require('express');
-const { ApiKeys, MessagingApiMessages } = require('../models');
-const { reasonText } = require('../services/messagingApiRules');
+const { ApiKeys, MessagingApiMessages, Tenants } = require('../models');
+const rules = require('../services/messagingApiRules');
+const { reasonText } = rules;
+const usage = require('../services/messagingApiUsage');
+const gate = require('../services/messagingApiGate');
+const subscriptions = require('../services/billing/subscriptions');
+const { runAsSystem } = require('../services/tenantContext');
 const { auth } = require('../middleware/authMiddleware');
 const { requirePermission } = require('../services/permissions');
 const audit = require('../services/audit');
@@ -55,6 +66,29 @@ router.get('/messages', async (req, res) => {
       if (!LOG_TYPES.includes(req.query.type)) return res.status(400).json({ error: 'type must be otp or notification.' });
       filter.type = req.query.type;
     }
+    if (req.query.phone !== undefined && req.query.phone !== '') {
+      const digits = String(req.query.phone).replace(/[\s()+-]/g, '');
+      if (!/^\d{1,15}$/.test(digits)) return res.status(400).json({ error: 'phone must be digits of the number.' });
+      // Ends with the digits given: the last four (as shown) or the whole number.
+      filter.phone_key = { $regex: `${digits}$` };
+    }
+    if (req.query.api_key_id !== undefined && req.query.api_key_id !== '') {
+      const keyId = Number(req.query.api_key_id);
+      if (!Number.isInteger(keyId) || keyId < 1) return res.status(400).json({ error: 'api_key_id must be a key id.' });
+      filter.api_key_id = keyId;
+    }
+    const range = {};
+    for (const [param, op, endOfDay] of [['from', '$gte', false], ['to', '$lt', true]]) {
+      const value = req.query[param];
+      if (value === undefined || value === '') continue;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value)) || Number.isNaN(Date.parse(`${value}T00:00:00+05:30`))) {
+        return res.status(400).json({ error: `${param} must be a date (YYYY-MM-DD).` });
+      }
+      // India-time days: "to" includes the whole day.
+      const start = new Date(`${value}T00:00:00+05:30`);
+      range[op] = endOfDay ? new Date(start.getTime() + 24 * 60 * 60 * 1000) : start;
+    }
+    if (Object.keys(range).length) filter.created_at = range;
     const limit = req.query.limit === undefined ? 50 : Number(req.query.limit);
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) return res.status(400).json({ error: 'limit must be a whole number from 1 to 200.' });
     if (req.query.before !== undefined) {
@@ -62,18 +96,43 @@ router.get('/messages', async (req, res) => {
       if (!Number.isInteger(before) || before < 1) return res.status(400).json({ error: 'before must be a message id.' });
       filter.id = { $lt: before };
     }
+    let page = null;
+    if (req.query.page !== undefined) {
+      page = Number(req.query.page);
+      if (!Number.isInteger(page) || page < 1 || page > 100000) return res.status(400).json({ error: 'page must be a whole number from 1.' });
+      if (req.query.before !== undefined) return res.status(400).json({ error: 'Use page or before, not both.' });
+    }
     // Only the columns the list shows: never the full number, a code or message text.
     const rows = await MessagingApiMessages.find(filter, { _id: 0, id: 1, api_key_id: 1, type: 1, template: 1, phone_masked: 1, status: 1, reason: 1, detail: 1, test: 1, created_at: 1 })
-      .sort({ id: -1 }).limit(limit + 1).lean();
-    const page = rows.slice(0, limit);
-    const keys = await ApiKeys.find({ id: { $in: [...new Set(page.map((r) => r.api_key_id))] } }, { _id: 0, id: 1, name: 1 }).lean();
+      .sort({ id: -1 }).skip(page ? (page - 1) * limit : 0).limit(limit + 1).lean();
+    const total = page ? await MessagingApiMessages.countDocuments(filter) : undefined;
+    const shown = rows.slice(0, limit);
+    const keys = await ApiKeys.find({ id: { $in: [...new Set(shown.map((r) => r.api_key_id))] } }, { _id: 0, id: 1, name: 1 }).lean();
     const keyName = new Map(keys.map((k) => [k.id, k.name]));
     return res.json({
-      messages: page.map((r) => ({
+      messages: shown.map((r) => ({
         id: r.id, time: r.created_at, type: r.type, template: r.template, phone: r.phone_masked, status: r.status,
         reason: r.reason, reason_text: reasonText(r.reason), detail: r.detail, test: r.test === true, api_key: keyName.get(r.api_key_id) ?? null,
       })),
-      next_before: rows.length > limit ? page[page.length - 1].id : null,
+      next_before: rows.length > limit ? shown[shown.length - 1].id : null,
+      ...(page ? { page, limit, total } : {}),
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+// The Developer > Usage & Plan page: the same numbers as GET /api/v1/usage.
+router.get('/usage', async (req, res) => {
+  try {
+    const tenantId = req.user.tenant_id;
+    const tenant = await runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, id: 1, messaging_api: 1 }).lean(), 'api-keys');
+    const settings = gate.settingsOf(tenant);
+    const { month, row } = await usage.current();
+    const live = await subscriptions.active(tenantId).catch(() => null);
+    return res.json({
+      enabled: settings.enabled,
+      ...rules.usageSummary({ row, month, apiPlanCode: settings.api_plan, basePlanCode: live?.plan?.code || null }),
     });
   } catch (error) {
     return fail(res, error);
