@@ -1599,3 +1599,25 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .hw-b small { display: flex; justify-content: flex-end; gap: 4px; font-size: .62rem; color: rgba(233,237,239,.6); margin-top: 2px; }
 .tk { transition: color .3s; } .tk.read { color: #53bdeb; }
 .how2-card.sm .hw-b { font-size: .78rem; }
+/* follow-up scene: the customer's own WhatsApp (light theme) */
+.hw-chat.wa { background: #efeae2 !important; border: 0 !important; border-radius: 18px; color: #111b21 !important; }
+.wa-h { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #008069; color: #fff; }
+.wa-h i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #e6f4ff; color: #0b6bcb; font-style: normal; font-weight: 800; font-size: .72rem; flex: none; }
+.wa-h > div { flex: 1; min-width: 0; } .wa-h b { display: flex; align-items: center; gap: 4px; font-size: .92rem; }
+.wa-h small { font-size: .7rem; opacity: .85; }
+.wa-v { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #25d366; color: #fff; font-size: .55rem; }
+.wa-body { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px 12px; overflow: hidden;
+  background-color: #efeae2; background-image: radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.2px), radial-gradient(rgba(0,0,0,.035) 1px, transparent 1.2px); background-size: 22px 22px, 22px 22px; background-position: 0 0, 11px 11px; }
+.wa-day { align-self: center; padding: 3px 10px; border-radius: 8px; background: #fff; color: #54656f; font-size: .66rem; box-shadow: 0 1px .5px rgba(11,20,26,.13); margin-bottom: auto; }
+.wa-b { position: relative; max-width: 78%; padding: 6px 8px 4px 9px; border-radius: 8px; font-size: .86rem; line-height: 1.35; color: #111b21; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
+.wa-b.in { align-self: flex-start; background: #fff; border-top-left-radius: 0; }
+.wa-b.out { align-self: flex-end; background: #d9fdd3; border-top-right-radius: 0; }
+.wa-b.in::before, .wa-b.out::before { content: ""; position: absolute; top: 0; width: 8px; height: 10px; }
+.wa-b.in::before { left: -7px; background: linear-gradient(225deg, #fff 50%, transparent 50%); }
+.wa-b.out::before { right: -7px; background: linear-gradient(135deg, #d9fdd3 50%, transparent 50%); }
+.wa-b small { display: flex; justify-content: flex-end; gap: 3px; margin-top: 1px; font-size: .6rem; color: #667781; }
+.wa-in { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; background: #efeae2; }
+.wa-field { flex: 1; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: #fff; color: #8696a0; font-size: .85rem; }
+.wa-field em { flex: 1; font-style: normal; }
+.wa-mic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #00a884; color: #fff; flex: none; }
+.how2-card.sm .wa-b { font-size: .76rem; }

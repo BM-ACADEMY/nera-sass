@@ -56,22 +56,34 @@ function FollowArt() {
   const shown = Math.min(FOLLOW.length, Math.floor(s / 3) + 1)
   const tick = (k) => { const age = s - k * 3; return age >= 2 ? 'read' : age >= 1 ? 'dlv' : 'sent' }
   return (
-    <div className="hw-art hw-follow hw-chat" aria-hidden="true">
-      <div className="hw-chat-h"><i>P</i><div><b>Priya S</b><small>{s % 3 === 0 && FOLLOW[shown - 1]?.me ? 'Getnera sending…' : 'online'}</small></div><span className="hw-auto">Auto</span></div>
-      <div className="hw-chat-body">
+    <div className="hw-art hw-follow hw-chat wa" aria-hidden="true">
+      <div className="wa-h">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z" /></svg>
+        <i>SD</i>
+        <div><b>Smile Dental <span className="wa-v">✓</span></b><small>{s % 3 === 0 && FOLLOW[shown - 1]?.me ? 'typing…' : 'Business account'}</small></div>
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z" /></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z" /></svg>
+        <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="5" r="2" fill="currentColor" /><circle cx="12" cy="12" r="2" fill="currentColor" /><circle cx="12" cy="19" r="2" fill="currentColor" /></svg>
+      </div>
+      <div className="wa-body">
+        <span className="wa-day">Today</span>
         <AnimatePresence initial={false}>
           {FOLLOW.slice(0, shown).map((m, k) => (
-            <motion.div key={k} layout className={`hw-b ${m.me ? 'me' : 'them'}`} initial={{ opacity: 0, y: 18, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
-              {m.tag && <em>⚡ {m.tag}</em>}
+            <motion.div key={k} layout className={`wa-b ${m.me ? 'in' : 'out'}`} initial={{ opacity: 0, y: 18, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
               {m.t}
-              <small>{m.time}{m.me && <span className={`tk ${tick(k)}`}>{tick(k) === 'sent' ? '✓' : '✓✓'}</span>}</small>
+              <small>{m.time.split(' ').slice(1).join(' ')}{!m.me && <span className="tk read">✓✓</span>}</small>
             </motion.div>
           ))}
         </AnimatePresence>
       </div>
+      <div className="wa-in">
+        <span className="wa-field">☺<em>Message</em>📎</span>
+        <span className="wa-mic"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z" /></svg></span>
+      </div>
     </div>
   )
 }
+
 const ART = [ConnectArt, BrainArt, TeamArt, FollowArt]
 
 const CHIPS = [['Facebook sign-in', 'Official Cloud API'], ['Price list', 'FAQs'], ['Shared inbox', 'Roles'], ['Templates', 'Reminders']]
