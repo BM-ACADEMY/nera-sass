@@ -64,6 +64,7 @@ export default function ApiKeysPage() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Key</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Rate limit</TableHead>
                 <TableHead>Last used</TableHead>
                 <TableHead>Created</TableHead>
@@ -76,6 +77,7 @@ export default function ApiKeysPage() {
                 <TableRow key={key.id} className={cn(key.revoked_at && 'text-muted-foreground')}>
                   <TableCell className="font-medium">{key.name}</TableCell>
                   <TableCell><code className="rounded bg-muted px-1.5 py-0.5 text-xs">{key.key_prefix}…</code></TableCell>
+                  <TableCell>{key.type === 'test' ? <Badge variant="muted">Test</Badge> : <Badge variant="success">Live</Badge>}</TableCell>
                   <TableCell className="tabular-nums">{key.rate_limit_per_minute} / min</TableCell>
                   <TableCell className="whitespace-nowrap">{key.last_used_at ? when(key.last_used_at) : 'Never'}</TableCell>
                   <TableCell className="whitespace-nowrap">{when(key.created_at)}</TableCell>
@@ -113,11 +115,12 @@ export default function ApiKeysPage() {
 function CreateKeyDialog({ open, onOpenChange, onCreated }) {
   const [name, setName] = useState('');
   const [rate, setRate] = useState(String(DEFAULT_RATE_LIMIT));
+  const [type, setType] = useState('live');
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState(null);
   const [saved, setSaved] = useState(false);
 
-  const reset = () => { setName(''); setRate(String(DEFAULT_RATE_LIMIT)); setCreated(null); setSaved(false); };
+  const reset = () => { setName(''); setRate(String(DEFAULT_RATE_LIMIT)); setType('live'); setCreated(null); setSaved(false); };
   // While the new key is shown, the dialog closes only through Done.
   const change = (next) => {
     if (!next && created) return;
@@ -132,7 +135,7 @@ function CreateKeyDialog({ open, onOpenChange, onCreated }) {
     if (!check.ok) return toast.error(check.reason);
     setSaving(true);
     try {
-      const result = await api.createApiKey({ name: check.name, rate_limit_per_minute: check.rate });
+      const result = await api.createApiKey({ name: check.name, rate_limit_per_minute: check.rate, type });
       setCreated(result);
       onCreated?.();
     } catch (err) {
@@ -172,6 +175,17 @@ function CreateKeyDialog({ open, onOpenChange, onCreated }) {
             <FormRow label="Name" htmlFor="key-name" hint={`For example "Shop backend". Up to ${NAME_MAX} characters.`}>
               <Input id="key-name" value={name} maxLength={NAME_MAX} autoFocus onChange={(e) => setName(e.target.value)} />
             </FormRow>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium">Type</legend>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="radio" name="key-type" value="live" className="mt-0.5 size-4" checked={type === 'live'} onChange={() => setType('live')} />
+                <span><strong>Live</strong>: sends real WhatsApp messages and counts toward your plan.</span>
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="radio" name="key-type" value="test" className="mt-0.5 size-4" checked={type === 'test'} onChange={() => setType('test')} />
+                <span><strong>Test</strong>: runs every check but sends nothing and is not counted. OTP answers include the code.</span>
+              </label>
+            </fieldset>
             <FormRow label="Rate limit (requests a minute)" htmlFor="key-rate" hint={`${MIN_RATE_LIMIT} to ${MAX_RATE_LIMIT}. Default ${DEFAULT_RATE_LIMIT}.`}>
               <Input id="key-rate" value={rate} inputMode="numeric" className="w-32" onChange={(e) => setRate(e.target.value)} />
             </FormRow>

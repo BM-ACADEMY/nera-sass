@@ -93,3 +93,31 @@ export function monthLabel(month) {
   const [y, m] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
+
+// Usage alerts (GET/PUT /api/api-keys/alerts): same defaults as
+// server/services/messagingApiAlerts.js.
+export const ALERT_DEFAULTS = Object.freeze({ threshold_80: true, threshold_100: true, email: true, whatsapp: true });
+export const ALERT_OPTIONS = [
+  { key: 'threshold_80', group: 'when', label: 'At 80% of the monthly messages' },
+  { key: 'threshold_100', group: 'when', label: 'At 100% of the monthly messages' },
+  { key: 'email', group: 'how', label: 'Email to the workspace owner' },
+  { key: 'whatsapp', group: 'how', label: 'WhatsApp to the alert number' },
+];
+
+/** The four switches as true/false, missing ones at their default. */
+export const cleanAlerts = (value) => Object.fromEntries(Object.keys(ALERT_DEFAULTS).map((k) => [k, typeof value?.[k] === 'boolean' ? value[k] : ALERT_DEFAULTS[k]]));
+
+export const alertsChanged = (saved, draft) => Object.keys(ALERT_DEFAULTS).some((k) => cleanAlerts(saved)[k] !== cleanAlerts(draft)[k]);
+
+/** The dashboard card: plan left, free OTPs left, and the bar tone. Null when there is nothing to show. */
+export function dashboardUsage(summary) {
+  if (!summary) return null;
+  const bar = usageBar(summary);
+  return {
+    sent: Number(summary.used?.total) || 0,
+    planName: summary.plan?.name || null,
+    planLeft: summary.plan ? Number(summary.messages_left) || 0 : null,
+    bar,
+    freeOtpsLeft: summary.included_otps ? Number(summary.included_otps_left) || 0 : null,
+  };
+}

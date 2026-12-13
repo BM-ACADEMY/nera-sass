@@ -13,6 +13,7 @@ import WhatsAppProfileDialog from './WhatsAppProfileDialog';
 import BusinessProfileCard from './BusinessProfileCard';
 import BillingCard from './BillingCard';
 import WorkspaceTypeCard from './WorkspaceTypeCard';
+import MessagingApiCard from './MessagingApiCard';
 import TeamCard from './TeamCard';
 import WorkspaceActivity from './WorkspaceActivity';
 import { Spinner } from '@/components/ui/spinner';
@@ -358,6 +359,8 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
 
       {/* Full app or Messaging API only */}
       <WorkspaceTypeCard tenantId={tenant.id} type={tenant.workspace_type} onChanged={load} />
+      {/* Messaging API add-on (founder only) */}
+      <MessagingApiCard tenantId={tenant.id} />
 
       {/* Activity: who did what, with filters and paging */}
       <WorkspaceActivity tenantId={tenant.id} refreshKey={refreshKey} />
