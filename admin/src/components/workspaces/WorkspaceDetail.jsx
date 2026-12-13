@@ -12,6 +12,7 @@ import EditBrandDialog from './EditBrandDialog';
 import WhatsAppProfileDialog from './WhatsAppProfileDialog';
 import BusinessProfileCard from './BusinessProfileCard';
 import BillingCard from './BillingCard';
+import MessagingApiCard from './MessagingApiCard';
 import TeamCard from './TeamCard';
 import WorkspaceActivity from './WorkspaceActivity';
 import { Spinner } from '@/components/ui/spinner';
@@ -354,6 +355,9 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
 
       {/* Plan and AI replies (staff with billing access) */}
       <BillingCard tenantId={tenant.id} />
+
+      {/* Messaging API add-on (founder only) */}
+      <MessagingApiCard tenantId={tenant.id} />
 
       {/* Activity: who did what, with filters and paging */}
       <WorkspaceActivity tenantId={tenant.id} refreshKey={refreshKey} />
