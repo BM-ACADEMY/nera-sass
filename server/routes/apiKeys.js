@@ -1,7 +1,7 @@
 /**
  * Settings > API keys: Getnera API keys of the signed-in workspace (Owner).
  *
- *   POST   /api/api-keys        create a key ({ name, rate_limit_per_minute? });
+ *   POST   /api/api-keys        create a key ({ name, rate_limit_per_minute?, type?: live|test });
  *                               the answer carries the key itself, once
  *   GET    /api/api-keys        list the workspace's keys (never the key or hash)
  *   DELETE /api/api-keys/:id    revoke a key; it stops working at once
@@ -103,7 +103,7 @@ router.get('/messages', async (req, res) => {
       if (req.query.before !== undefined) return res.status(400).json({ error: 'Use page or before, not both.' });
     }
     // Only the columns the list shows: never the full number, a code or message text.
-    const rows = await MessagingApiMessages.find(filter, { _id: 0, id: 1, api_key_id: 1, type: 1, template: 1, phone_masked: 1, status: 1, reason: 1, detail: 1, created_at: 1 })
+    const rows = await MessagingApiMessages.find(filter, { _id: 0, id: 1, api_key_id: 1, type: 1, template: 1, phone_masked: 1, status: 1, reason: 1, detail: 1, test: 1, created_at: 1 })
       .sort({ id: -1 }).skip(page ? (page - 1) * limit : 0).limit(limit + 1).lean();
     const total = page ? await MessagingApiMessages.countDocuments(filter) : undefined;
     const shown = rows.slice(0, limit);
@@ -112,7 +112,7 @@ router.get('/messages', async (req, res) => {
     return res.json({
       messages: shown.map((r) => ({
         id: r.id, time: r.created_at, type: r.type, template: r.template, phone: r.phone_masked, status: r.status,
-        reason: r.reason, reason_text: reasonText(r.reason), detail: r.detail, api_key: keyName.get(r.api_key_id) ?? null,
+        reason: r.reason, reason_text: reasonText(r.reason), detail: r.detail, test: r.test === true, api_key: keyName.get(r.api_key_id) ?? null,
       })),
       next_before: rows.length > limit ? shown[shown.length - 1].id : null,
       ...(page ? { page, limit, total } : {}),
@@ -148,24 +148,27 @@ router.post('/', writeLimit, async (req, res) => {
     if (limit === null) {
       return res.status(400).json({ error: `The rate limit must be a whole number from ${apiKeys.MIN_RATE_LIMIT} to ${apiKeys.MAX_RATE_LIMIT} requests a minute.` });
     }
+    const type = apiKeys.parseKeyType(req.body?.type);
+    if (type === null) return res.status(400).json({ error: 'type must be live or test.' });
     const active = await ApiKeys.countDocuments({ revoked_at: null });
     if (active >= apiKeys.MAX_ACTIVE_KEYS) {
       return res.status(409).json({ error: `A workspace can have at most ${apiKeys.MAX_ACTIVE_KEYS} active keys. Revoke one first.`, code: 'API_KEY_LIMIT' });
     }
 
-    const { key, keyHash, keyPrefix } = apiKeys.generateKey();
+    const { key, keyHash, keyPrefix } = apiKeys.generateKey(type);
     const row = (await ApiKeys.create({
       name,
       key_prefix: keyPrefix,
       key_hash: keyHash,
+      type,
       rate_limit_per_minute: limit,
       created_by_user_id: req.user.id,
     })).toObject();
 
     await audit.record(audit.EVENTS.API_KEY_CREATED, {
       tenantId: req.user.tenant_id, req, targetType: 'api_key', targetId: row.id,
-      summary: `Created API key "${name}" (${limit} requests a minute)`,
-      meta: { key_prefix: keyPrefix, rate_limit_per_minute: limit },
+      summary: `Created ${type === 'test' ? 'test ' : ''}API key "${name}" (${limit} requests a minute)`,
+      meta: { key_prefix: keyPrefix, rate_limit_per_minute: limit, type },
     });
 
     // The only time the key itself leaves the server.
