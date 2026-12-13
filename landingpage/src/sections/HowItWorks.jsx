@@ -165,11 +165,17 @@ function PhoneCam({ i, children }) {
   return (
     <div className="ph-scene">
       <motion.div className="ph-cam" style={{ transformOrigin: FOCUS[i] }}
-        animate={{ scale: [1, 1, 1.12, 1.12, 1], y: [0, 0, -6, -6, 0] }}
-        transition={{ duration: 8, times: [0, 0.2, 0.4, 0.8, 1], ease: [0.65, 0, 0.35, 1], repeat: Infinity }}>
+        initial={{ rotateY: -18, rotateX: 8, y: 30, opacity: 0 }}
+        animate={{ rotateY: [-14, -6, -14], rotateX: [6, 2, 6], y: [0, -10, 0], opacity: 1 }}
+        transition={{ duration: 6, ease: 'easeInOut', repeat: Infinity, opacity: { duration: 0.5 } }}>
         <div className="ph">
-          <span className="ph-island" />
-          <div className="ph-screen">{children}</div>
+          <i className="ph-btn ph-act" /><i className="ph-btn ph-vu" /><i className="ph-btn ph-vd" /><i className="ph-btn ph-pw" />
+          <div className="ph-screen">
+            <div className="ph-status"><b>9:41</b><span className="ph-island" /><span className="ph-sig"><i /><i /><i /><i /></span><span className="ph-bat"><i /></span></div>
+            {children}
+            <span className="ph-home" />
+          </div>
+          <span className="ph-glare" />
         </div>
       </motion.div>
       <div className="ph-tags">{TAGS[i].map((t, k) => (

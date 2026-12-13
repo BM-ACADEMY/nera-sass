@@ -1701,3 +1701,40 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .ph-r-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #25c26e; font-weight: 800; }
 .ph-result b { display: block; font-size: .95rem; } .ph-result small { color: rgba(255,255,255,.65); font-size: .72rem; }
 @media (max-width: 899px) { .ph-cam { margin-right: 0; } .ph-tags { display: none; } .ph-result { right: 4%; bottom: 6%; padding: 8px 12px 8px 8px; } .ph-r-ico { width: 28px; height: 28px; } }
+/* ---------- realistic phone ---------- */
+.ph-scene { perspective: 1400px; }
+.ph-cam { transform-style: preserve-3d; }
+.ph { position: relative; height: min(430px, calc(100svh - 270px)); min-height: 330px; aspect-ratio: 9 / 19.3; padding: 5px; border-radius: 46px;
+  background: linear-gradient(135deg, #8f9a94 0%, #3c4440 18%, #1a1e1c 50%, #3c4440 82%, #9aa59f 100%);
+  box-shadow: 0 0 0 1px #0a0c0b, inset 0 0 0 1px rgba(255,255,255,.25), 30px 50px 70px -30px rgba(0,0,0,.85), 0 0 60px -20px rgba(61,220,132,.25); }
+.ph::before { content: ""; position: absolute; inset: 3px; border-radius: 43px; background: #050605; }
+.ph-btn { position: absolute; width: 3px; border-radius: 2px; background: linear-gradient(90deg, #2a302d, #7d8882); }
+.ph-act { left: -3px; top: 17%; height: 4.5%; } .ph-vu { left: -3px; top: 25%; height: 9%; } .ph-vd { left: -3px; top: 36%; height: 9%; } .ph-pw { right: -3px; left: auto; top: 28%; height: 14%; }
+.ph-screen { position: relative; z-index: 1; height: 100%; margin: 3px; height: calc(100% - 6px); border-radius: 40px; padding-top: 0; background: #f4f6f5; }
+.ph-status { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 22px 0 26px; background: inherit; font-size: .68rem; color: #111; flex: none; }
+.ph-status b { font-weight: 700; }
+.ph-island { position: absolute; left: 50%; top: 9px; width: 78px; height: 22px; margin-left: -39px; border-radius: 999px; background: #000; }
+.ph-sig { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 9px; margin-left: auto; margin-right: 5px; }
+.ph-sig i { width: 2.5px; border-radius: 1px; background: #111; } .ph-sig i:nth-child(1) { height: 3px; } .ph-sig i:nth-child(2) { height: 5px; } .ph-sig i:nth-child(3) { height: 7px; } .ph-sig i:nth-child(4) { height: 9px; }
+.ph-bat { position: relative; width: 19px; height: 9px; border-radius: 3px; border: 1px solid rgba(0,0,0,.45); padding: 1px; }
+.ph-bat::after { content: ""; position: absolute; right: -3px; top: 2.5px; width: 1.5px; height: 3px; border-radius: 1px; background: rgba(0,0,0,.45); }
+.ph-bat i { display: block; width: 78%; height: 100%; border-radius: 1.5px; background: #111; }
+.ph-home { position: absolute; left: 50%; bottom: 6px; z-index: 7; width: 36%; height: 4px; margin-left: -18%; border-radius: 4px; background: rgba(0,0,0,.75); }
+.ph-glare { position: absolute; inset: 0; z-index: 8; border-radius: 46px; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 70%, rgba(255,255,255,.06) 100%); }
+/* screen contents now start under the status bar */
+.ap2, .ph-screen .hw-chat.wa { margin-top: 0 !important; padding-top: 0 !important; }
+.ph-screen .hw-chat.wa { background: #efeae2 !important; }
+.ph-screen:has(.wa) .ph-status { background: #008069; color: #fff; } .ph-screen:has(.wa) .ph-sig i, .ph-screen:has(.wa) .ph-bat i { background: #fff; } .ph-screen:has(.wa) .ph-bat { border-color: rgba(255,255,255,.7); }
+.ap2 { font-size: .72rem; padding-bottom: 14px; }
+.ap2-h { padding: 6px 10px 8px; } .ap2-h i { width: 26px; height: 26px; font-size: .7rem; } .ap2-h b { font-size: .78rem; }
+.ap2-body { padding: 8px; gap: 6px; } .ap2-card, .ap2-file, .ap2-chat { padding: 8px; }
+.ap2-sheet { padding: 8px 10px 22px; gap: 6px; } .ap2-row { padding: 7px 8px; }
+.ap2-done span { width: 44px; height: 44px; font-size: 1.2rem; } .ap2-done b { font-size: .84rem; }
+.ph-screen .wa-b { font-size: .7rem; }
+.ph-screen .wa-in { padding-bottom: 16px; }
+/* finger tap on pressed buttons */
+.ap2-btn { position: relative; }
+.ap2-btn.press::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255,255,255,.55); animation: tap .6s ease-out; }
+@keyframes tap { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+.ph-cam { margin-right: 140px; }
+@media (prefers-reduced-motion: reduce) { .ph-cam { transform: none !important; } }
