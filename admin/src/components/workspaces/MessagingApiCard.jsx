@@ -8,11 +8,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { fullDateTime } from '../../utils/time';
 
 const apiError = (err, fallback) => err.response?.data?.error || fallback;
-const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
+// Radix Select items cannot use '' as a value.
+const NO_PLAN = 'none';
 const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
 const parseNumbers = (text) => text.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
 
@@ -58,6 +60,10 @@ const MessagingApiCard = ({ tenantId }) => {
   const settings = data?.messaging_api || null;
   const usage = data?.usage || null;
   const plans = data?.api_plans || [];
+  const savedPlan = settings?.api_plan || '';
+  const savedNumbers = (settings?.approved_phone_number_ids || []).join(', ');
+  const dirty = Boolean(settings) && (plan !== savedPlan || parseNumbers(numbers).join(',') !== parseNumbers(savedNumbers).join(','));
+  const reset = () => { setPlan(savedPlan); setNumbers(savedNumbers); setError(''); };
 
   const save = async (enabled) => {
     const ids = parseNumbers(numbers);
@@ -116,17 +122,30 @@ const MessagingApiCard = ({ tenantId }) => {
               <Stat label="Included OTPs left">{`${fmt(usage.included_otps_left)} of ${fmt(usage.included_otps)}`}</Stat>
               <Stat label="Last changed">{settings.changed_at ? `${fullDateTime(settings.changed_at)}${settings.changed_by_name ? ` by ${settings.changed_by_name}` : settings.changed_by != null ? ` by user #${settings.changed_by}` : ''}` : 'Never'}</Stat>
             </dl>
-            <div className="grid gap-4 sm:grid-cols-[200px_1fr_auto] sm:items-end">
-              <FormField label="API plan" htmlFor="mapi-plan">
-                <select id="mapi-plan" className={selectClass} value={plan} disabled={saving} onChange={(e) => setPlan(e.target.value)}>
-                  <option value="">None</option>
-                  {plans.map((p) => <option key={p.code} value={p.code}>{p.name} ({fmt(p.messages_month)} a month, ₹{p.price_inr})</option>)}
-                </select>
-              </FormField>
-              <FormField label="Approved sending numbers" htmlFor="mapi-numbers" error={error} hint="WhatsApp phone number ids, separated by commas (up to 20).">
-                <Input id="mapi-numbers" value={numbers} disabled={saving} onChange={(e) => { setNumbers(e.target.value); setError(''); }} placeholder="e.g. 123456789012345" />
-              </FormField>
-              <Button size="sm" disabled={saving} onClick={() => save(settings.enabled)}>Save</Button>
+            <div className="flex flex-col gap-4 rounded-lg border bg-muted/30 p-4">
+              <div className="grid items-start gap-4 md:grid-cols-[minmax(240px,320px)_1fr]">
+                <FormField label="API plan" htmlFor="mapi-plan" hint="Monthly messages for this workspace, + GST.">
+                  <Select value={plan || NO_PLAN} disabled={saving} onValueChange={(v) => setPlan(v === NO_PLAN ? '' : v)}>
+                    <SelectTrigger id="mapi-plan" className="h-10 w-full bg-background"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_PLAN}>No plan</SelectItem>
+                      {plans.map((p) => (
+                        <SelectItem key={p.code} value={p.code}>
+                          {p.name} · {fmt(p.messages_month)} msgs · ₹{fmt(p.price_inr)}/mo
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField label="Approved sending numbers" htmlFor="mapi-numbers" error={error} hint="WhatsApp phone number ids (not the phone number), separated by commas. Up to 20.">
+                  <Input id="mapi-numbers" className="h-10 bg-background font-mono text-sm" value={numbers} disabled={saving} onChange={(e) => { setNumbers(e.target.value); setError(''); }} placeholder="e.g. 123456789012345" />
+                </FormField>
+              </div>
+              <div className="flex items-center justify-end gap-3 border-t pt-3">
+                {dirty && <span className="text-xs text-muted-foreground">Unsaved changes</span>}
+                <Button variant="outline" disabled={saving || !dirty} onClick={reset}>Cancel</Button>
+                <Button disabled={saving || !dirty} onClick={() => save(settings.enabled)}>{saving && <Spinner />} Save changes</Button>
+              </div>
             </div>
           </>
         )}
