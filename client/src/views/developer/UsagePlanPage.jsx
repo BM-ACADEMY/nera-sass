@@ -5,6 +5,7 @@ import { formatRupees } from '../settings/billingPolicy.js';
 import { Callout } from '../settings/SettingsKit.jsx';
 import { API_PLANS, EXTRA_MESSAGE_NOTE, monthLabel, usageBar } from './developerPolicy.js';
 import { LoadError, PageHeader } from './DeveloperKit.jsx';
+import UsageAlertsCard from './UsageAlertsCard.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -103,6 +104,8 @@ export default function UsagePlanPage() {
           </div>
         </Card>
       </div>
+
+      <UsageAlertsCard />
 
       <Card className="gap-4">
         <CardHeader className="block">

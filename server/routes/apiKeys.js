@@ -15,6 +15,10 @@
  *   GET /api/api-keys/usage  messages sent this India-time month against the API
  *                               plan (same as GET /api/v1/usage), and whether staff
  *                               switched the Messaging API on for the workspace
+ *   GET /api/api-keys/alerts  usage alert settings (80% / 100% of the API plan,
+ *                               email / WhatsApp; all on by default)
+ *   PUT /api/api-keys/alerts  change them ({ threshold_80, threshold_100, email, whatsapp },
+ *                               each true/false, any subset)
  *
  * Every query runs in the caller's workspace (auth + tenant-scope plugin), so
  * a key of another workspace answers 404 like one that does not exist.
@@ -25,6 +29,7 @@ const rules = require('../services/messagingApiRules');
 const { reasonText } = rules;
 const usage = require('../services/messagingApiUsage');
 const gate = require('../services/messagingApiGate');
+const usageAlerts = require('../services/messagingApiAlerts');
 const subscriptions = require('../services/billing/subscriptions');
 const { runAsSystem } = require('../services/tenantContext');
 const { auth } = require('../middleware/authMiddleware');
@@ -134,6 +139,29 @@ router.get('/usage', async (req, res) => {
       enabled: settings.enabled,
       ...rules.usageSummary({ row, month, apiPlanCode: settings.api_plan, basePlanCode: live?.plan?.code || null }),
     });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+const alertsOf = async (tenantId) => runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, id: 1, messaging_api_alerts: 1 }).lean(), 'api-keys');
+const alertsAnswer = (settings) => ({ alerts: settings, whatsapp_available: usageAlerts.whatsappEnabled() });
+
+router.get('/alerts', async (req, res) => {
+  try {
+    return res.json(alertsAnswer(usageAlerts.settingsOf(await alertsOf(req.user.tenant_id))));
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+router.put('/alerts', writeLimit, async (req, res) => {
+  try {
+    const tenantId = req.user.tenant_id;
+    const { value, error } = usageAlerts.validate(req.body, usageAlerts.settingsOf(await alertsOf(tenantId)));
+    if (error) return res.status(400).json({ error });
+    await runAsSystem(() => Tenants.updateOne({ id: tenantId }, { $set: { messaging_api_alerts: value } }), 'api-keys');
+    return res.json(alertsAnswer(value));
   } catch (error) {
     return fail(res, error);
   }

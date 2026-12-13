@@ -350,6 +350,15 @@ class LeadOSAPI {
     return this.request('/api/api-keys/usage');
   }
 
+  // { alerts: { threshold_80, threshold_100, email, whatsapp }, whatsapp_available }
+  async getApiAlerts() {
+    return this.request('/api/api-keys/alerts');
+  }
+
+  async saveApiAlerts(body) {
+    return this.put('/api/api-keys/alerts', body);
+  }
+
   // ─── TEAM (Settings > Team; the workspace comes from the session) ───
   // { users, invitations, seats: { used, limit }, can_manage }
   async getTeam() {
