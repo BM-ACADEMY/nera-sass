@@ -1491,3 +1491,6 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .price-features { align-content: start; } .mm em { font-family: var(--sans); }
 /* flow card keeps one size on every step */
 @media (min-width: 561px) { .flow2-stage { height: 360px; min-height: 0; overflow: hidden; } .flow2-stage > * { max-height: 100%; } }
+/* only the invisible copies size the stack; the live list sits on top, so mid-animation it can never push the page */
+.flow2-stack { position: relative; }
+.flow2-stack > .flow2-list:not(.flow2-ghost) { position: absolute; top: 0; left: 0; right: 0; }
