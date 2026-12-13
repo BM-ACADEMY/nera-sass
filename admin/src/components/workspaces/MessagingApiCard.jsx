@@ -122,7 +122,7 @@ const MessagingApiCard = ({ tenantId }) => {
               <Stat label="Included OTPs left">{`${fmt(usage.included_otps_left)} of ${fmt(usage.included_otps)}`}</Stat>
               <Stat label="Last changed">{settings.changed_at ? `${fullDateTime(settings.changed_at)}${settings.changed_by_name ? ` by ${settings.changed_by_name}` : settings.changed_by != null ? ` by user #${settings.changed_by}` : ''}` : 'Never'}</Stat>
             </dl>
-            <div className="flex flex-col gap-4 rounded-lg border bg-muted/30 p-4">
+            <div className="flex flex-col gap-4">
               <div className="grid items-start gap-4 md:grid-cols-[minmax(240px,320px)_1fr]">
                 <FormField label="API plan" htmlFor="mapi-plan" hint="Monthly messages for this workspace, + GST.">
                   <Select value={plan || NO_PLAN} disabled={saving} onValueChange={(v) => setPlan(v === NO_PLAN ? '' : v)}>
@@ -141,7 +141,7 @@ const MessagingApiCard = ({ tenantId }) => {
                   <Input id="mapi-numbers" className="h-10 bg-background font-mono text-sm" value={numbers} disabled={saving} onChange={(e) => { setNumbers(e.target.value); setError(''); }} placeholder="e.g. 123456789012345" />
                 </FormField>
               </div>
-              <div className="flex items-center justify-end gap-3 border-t pt-3">
+              <div className="flex items-center justify-end gap-3">
                 {dirty && <span className="text-xs text-muted-foreground">Unsaved changes</span>}
                 <Button variant="outline" disabled={saving || !dirty} onClick={reset}>Cancel</Button>
                 <Button disabled={saving || !dirty} onClick={() => save(settings.enabled)}>{saving && <Spinner />} Save changes</Button>
