@@ -35,7 +35,7 @@ const PdfIcon = () => (<svg viewBox="0 0 24 30" width="20" height="25" aria-hidd
 function Page({ title, children }) {
   return (
     <div className="ap2">
-      <div className="ap2-top"><span className="ap2-brand"><img className="ap2-logo tile" src="/logo.png" alt="" /><strong>Getnera</strong></span><span className="ap2-menu">☰</span></div>
+      <div className="ap2-top"><span className="ap2-brand"><img className="ap2-logo" src="/logo-mark.png" alt="" /><strong>Getnera</strong></span><span className="ap2-menu">☰</span></div>
       <div className="ap2-title">{title}</div>
       {children}
     </div>
