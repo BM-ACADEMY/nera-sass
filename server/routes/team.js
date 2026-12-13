@@ -19,6 +19,7 @@ const userAdmin = require('../services/userAdmin');
 const teamMembers = require('../services/teamMembers');
 const audit = require('../services/audit');
 const messagingApiGate = require('../services/messagingApiGate');
+const workspaceType = require('../services/workspaceType');
 
 const router = express.Router();
 
@@ -40,7 +41,7 @@ router.get('/tenant', async (req, res) => {
   try {
     const tenantId = req.identity.tenantId;
     const [tenant, seats, limits, subscription] = await Promise.all([
-      runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, id: 1, name: 1, status: 1, language: 1, currency: 1, tax_treatment: 1, timezone: 1, owner_user_id: 1, created_at: 1, ai_enabled: 1, messaging_api: 1 }).lean(), 'team'),
+      runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, id: 1, name: 1, status: 1, language: 1, currency: 1, tax_treatment: 1, timezone: 1, owner_user_id: 1, created_at: 1, ai_enabled: 1, messaging_api: 1, workspace_type: 1 }).lean(), 'team'),
       seatUsage(tenantId),
       billingLimits.limits(null),
       billingSubscriptions.current(),
@@ -49,7 +50,7 @@ router.get('/tenant', async (req, res) => {
     const messagingApiEnabled = messagingApiGate.isEnabled(tenant);
     if (tenant) delete tenant.messaging_api;
     return res.json({
-      tenant: tenant && { ...tenant, messaging_api_enabled: messagingApiEnabled },
+      tenant: tenant && { ...tenant, workspace_type: workspaceType.typeOf(tenant), messaging_api_enabled: messagingApiEnabled },
       lifecycle: { state: req.lifecycle.state, access: req.lifecycle.access },
       // Seats come from the plan (plus extra seats from the wallet); a
       // workspace without a plan keeps its single login.

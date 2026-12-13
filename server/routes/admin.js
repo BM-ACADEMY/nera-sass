@@ -14,6 +14,7 @@ const { sanitizeClient } = require('../services/clientSecrets');
 const { escapeRegex } = require('../db/mongo');
 const provisioning = require('../services/provisioning');
 const messagingApiGate = require('../services/messagingApiGate');
+const workspaceType = require('../services/workspaceType');
 const alerts = require('../services/alerts');
 const invitations = require('../services/invitations');
 const userAdmin = require('../services/userAdmin');
@@ -335,6 +336,27 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       if (!tenant) return res.status(404).json({ error: 'Tenant not found or not active' });
       await audit.record(audit.EVENTS.MESSAGING_API_SETTINGS_CHANGED, { tenantId: tenant.id, req, targetType: 'tenant', targetId: tenant.id, meta: { enabled: settings.enabled, numbers: settings.approved_phone_number_ids.length } });
       return res.json({ messaging_api: tenant.messaging_api });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // ── Workspace type ────────────────────────────────────────
+  // 'full' or 'api_only' (Messaging API customers). Same permission as the
+  // Messaging API switch.
+  router.put('/tenants/:id/workspace-type', permit('platform.messaging_api.manage'), async (req, res) => {
+    try {
+      const type = workspaceType.cleanType(req.body && req.body.workspace_type);
+      if (!type) return res.status(400).json({ error: "Send { workspace_type: 'full' | 'api_only' }" });
+      const before = await Tenants.findOne({ id: tenantIdParam(req), status: 'active' }, { _id: 0, id: 1, workspace_type: 1 }).lean();
+      if (!before) return res.status(404).json({ error: 'Tenant not found or not active' });
+      const tenant = await Tenants.findOneAndUpdate(
+        { id: before.id },
+        { $set: { workspace_type: type, updated_at: new Date() } },
+        { new: true, projection: { _id: 0, id: 1, workspace_type: 1 } },
+      ).lean();
+      await audit.record(audit.EVENTS.WORKSPACE_TYPE_CHANGED, { tenantId: tenant.id, req, targetType: 'tenant', targetId: tenant.id, summary: `Workspace type set to ${type}`, meta: { from: workspaceType.typeOf(before), to: type } });
+      return res.json({ workspace_type: workspaceType.typeOf(tenant) });
     } catch (error) {
       return fail(res, error);
     }
