@@ -9,6 +9,8 @@ const { requirePermission, can } = require('../../services/permissions');
 const audit = require('../../services/audit');
 const { normalizeWebsite } = require('../../utils/website');
 const embeddedSignup = require('../../services/embeddedSignup');
+const { MetaWhatsappPhoneNumbers } = require('../../models');
+const { runAsSystem } = require('../../services/tenantContext');
 
 // 409 for a number already connected to another brand or workspace.
 const sendPhoneInUse = (res, error) => res.status(409).json({ error: error.message, code: error.code });
@@ -76,6 +78,18 @@ app.post('/api/clients/:id/meta-embedded-signup/complete', auth, requirePermissi
       assertAvailable: (phoneId) => assertPhoneNumberAvailable(phoneId, { exceptClientId: existing.id }),
     });
     await Clients.updateOne({ id: existing.id }, { $set: result.update });
+    // Show the number as assigned to this workspace in the admin Meta
+    // inventory (platform rows, so outside the tenant scope). The row exists
+    // only after an inventory sync; the inventory list also falls back to the
+    // brand's phone_number_id when it does not.
+    try {
+      await runAsSystem(() => MetaWhatsappPhoneNumbers.updateOne(
+        { phone_number_id: result.update.phone_number_id },
+        { $set: { client_id: existing.id } },
+      ), 'embedded-signup');
+    } catch (err) {
+      console.error('[embedded-signup] inventory link failed', err && err.message);
+    }
     await audit.record(audit.EVENTS.WHATSAPP_CONNECTED, {
       tenantId: req.identity.tenantId, req, targetType: 'client', targetId: existing.id,
       summary: 'Connected WhatsApp with Embedded Signup',
