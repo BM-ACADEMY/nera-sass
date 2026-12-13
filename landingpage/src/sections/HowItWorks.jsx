@@ -1,4 +1,5 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { gsap, useGSAP } from '../lib/gsap'
 import { IconLink, IconBook, IconTeam, IconBell } from '../components/Icons'
 
@@ -40,6 +41,8 @@ function FollowArt() {
 }
 const ART = [ConnectArt, BrainArt, TeamArt, FollowArt]
 
+const CHIPS = [['Facebook sign-in', 'Official Cloud API'], ['Price list', 'FAQs'], ['Shared inbox', 'Roles'], ['Templates', 'Reminders']]
+
 const STEPS = [
   { icon: IconLink, title: 'Connect your WhatsApp Business number', text: 'Sign in with Facebook and link your official number through Meta. Your customers keep messaging the number they already know.' },
   { icon: IconBook, title: 'Add your price list and FAQs', text: 'Getnera uses your own information to answer common questions, so replies sound like your business.' },
@@ -49,75 +52,79 @@ const STEPS = [
 
 export default function HowItWorks() {
   const root = useRef(null)
+  const [active, setActive] = useState(0)
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
-
-      // Desktop: pin the section and scroll the cards sideways.
+      // Desktop: pin the section; scrolling moves through the four steps.
       mm.add('(min-width: 900px)', () => {
-        const rail = root.current.querySelector('.how-rail')
-        const distance = () => rail.scrollWidth - window.innerWidth + 48
-        const tween = gsap.to(rail, {
-          x: () => -distance(),
-          ease: 'none',
+        gsap.timeline({
           scrollTrigger: {
             trigger: root.current,
             start: 'top top',
-            end: () => `+=${distance()}`,
+            end: () => `+=${window.innerHeight * 2.4}`,
             pin: true,
-            scrub: 0.8,
+            scrub: true,
             invalidateOnRefresh: true,
+            onUpdate: (st) => setActive(Math.min(STEPS.length - 1, Math.floor(st.progress * STEPS.length))),
           },
         })
-        gsap.to(root.current.querySelector('.how-progress-fill'), {
-          scaleX: 1,
-          ease: 'none',
-          scrollTrigger: { trigger: root.current, start: 'top top', end: () => `+=${distance()}`, scrub: true, invalidateOnRefresh: true },
-        })
-        gsap.utils.toArray(root.current.querySelectorAll('.how-card')).forEach((card) => {
-          gsap.from(card.querySelector('.how-card-inner'), {
-            rotate: 4,
-            y: 40,
-            opacity: 0.3,
-            ease: 'power2.out',
-            scrollTrigger: { trigger: card, containerAnimation: tween, start: 'left 95%', end: 'left 55%', scrub: true },
-          })
-        })
       })
-
-      // Mobile: a plain stacked list that rises in.
-      mm.add('(max-width: 899px)', () => {
-        gsap.utils.toArray(root.current.querySelectorAll('.how-card')).forEach((card) => {
-          gsap.from(card, { y: 50, opacity: 0, duration: 0.8, ease: 'power3.out', scrollTrigger: { trigger: card, start: 'top 85%' } })
-        })
-      })
-
       return () => mm.revert()
     },
     { scope: root },
   )
 
+  const st = STEPS[active]
+  const Art = ART[active]
+  const ease = [0.22, 1, 0.36, 1]
+
   return (
-    <section className="how" ref={root} aria-labelledby="how-title">
-      <div className="how-rail">
-        <div className="how-intro">
+    <section className="how how2" ref={root} aria-labelledby="how-title">
+      <div className="wrap how2-wrap">
+        <div className="how2-head">
           <p className="eyebrow"><span className="dot" /> Getting started</p>
           <h2 id="how-title">Live in an afternoon, <em>not a quarter</em>.</h2>
-          <p>Four steps from your first login to your first automated follow-up.</p>
-          <div className="how-progress"><div className="how-progress-fill" /></div>
         </div>
-        {STEPS.map(({ icon: Icon, title, text }, i) => (
-          <article key={title} className="how-card">
-            <div className="how-card-inner">
-              <span className="how-num">0{i + 1}</span>
-              <span className="how-icon"><Icon /></span>
-              {(() => { const Art = ART[i]; return <Art /> })()}
-              <h3>{title}</h3>
-              <p>{text}</p>
+
+        {/* Desktop: one step at a time, driven by scroll */}
+        <div className="how2-grid">
+          <div className="how2-left">
+            <div className="how2-dots" aria-hidden="true">
+              {STEPS.map((_, i) => <i key={i} className={i === active ? 'on' : i < active ? 'done' : ''} />)}
             </div>
-          </article>
-        ))}
+            <AnimatePresence mode="wait">
+              <motion.div key={active} className="how2-copy" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -24 }} transition={{ duration: 0.45, ease }}>
+                <p className="how2-kicker"><span>{active + 1}</span> Step {active + 1} of {STEPS.length}</p>
+                <h3>{st.title}</h3>
+                <p className="how2-text">{st.text}</p>
+                <div className="how2-chips">{CHIPS[active].map((c) => <span key={c}>{c}</span>)}</div>
+              </motion.div>
+            </AnimatePresence>
+            <a className="btn btn-green how2-cta" href="#contact">Join the waitlist →</a>
+          </div>
+          <div className="how2-card">
+            <div className="how2-bar">{STEPS.map((_, i) => <i key={i} className={i <= active ? 'on' : ''} />)}</div>
+            <AnimatePresence mode="wait">
+              <motion.div key={active} className="how2-stage" initial={{ opacity: 0, scale: 0.94, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: -16 }} transition={{ duration: 0.5, ease }}>
+                <Art />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Mobile: all four, stacked */}
+        <div className="how2-list">
+          {STEPS.map(({ title, text }, i) => { const A = ART[i]; return (
+            <motion.article key={title} className="how2-item" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.6, ease }}>
+              <p className="how2-kicker"><span>{i + 1}</span> Step {i + 1}</p>
+              <h3>{title}</h3>
+              <p className="how2-text">{text}</p>
+              <div className="how2-card sm"><div className="how2-stage"><A /></div></div>
+            </motion.article>
+          ) })}
+        </div>
       </div>
     </section>
   )
