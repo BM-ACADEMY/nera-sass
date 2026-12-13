@@ -452,6 +452,19 @@ test('Task 1A: Meta inventory, customer-owned numbers, cross-tenant uniqueness',
     assertDummyCredentialsOnly();
   });
 
+  await t.test('M20. A number connected by Embedded Signup (brand has it, no inventory link) is listed as assigned to that workspace', async () => {
+    await seedInventory([{ phone_number_id: 'p-es', display_phone_number: '919360512347' }]);
+    const { brand } = await workspace(30, { phone_number_id: 'p-es', wa_business_id: 'waba-1', whatsapp_number: '919360512347' });
+    const res = await request(app).get('/api/admin/meta/whatsapp/inventory').set(bearer(await staff('founder')));
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    const row = res.body.phone_numbers.find((p) => p.phone_number_id === 'p-es');
+    assert.strictEqual(row.client_id, brand.id);
+    assert.strictEqual(row.linked_brand.tenant_id, 30);
+    assert.strictEqual(row.linked_brand.identity_matches, true);
+    // The stored row is untouched by a read.
+    assert.strictEqual((await inventoryPhone('p-es')).client_id ?? null, null);
+  });
+
   await t.test('M19. No Meta call in this file used anything but a dummy credential', async () => {
     assert.deepStrictEqual(credentialViolations, []);
   });

@@ -59,10 +59,15 @@ function createMetaInventoryRouter({ permit, fail, syncMetaWhatsAppInventory, gr
       const tenantById = new Map(allTenants.map((t) => [t.id, t]));
       const accountNames = new Map(accounts.map((a) => [a.waba_id, a.name]));
 
+      // A number connected by the customer (Embedded Signup) is on the brand
+      // but may have no inventory link yet: treat it as assigned to that brand.
+      const brandByPhone = new Map(allBrands.filter((b) => b.phone_number_id).map((b) => [String(b.phone_number_id), b]));
       const phones = phoneRows.map((p) => {
-        const brand = brandById.get(p.client_id) || null;
+        const clientId = p.client_id ?? brandByPhone.get(String(p.phone_number_id))?.id ?? null;
+        const brand = brandById.get(clientId) || null;
         return {
           ...p,
+          client_id: clientId,
           waba_name: accountNames.get(p.waba_id) ?? null,
           linked_brand: brand ? {
             id: brand.id, name: brand.name, tenant_id: brand.tenant_id, tenant_name: tenantById.get(brand.tenant_id)?.name ?? null,
@@ -294,7 +299,8 @@ function createMetaInventoryRouter({ permit, fail, syncMetaWhatsAppInventory, gr
       if (!phone) return res.status(404).json({ error: 'Meta phone number not found in inventory' });
       const brand = phone.client_id != null
         ? await Clients.findOne({ id: phone.client_id }, { _id: 0, id: 1, tenant_id: 1, phone_number_id: 1 }).lean()
-        : null;
+        // Connected by Embedded Signup without an inventory link.
+        : await Clients.findOne({ phone_number_id: phone.phone_number_id }, { _id: 0, id: 1, tenant_id: 1, phone_number_id: 1 }).lean();
       if (brand && brand.phone_number_id === phone.phone_number_id) {
         await runAsTenant(brand.tenant_id, () => Clients.updateOne({ id: brand.id }, { $set: {
           phone_number_id: null, wa_business_id: null, whatsapp_number: null, wa_access_token_enc: null, wa_token_last4: null,
