@@ -22,7 +22,7 @@ export default function Nav({ links }) {
     >
       <div className="wrap nav-inner">
         <a className="brand" href="/" aria-label="Getnera home">
-          <Logo size={34} mark />
+          <Logo size={38} />
           <span>Getnera</span>
         </a>
         <nav className="nav-links">
