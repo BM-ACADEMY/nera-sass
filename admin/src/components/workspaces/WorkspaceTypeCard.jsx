@@ -141,7 +141,7 @@ const WorkspaceTypeCard = ({ tenantId, type, onChanged }) => {
       </CardContent>
 
       <Dialog open={Boolean(next)} onOpenChange={(o) => { if (!o) close(); }}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className={step === 'review' ? 'sm:max-w-2xl' : 'sm:max-w-sm'}>
           {step === 'review' && next && (
             <>
               <DialogHeader>
