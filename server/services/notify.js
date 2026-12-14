@@ -296,8 +296,30 @@ function customerAlertEmail({ to, ownerName, workspaceName, title, lines, path: 
   return send({ to, subject: title, text: `${body.join('\n\n')}\n\n${url}\n`, html: layout(title, body, { url, label: 'Open your panel' }) });
 }
 
+/**
+ * Messaging API usage notice to a workspace owner: this India-time month's
+ * messages reached 80 or 100 percent of the API plan. Plain numbers and a link
+ * to Developer > Usage & Plan.
+ */
+function apiUsageAlertEmail({ to, name, workspaceName, threshold, used, limit, planName }) {
+  const where = workspaceName || productName();
+  const title = threshold >= 100
+    ? `${where}: Messaging API plan used up this month`
+    : `${where}: Messaging API at ${threshold}% of this month's plan`;
+  const lines = [
+    `Hi ${name || 'there'},`,
+    `Your workspace has sent ${used} of the ${limit} messages in the ${planName || 'Messaging API'} plan this month (India time).`,
+    threshold >= 100
+      ? 'The plan for this month is used up. Check Usage & Plan and contact us if you need a bigger plan.'
+      : 'Check Usage & Plan to see what is sending, or contact us if you need a bigger plan.',
+  ];
+  const url = `${appUrl()}/developer/usage`;
+  return send({ to, subject: title, text: `${lines.join('\n\n')}\n\n${url}\n`, html: layout(title, lines, { url, label: 'Open Usage & Plan' }) });
+}
+
 module.exports = {
   send,
+  apiUsageAlertEmail,
   customerAlertEmail,
   qualityAlertEmail,
   billingAlertEmail,

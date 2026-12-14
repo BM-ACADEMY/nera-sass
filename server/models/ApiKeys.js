@@ -10,6 +10,9 @@ module.exports = defineModel('api_keys', {
   name: { type: String },
   key_prefix: { type: String },
   key_hash: { type: String },
+  // live | test. A test key (gnr_test_) runs every check but never calls Meta,
+  // never counts usage or per-number limits. Rows without it are live.
+  type: { type: String, default: 'live' },
   // Requests a minute this key may make; each key has its own limit.
   rate_limit_per_minute: { type: Number, default: 60 },
   created_by_user_id: { type: Number, default: null },

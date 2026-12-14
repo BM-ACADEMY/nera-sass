@@ -25,6 +25,13 @@ module.exports = defineModel('tenants', {
   alerts_whatsapp: { type: Mixed, default: null },
   // Messaging API switch (services/messagingApiGate.js): off unless staff turn it on.
   messaging_api: { type: Mixed, default: null },
+  // 'full' or 'api_only' (services/workspaceType.js); missing means full.
+  workspace_type: { type: String, enum: ['full', 'api_only'], default: 'full' },
+  // Messaging API usage alerts (services/messagingApiAlerts.js): settings, and
+  // the India-time month (YYYY-MM) each threshold was last alerted in.
+  messaging_api_alerts: { type: Mixed, default: null },
+  messaging_api_alert_80_month: { type: String, default: null },
+  messaging_api_alert_100_month: { type: String, default: null },
   // Staff send pause: the workspace still signs in and reads its data, but no
   // WhatsApp message of any kind is sent until staff resume it.
   sending_paused: { type: Boolean, default: false },

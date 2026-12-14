@@ -6,6 +6,8 @@ import { Separator } from '@/components/ui/separator';
 import { C } from '../../constants/theme.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { mySections, hasSection } from '../../views/settings/teamPolicy.js';
+import { useApiOnly } from '../../views/developer/ApiOnlyContext.js';
+import { API_ONLY_PATHS } from '../../views/developer/workspaceTypePolicy.js';
 
 // Optional product label next to the page title (build setting); nothing is
 // shown when it is not set.
@@ -45,13 +47,25 @@ const SEARCH_PAGES = [
   { path: '/brain', section: 'ai_brain', label: 'AI Brain', desc: 'Configure AI assistant behavior' },
   { path: '/reports', section: 'reports', label: 'Reports', desc: 'Detailed analytics and performance' },
   { path: '/settings', label: 'Settings', desc: 'Profile, workspace, brand profile and security' },
-  { path: '/billing', notStaff: true, label: 'Billing', desc: 'Plan, usage, wallet and invoices' },
+  { path: '/billing', notStaff: true, fullApp: true, label: 'Billing', desc: 'Plan, usage, wallet and invoices' },
+  { path: '/team', label: 'Team', desc: 'Who can sign in to this workspace' },
+  { path: '/developer/api-keys', owner: true, apiOnly: true, label: 'API Keys', desc: 'Create and revoke Messaging API keys' },
+  { path: '/developer/delivery-log', owner: true, apiOnly: true, label: 'Delivery Log', desc: 'Every OTP and notification sent through the API' },
+  { path: '/developer/usage', owner: true, apiOnly: true, label: 'Usage & Plan', desc: 'API plan, this month\'s usage and alerts' },
+  { path: '/developer/docs', apiOnly: true, label: 'API Docs', desc: 'Endpoints, code examples and errors' },
 ];
+
+// API only workspaces: only their own pages (Settings stays); full app
+// workspaces: the API pages are left out of search.
+const inWorkspace = (p, apiOnly) => (apiOnly
+  ? !p.fullApp && (p.path === '/settings' || API_ONLY_PATHS.some((base) => p.path === base || p.path.startsWith(`${base}/`)))
+  : !p.apiOnly);
 
 export const Header = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const apiOnly = useApiOnly();
   const activePath = location.pathname.split('/')[1] || 'dashboard';
   const activeLabel = LABELS[activePath] || 'Dashboard';
 
@@ -89,7 +103,7 @@ export const Header = () => {
   }, [searchOpen]);
 
   const sections = mySections(user);
-  const filteredPages = SEARCH_PAGES.filter((p) => hasSection(sections, p.section) && (!p.owner || user?.role === 'owner') && (!p.notStaff || user?.role !== 'staff')).filter(p => 
+  const filteredPages = SEARCH_PAGES.filter((p) => inWorkspace(p, apiOnly) && hasSection(sections, p.section) && (!p.owner || user?.role === 'owner') && (!p.notStaff || user?.role !== 'staff')).filter(p => 
     p.label.toLowerCase().includes(searchQuery.toLowerCase()) || 
     p.desc.toLowerCase().includes(searchQuery.toLowerCase())
   );

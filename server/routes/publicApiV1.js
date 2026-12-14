@@ -23,7 +23,7 @@ router.use(apiKeyAuth);
 
 router.get('/account', (req, res) => res.json({
   account: { id: req.tenant.id, name: req.tenant.name },
-  api_key: { id: req.apiKey.id, name: req.apiKey.name, rate_limit_per_minute: req.apiKey.rate_limit_per_minute },
+  api_key: { id: req.apiKey.id, name: req.apiKey.name, type: req.apiKey.type, rate_limit_per_minute: req.apiKey.rate_limit_per_minute },
 }));
 
 // Everything below (OTP, notifications) needs the workspace switched on by staff.

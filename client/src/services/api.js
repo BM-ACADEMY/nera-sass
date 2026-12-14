@@ -326,6 +326,39 @@ class LeadOSAPI {
     return this.request('/api/tenant');
   }
 
+  // ─── DEVELOPER (Messaging API keys, delivery log, usage; Owners) ───
+  // Full '/api/...' paths: '/api-keys' alone would skip the '/api' prefix.
+  async getApiKeys() {
+    return this.request('/api/api-keys');
+  }
+
+  // { name, rate_limit_per_minute } -> { key (shown once), api_key, message }
+  async createApiKey(body) {
+    return this.post('/api/api-keys', body);
+  }
+
+  async revokeApiKey(id) {
+    return this.delete(`/api/api-keys/${encodeURIComponent(id)}`);
+  }
+
+  // query from developerPolicy.logQuery -> { messages, page, limit, total, next_before }
+  async getApiMessages(query = '') {
+    return this.request(`/api/api-keys/messages${query}`);
+  }
+
+  async getApiUsage() {
+    return this.request('/api/api-keys/usage');
+  }
+
+  // { alerts: { threshold_80, threshold_100, email, whatsapp }, whatsapp_available }
+  async getApiAlerts() {
+    return this.request('/api/api-keys/alerts');
+  }
+
+  async saveApiAlerts(body) {
+    return this.put('/api/api-keys/alerts', body);
+  }
+
   // ─── TEAM (Settings > Team; the workspace comes from the session) ───
   // { users, invitations, seats: { used, limit }, can_manage }
   async getTeam() {
