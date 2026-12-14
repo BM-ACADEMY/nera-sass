@@ -17,6 +17,7 @@ export default function Footer() {
             <a href="/privacy-policy">Privacy Policy</a>
             <a href="/data-deletion">Data deletion</a>
             <a href="/terms">Terms of Service</a>
+            <a href="/developers">API docs</a>
             <a href="https://afraventures.in">afraventures.in</a>
           </div>
           <div className="footer-links">
