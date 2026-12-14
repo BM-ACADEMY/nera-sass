@@ -8,6 +8,7 @@ import { api } from '../../services/api.js';
 import { roleLabel } from '../../views/settings/settingsPolicy.js';
 import { canSeeTeam, menuSections, mySections, hasSection } from '../../views/settings/teamPolicy.js';
 import { canSeeDeveloper } from '../../views/developer/developerPolicy.js';
+import { readCachedApiOnly } from '../../views/developer/ApiOnlyContext.js';
 import { isApiOnly, menuForWorkspace } from '../../views/developer/workspaceTypePolicy.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -89,7 +90,11 @@ const AppSidebar = ({ onLogout }) => {
       }))
       .catch(() => { askedFor.current = null; });
   }, [accessKey, location.pathname, user]);
-  const access = permissions || { view_team: false, manage_whatsapp: user?.role === 'owner', developer: false, sections: mySections(user) };
+  // Until the server answers, use the last known workspace type; if there is
+  // none, show no menu rather than the full app's menu for a moment.
+  const cachedApiOnly = readCachedApiOnly(user?.tenant_id);
+  const access = permissions || { view_team: false, manage_whatsapp: user?.role === 'owner', developer: false, api_only: Boolean(cachedApiOnly), sections: mySections(user) };
+  const menuKnown = Boolean(permissions) || cachedApiOnly !== null;
   const canTasks = hasSection(access.sections, 'sales_tasks');
 
   useEffect(() => {
@@ -139,7 +144,7 @@ const AppSidebar = ({ onLogout }) => {
       </SidebarHeader>
 
       <SidebarContent>
-        {menuForWorkspace(menuSections(SECTIONS, access), Boolean(access.api_only)).map((section) => (
+        {menuKnown && menuForWorkspace(menuSections(SECTIONS, access), Boolean(access.api_only)).map((section) => (
           <SidebarGroup key={section.label}>
             <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
             <SidebarGroupContent>
