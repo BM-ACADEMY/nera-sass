@@ -85,7 +85,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   const router = express.Router();
 
   router.get('/me', (req, res) => res.json({ user: req.user, permissions: Object.fromEntries(
-    ['platform.tenants.view', 'platform.tenants.manage', 'platform.tenants.export', 'platform.tenants.delete', 'platform.tenants.create', 'platform.users.manage', 'platform.staff.manage', 'platform.audit.view', 'platform.meta', 'platform.meta.admin', 'platform.inbox', 'platform.billing.view', 'platform.billing.manage']
+    ['platform.tenants.view', 'platform.tenants.manage', 'platform.tenants.export', 'platform.tenants.delete', 'platform.tenants.create', 'platform.users.manage', 'platform.staff.manage', 'platform.audit.view', 'platform.meta', 'platform.meta.admin', 'platform.inbox', 'platform.billing.view', 'platform.billing.manage', 'platform.openrouter.view']
       .map((p) => [p, can(req.identity, p)]),
   ) }));
 
@@ -913,6 +913,17 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   });
 
   // ── Founder Reports ───────────────────────────────────────
+  router.get('/usages/openrouter', permit('platform.openrouter.view'), async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const days = Number(req.query.days ?? 30);
+    if (![1, 7, 30, 90].includes(days)) return res.status(400).json({ error: 'Invalid reporting period' });
+    try {
+      return res.json(await require('../services/openRouterUsage').snapshot(days));
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
   router.get('/reports/founder-dashboard', permit('platform.tenants.view'), async (req, res) => {
     try {
       const [totalWorkspaces, totalUsers, totalLeads, wf06Logs] = await Promise.all([
