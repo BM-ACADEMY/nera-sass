@@ -1,0 +1,11 @@
+.pricing .section-head { margin-bottom: 36px; }
+.otp-offer { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:28px 32px; margin:0 0 48px; background:#e6f6eb; border:1px solid #b7dfc6; border-radius:var(--radius); color:#102b1f; }
+.otp-offer .eyebrow { margin:0 0 8px; }
+.otp-offer h3 { font-size:clamp(1.5rem,3vw,2.2rem); margin:0; letter-spacing:-.04em; }
+.otp-offer p:not(.eyebrow) { margin:8px 0; max-width:72ch; }
+.otp-offer .btn { flex:none; }
+.plan-terms, .launch-terms, .plan-discount { margin:0; line-height:1.5; }
+.plan-terms strong { display:block; font-size:2rem; letter-spacing:-.04em; line-height:1.2; }
+.launch-terms, .plan-discount { padding:14px; border-radius:14px; background:#e6f6eb; color:#103629; font-size:.94rem; }
+@media (max-width:800px) { .otp-offer { flex-direction:column; align-items:flex-start; padding:22px; } }
+.pricing .section-head h2 { text-wrap: balance; }
