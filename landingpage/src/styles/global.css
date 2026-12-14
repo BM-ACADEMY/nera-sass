@@ -2013,3 +2013,11 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
   .ms-card { grid-template-columns: 1fr; gap: 22px; padding: 26px 22px; top: calc(80px + var(--i) * 12px); min-height: 0; }
   .ms-demo { padding: 12px; } .ms-copy h3 { font-size: 1.3rem; }
 }
+.ms-card { transform-origin: 50% 0; will-change: transform; }
+.ms-shade { position: absolute; inset: 0; border-radius: inherit; background: #0d1b14; pointer-events: none; }
+.ld-win { position: relative; flex: 1; overflow: hidden; }
+.ld-list { display: flex; flex-direction: column; }
+.ld-row { height: 40px; box-sizing: border-box; }
+.ld-row:not(.fresh) { background: transparent; }
+.ld-row.fresh { animation: ldfresh 1.8s ease-out; }
+@keyframes ldfresh { 0%, 40% { background: #eaf3ff; } 100% { background: transparent; } }

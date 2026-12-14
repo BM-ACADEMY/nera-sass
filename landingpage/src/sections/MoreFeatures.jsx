@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion'
 import { IconBell, IconBook, IconLink, IconTag, IconLayers, IconTeam } from '../components/Icons'
 
 function useTick(n, ms) {
@@ -74,13 +74,14 @@ const CSV = () => <svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 2h
 const SRCI = { fb: FB, ig: IG, csv: CSV }
 const LEADS = [['Meena R', '98421 xxxxx', 'fb', 'New'], ['Arjun P', '90030 xxxxx', 'ig', 'New'], ['Divya S', '97890 xxxxx', 'csv', 'Contacted'], ['Hari K', '99620 xxxxx', 'fb', 'New'], ['Lakshmi N', '81480 xxxxx', 'ig', 'Hot'], ['Vijay T', '94440 xxxxx', 'csv', 'New']]
 function Src() {
-  const t = useTick(600, 1500)
-  const rows = [0, 1, 2].map((k) => ({ id: t - k, l: LEADS[((t - k) % 6 + 6) % 6] }))
+  const t = useTick(600, 1800)
+  const rows = [0, 1, 2, 3].map((k) => ({ id: t - k, l: LEADS[((t - k) % 6 + 6) % 6] }))
   return (<Win title="Leads" right={<small className="mw-sub">{128 + t} leads</small>}>
     <div className="ld-head"><span>Name</span><span>Source</span><span>Stage</span></div>
-    <AnimatePresence initial={false} mode="popLayout">{rows.map(({ id, l: [n, ph, c, st] }, k) => { const I = SRCI[c]; return (
-      <motion.div key={id} layout className={`ld-row ${k === 0 ? 'fresh' : ''}`} initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease }}>
-        <span><b>{n}</b><small>{ph}</small></span><span><I /></span><span><em className={`ld-st ${st}`}>{st}</em></span></motion.div>) })}</AnimatePresence>
+    <div className="ld-win"><motion.div key={t} className="ld-list" initial={{ y: -40 }} animate={{ y: 0 }} transition={{ duration: 0.6, ease }}>
+      {rows.map(({ id, l: [n, ph, c, st] }, k) => { const I = SRCI[c]; return (
+        <div key={id} className={`ld-row ${k === 0 ? 'fresh' : ''}`}><span><b>{n}</b><small>{ph}</small></span><span><I /></span><span><em className={`ld-st ${st}`}>{st}</em></span></div>) })}
+    </motion.div></div>
   </Win>)
 }
 
@@ -122,7 +123,28 @@ const ITEMS = [
   { icon: IconLayers, title: 'Reports', text: 'See how many leads came in, how many became customers and the revenue they brought, day by day.' },
 ]
 
+function StackCard({ it: { icon: Icon, title, text }, i, p }) {
+  const n = ITEMS.length; const Mini = MINI[i]
+  const start = i / n
+  const scale = useTransform(p, [start, 1], [1, 1 - (n - 1 - i) * 0.035])
+  const dim = useTransform(p, [start, start + 1 / n, 1], [0, 0.04, 0.04 + (n - 1 - i) * 0.03])
+  return (
+    <motion.article className={`more-card ms-card mc-${i}`} style={{ '--i': i, scale }}>
+      <div className="ms-copy">
+        <span className="ms-num">0{i + 1} / 0{n}</span>
+        <span className="more-ico"><Icon width={22} height={22} /></span>
+        <h3>{title}</h3>
+        <p>{text}</p>
+      </div>
+      <div className="ms-demo"><Mini /></div>
+      {i < n - 1 && <motion.i className="ms-shade" style={{ opacity: dim }} />}
+    </motion.article>
+  )
+}
+
 export default function MoreFeatures() {
+  const stackRef = useRef(null)
+  const { scrollYProgress } = useScroll({ target: stackRef, offset: ['start 110px', 'end end'] })
   return (
     <section className="more">
       <div className="wrap">
@@ -130,18 +152,8 @@ export default function MoreFeatures() {
           <p className="eyebrow"><span className="dot" /> And there is more</p>
           <h2>One place for every WhatsApp customer, <em>from first message to repeat order</em>.</h2>
         </div>
-        <div className="more-grid more-stack">
-          {ITEMS.map(({ icon: Icon, title, text }, i) => { const Mini = MINI[i]; return (
-            <article key={title} className={`more-card ms-card mc-${i}`} style={{ '--i': i }}>
-              <div className="ms-copy">
-                <span className="ms-num">0{i + 1} / 06</span>
-                <span className="more-ico"><Icon width={22} height={22} /></span>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </div>
-              <div className="ms-demo"><Mini /></div>
-            </article>
-          ) })}
+        <div className="more-grid more-stack" ref={stackRef}>
+          {ITEMS.map((it, i) => <StackCard key={it.title} it={it} i={i} p={scrollYProgress} />)}
         </div>
       </div>
     </section>
