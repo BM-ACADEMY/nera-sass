@@ -38,7 +38,7 @@ import { SetPasswordPage } from './views/auth/SetPasswordPage.jsx';
 import { ChangePasswordRequired } from './views/auth/ChangePasswordRequired.jsx';
 import { api } from './services/api.js';
 import { isApiOnly, hiddenForWorkspace } from './views/developer/workspaceTypePolicy.js';
-import { ApiOnlyContext, readCachedApiOnly, writeCachedApiOnly } from './views/developer/ApiOnlyContext.js';
+import { ApiOnlyContext } from './views/developer/ApiOnlyContext.js';
 import ApiOnlyDashboard from './views/developer/ApiOnlyDashboard.jsx';
 
 
@@ -102,18 +102,21 @@ function WorkspaceTypeGuard({ apiOnly, user, children }) {
 
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
-  // null until the workspace type is known: the pages wait instead of showing
-  // the full app's dashboard for a moment in an API only workspace.
-  const [apiOnly, setApiOnly] = useState(() => readCachedApiOnly(user?.tenant_id));
+  const [workspace, setWorkspace] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    let active = true;
     api.getTenant()
       .then((data) => {
-        const v = isApiOnly(data);
-        writeCachedApiOnly(user?.tenant_id, v);
-        setApiOnly(v);
+        if (!['full', 'api_only'].includes(data?.tenant?.workspace_type)) {
+          throw new Error('Missing workspace type');
+        }
+        if (active) setWorkspace(data);
       })
-      .catch(() => setApiOnly((v) => (v === null ? false : v)));
-  }, [user?.tenant_id]);
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
 
   // Keep the displayed name and role in step with the server (display only;
   // the server checks the role on every request).
@@ -121,6 +124,24 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
     api.getMe().then(syncCurrentUser).catch(() => {});
   }, []);
 
+  // Mount navigation and routes together from the same tenant response.
+  if (!workspace) {
+    return (
+      <div className="flex h-svh items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
+        {failed ? (
+          <>
+            Could not load your workspace.
+            <button className="text-primary underline" onClick={() => {
+              setFailed(false);
+              setAttempt((value) => value + 1);
+            }}>Retry</button>
+            <button onClick={logout}>Sign out</button>
+          </>
+        ) : 'Loading workspace...'}
+      </div>
+    );
+  }
+  const apiOnly = isApiOnly(workspace);
   const handleLeadClick = (lead) => {
     navigate('/inbox', { state: { leadId: lead.id } });
   };
@@ -129,15 +150,12 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       <style>{STYLE}</style>
       <Toaster position="top-right" containerStyle={{ zIndex: 999999 }} toastOptions={{ style: { background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155' } }} />
       {/* Same shell as the admin panel: shadcn sidebar + inset with a sticky top bar. */}
-      <ApiOnlyContext.Provider value={Boolean(apiOnly)}>
+      <ApiOnlyContext.Provider value={apiOnly}>
       <SidebarProvider className="h-svh overflow-hidden">
-        <AppSidebar onLogout={logout} />
+        <AppSidebar workspace={workspace} onLogout={logout} />
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
           <div className="min-h-0 flex-1 overflow-y-auto bg-background">
-            {apiOnly === null ? (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading…</div>
-            ) : (
             <WorkspaceTypeGuard apiOnly={apiOnly} user={user}>
             <Routes>
               {/* Only the pages in the sidebar (and Settings and Billing in the profile menu).
@@ -172,7 +190,6 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
             </WorkspaceTypeGuard>
-            )}
           </div>
         </SidebarInset>
       </SidebarProvider>
@@ -248,6 +265,7 @@ export default function App() {
                 <ChangePasswordRequired user={user} onSignOut={logout} />
               ) : user ? (
                 <AppLayout
+                  key={JSON.stringify([user.tenant_id, user.id, user.role, user.sections])}
                   user={user}
                   logout={logout}
                   leadRefresh={leadRefresh}

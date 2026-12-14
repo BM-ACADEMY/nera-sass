@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { io as socketIO } from 'socket.io-client';
 import { FiGrid, FiUsers, FiCheckSquare, FiSmartphone, FiFileText, FiSend, FiCpu, FiBarChart2, FiSettings, FiCalendar, FiPackage, FiLogOut, FiMoreVertical, FiCreditCard, FiMonitor, FiUserPlus, FiKey, FiList, FiActivity, FiBookOpen } from 'react-icons/fi';
@@ -8,8 +8,8 @@ import { api } from '../../services/api.js';
 import { roleLabel } from '../../views/settings/settingsPolicy.js';
 import { canSeeTeam, menuSections, mySections, hasSection } from '../../views/settings/teamPolicy.js';
 import { canSeeDeveloper } from '../../views/developer/developerPolicy.js';
-import { readCachedApiOnly } from '../../views/developer/ApiOnlyContext.js';
-import { isApiOnly, menuForWorkspace } from '../../views/developer/workspaceTypePolicy.js';
+import { useApiOnly } from '../../views/developer/ApiOnlyContext.js';
+import { menuForWorkspace } from '../../views/developer/workspaceTypePolicy.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
@@ -64,38 +64,20 @@ export const SECTIONS = [
   },
 ];
 
-const AppSidebar = ({ onLogout }) => {
+const AppSidebar = ({ onLogout, workspace }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
   const { isMobile, setOpenMobile } = useSidebar();
   const [taskUnread, setTaskUnread] = useState(0);
-  const [permissions, setPermissions] = useState(null);
-
-  // The server's permission flags and sections decide the gated items. Asked
-  // once per role and sections; a failed request is tried again on the next
-  // page change. Until it answers, the signed-in user's own sections are used.
-  const askedFor = useRef(null);
-  const accessKey = `${user?.role}|${(user?.sections || []).join(',')}`;
-  useEffect(() => {
-    if (askedFor.current === accessKey) return;
-    askedFor.current = accessKey;
-    api.getTenant()
-      .then((data) => setPermissions({
-        view_team: canSeeTeam(data.permissions),
-        manage_whatsapp: Boolean(data.permissions?.manage_whatsapp),
-        developer: canSeeDeveloper(data),
-        api_only: isApiOnly(data),
-        sections: Array.isArray(data.sections) ? data.sections : mySections(user),
-      }))
-      .catch(() => { askedFor.current = null; });
-  }, [accessKey, location.pathname, user]);
-  // Until the server answers, use the last known workspace type; if there is
-  // none, show no menu rather than the full app's menu for a moment.
-  const cachedApiOnly = readCachedApiOnly(user?.tenant_id);
-  const access = permissions || { view_team: false, manage_whatsapp: user?.role === 'owner', developer: false, api_only: Boolean(cachedApiOnly), sections: mySections(user) };
-  const menuKnown = Boolean(permissions) || cachedApiOnly !== null;
-  const canTasks = hasSection(access.sections, 'sales_tasks');
+  const apiOnly = useApiOnly();
+  const access = {
+    view_team: canSeeTeam(workspace.permissions),
+    manage_whatsapp: Boolean(workspace.permissions?.manage_whatsapp),
+    developer: canSeeDeveloper(workspace),
+    sections: Array.isArray(workspace.sections) ? workspace.sections : mySections(user),
+  };
+  const canTasks = !apiOnly && hasSection(access.sections, 'sales_tasks');
 
   useEffect(() => {
     if (!canTasks) return undefined;
@@ -144,7 +126,7 @@ const AppSidebar = ({ onLogout }) => {
       </SidebarHeader>
 
       <SidebarContent>
-        {menuKnown && menuForWorkspace(menuSections(SECTIONS, access), Boolean(access.api_only)).map((section) => (
+        {menuForWorkspace(menuSections(SECTIONS, access), apiOnly).map((section) => (
           <SidebarGroup key={section.label}>
             <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -200,7 +182,7 @@ const AppSidebar = ({ onLogout }) => {
                 <DropdownMenuItem onSelect={() => go('/settings')}><FiSettings /> Settings</DropdownMenuItem>
                 {/* Billing is for Owners and Admins (Admins can look, only Owners pay). */}
                 {/* API only workspaces: their plan is on Developer → Usage & Plan. */}
-                {user?.role !== 'staff' && !access.api_only && <DropdownMenuItem onSelect={() => go('/billing')}><FiCreditCard /> Billing</DropdownMenuItem>}
+                {user?.role !== 'staff' && !apiOnly && <DropdownMenuItem onSelect={() => go('/billing')}><FiCreditCard /> Billing</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => go('/account/sessions')}><FiMonitor /> My sessions</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={onLogout}><FiLogOut /> Log out</DropdownMenuItem>
