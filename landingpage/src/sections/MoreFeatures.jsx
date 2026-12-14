@@ -78,7 +78,7 @@ function Src() {
   const rows = [0, 1, 2].map((k) => ({ id: t - k, l: LEADS[((t - k) % 6 + 6) % 6] }))
   return (<Win title="Leads" right={<small className="mw-sub">{128 + t} leads</small>}>
     <div className="ld-head"><span>Name</span><span>Source</span><span>Stage</span></div>
-    <AnimatePresence initial={false}>{rows.map(({ id, l: [n, ph, c, st] }, k) => { const I = SRCI[c]; return (
+    <AnimatePresence initial={false} mode="popLayout">{rows.map(({ id, l: [n, ph, c, st] }, k) => { const I = SRCI[c]; return (
       <motion.div key={id} layout className={`ld-row ${k === 0 ? 'fresh' : ''}`} initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease }}>
         <span><b>{n}</b><small>{ph}</small></span><span><I /></span><span><em className={`ld-st ${st}`}>{st}</em></span></motion.div>) })}</AnimatePresence>
   </Win>)
@@ -130,16 +130,17 @@ export default function MoreFeatures() {
           <p className="eyebrow"><span className="dot" /> And there is more</p>
           <h2>One place for every WhatsApp customer, <em>from first message to repeat order</em>.</h2>
         </div>
-        <div className="more-grid">
+        <div className="more-grid more-stack">
           {ITEMS.map(({ icon: Icon, title, text }, i) => { const Mini = MINI[i]; return (
-            <motion.article key={title} className={`more-card mc-${i}`}
-              initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }}
-              transition={{ delay: (i % 3) * 0.1, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
-              <span className="more-ico"><Icon width={20} height={20} /></span>
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <Mini />
-            </motion.article>
+            <article key={title} className={`more-card ms-card mc-${i}`} style={{ '--i': i }}>
+              <div className="ms-copy">
+                <span className="ms-num">0{i + 1} / 06</span>
+                <span className="more-ico"><Icon width={22} height={22} /></span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </div>
+              <div className="ms-demo"><Mini /></div>
+            </article>
           ) })}
         </div>
       </div>
