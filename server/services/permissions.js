@@ -106,6 +106,7 @@ const STAFF_PERMISSIONS = {
   // The platform's own WhatsApp inbox (admin panel WhatsApp Chat).
   'platform.inbox': ['founder', 'ops'],
   'platform.reports': ['founder', 'ops'],
+  'platform.openrouter.view': ['founder'],
   'platform.audit.view': ['founder', 'ops'],
   'platform.modules': ['founder', 'ops'],
   // Price list and per-workspace billing: viewing for all staff, changing
