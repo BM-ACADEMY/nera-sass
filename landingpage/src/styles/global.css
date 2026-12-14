@@ -1873,3 +1873,43 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
   .dv-nav { position: static; display: flex; overflow-x: auto; }
   .dv-nav a { white-space: nowrap; }
 }
+
+/* ---------- more features: real looping demos ---------- */
+.mm2 { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 7px; height: 92px; min-height: 0; overflow: hidden; justify-content: center; }
+.mm2 .mm-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+.mm-camp2 small { margin-left: auto; color: var(--muted); }
+.mm-status { font-weight: 800; color: var(--muted); font-size: 0.7rem; } .mm-status.live { color: var(--mc); } .mm-status.done { color: var(--ink); }
+.mm-track { height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--mc) 15%, transparent); overflow: hidden; }
+.mm-track i { display: block; height: 100%; background: var(--mc); border-radius: 6px; }
+.mm-chat { display: flex; flex-direction: column; gap: 5px; }
+.mm-chat span { max-width: 80%; padding: 5px 9px; border-radius: 10px; font-weight: 600; }
+.mm-chat .in { background: #fff; color: var(--ink); align-self: flex-start; box-shadow: 0 4px 10px -8px rgba(0,0,0,.4); }
+.mm-chat .out { background: var(--mc); color: #fff; align-self: flex-end; }
+.mm-ev { display: flex; gap: 10px; align-items: center; }
+.mm-ev > span:last-child { display: flex; flex-direction: column; } .mm-ev small { color: var(--mc); font-weight: 600; }
+.mm-kb { flex-wrap: wrap !important; gap: 6px !important; }
+.mm-kb span { padding: 3px 9px; border-radius: 999px; background: #fff; border: 1px dashed color-mix(in srgb, var(--mc) 35%, transparent); color: var(--muted); transition: all .35s; }
+.mm-kb span.on { border-style: solid; border-color: var(--mc); color: var(--mc); font-weight: 700; background: color-mix(in srgb, var(--mc) 8%, #fff); }
+.mm-brain2 em { font-style: normal; font-weight: 700; color: var(--mc); }
+.mm-src2 { flex-direction: row; align-items: center; gap: 8px; }
+.mm-srcs { display: flex; flex-direction: column; gap: 4px; }
+.mm-srcs span { padding: 2px 8px; border-radius: 6px; color: #fff; font-weight: 700; font-size: 0.66rem; transition: transform .3s, box-shadow .3s; }
+.mm-srcs span.ping { transform: translateX(4px); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mc) 25%, transparent); }
+.mm-srcs .fb, .mm-lane .fb { background: #1877f2; } .mm-srcs .ig, .mm-lane .ig { background: linear-gradient(45deg, #f58529, #dd2a7b, #8134af); } .mm-srcs .csv, .mm-lane .csv { background: #475569; }
+.mm-lane { position: relative; flex: 1; height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--mc) 40%, transparent) 0 5px, transparent 5px 9px); }
+.mm-lane i { position: absolute; left: 0; top: -5px; width: 12px; height: 12px; border-radius: 4px; }
+.mm-leads { display: flex; flex-direction: column; align-items: center; padding: 6px 12px; border-radius: 10px; background: #fff; box-shadow: 0 6px 14px -10px rgba(0,0,0,.4); }
+.mm-leads em { display: block; font-style: normal; font-weight: 800; font-size: 1rem; color: var(--mc); }
+.mm-team2 { gap: 4px; }
+.mm-task { display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 3px; border-radius: 8px; background: #fff; transition: opacity .4s; }
+.mm-task i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--mc); color: #fff; font-style: normal; font-weight: 800; font-size: 0.55rem; }
+.mm-task:nth-child(2) i { background: #3b82f6; } .mm-task:nth-child(3) i { background: #f97316; }
+.mm-task span { flex: 1; color: var(--ink); transition: color .4s; }
+.mm-task b { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--mc) 40%, transparent); display: grid; place-items: center; font-size: 0.6rem; color: #fff; transition: all .3s; }
+.mm-task.done span { color: var(--muted); text-decoration: line-through; } .mm-task.done b { background: var(--mc); border-color: var(--mc); }
+.mm-rep2 { flex-direction: row; align-items: flex-end; gap: 12px; }
+.mm-bars { display: flex; align-items: flex-end; gap: 6px; height: 100%; flex: 1; }
+.mm-bars i { width: 12px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--mc) 60%, #fff); }
+.mm-bars i:last-child { background: var(--mc); }
+.mm-sum { display: flex; flex-direction: column; align-items: flex-end; align-self: center; gap: 2px; }
+.mm-sum b { color: var(--mc); font-size: 1rem; } .mm-sum em { font-style: normal; font-weight: 700; color: #15803d; background: #dcfce7; padding: 1px 7px; border-radius: 999px; }
