@@ -1996,3 +1996,4 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 .rp-c i.last { background: #4f46e5; }
 .rp-tip { position: absolute; bottom: 92%; right: -4px; padding: 2px 6px; border-radius: 5px; background: #111827; color: #fff; font-size: 0.55rem; font-weight: 600; white-space: nowrap; }
 .rp-x { display: flex; gap: 6px; padding: 0 2px; } .rp-x small { flex: 1; text-align: center; font-size: 0.5rem; color: #9ca3af; }
+.more-card:hover .more-ico { transform: none; }
