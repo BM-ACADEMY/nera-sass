@@ -25,6 +25,7 @@ module.exports = defineModel('subscriptions', {
   // Free trial (#526): true while the row is the one free trial; a paid plan clears it.
   trial: { type: Boolean, default: false },
   // AI replies allowed for the whole trial (null = the plan's monthly allowance).
+  trial_replies: { type: Number, default: 0 },
   ai_reply_cap: { type: Number, default: null },
   meta: { type: Mixed, default: () => ({}) },
   created_at: { type: Date, default: Date.now },

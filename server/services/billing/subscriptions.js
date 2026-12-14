@@ -137,6 +137,7 @@ async function startTrial({ tenantId = null, plan, now = new Date(), source = 't
       extra_seats: 0,
       extra_numbers: 0,
       trial: true,
+      trial_replies: 0,
       ai_reply_cap: TRIAL_AI_REPLY_CAP,
       'meta.last_activation_source': source,
     };
@@ -155,7 +156,7 @@ async function extendDays({ tenantId = null, days, now = new Date() }) {
   if (!Number.isInteger(n) || n < 1 || n > 365) throw new Error('days must be a whole number from 1 to 365');
   return inTenant(tenantId, async () => {
     const existing = await Subscriptions.findOne({}, { _id: 0 }).lean();
-    if (!existing) return null;
+    if (!existing || existing.trial) return null;
     const base = isLive(existing, now) ? new Date(existing.current_period_end) : now;
     const end = new Date(base.getTime() + n * DAY_MS);
     return Subscriptions.findOneAndUpdate({}, { $set: { current_period_end: end, status: 'active', updated_at: now } }, { new: true, projection: { _id: 0 } }).lean();

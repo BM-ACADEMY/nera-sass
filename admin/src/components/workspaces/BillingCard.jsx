@@ -120,7 +120,7 @@ const BillingCard = ({ tenantId }) => {
           <CardDescription className="mt-1 text-xs">Plans are granted by hand while online payments are off. Every change needs a note and is audited.</CardDescription>
         </div>
         <div className="flex gap-2">
-          <Button size="sm" variant="outline" disabled={!data || !sub} onClick={() => open('extend')}>Add days</Button>
+          <Button size="sm" variant="outline" disabled={!data || !sub || sub.trial} onClick={() => open('extend')}>Add days</Button>
           <Button size="sm" variant="outline" disabled={!data || Boolean(trialBlocked)} title={trialBlocked || undefined} onClick={() => open('trial')}>Start 7-day trial</Button>
           <Button size="sm" disabled={!data || plans.length === 0} onClick={() => open('grant')}>Grant plan</Button>
         </div>
@@ -132,7 +132,7 @@ const BillingCard = ({ tenantId }) => {
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Stat label="Plan">{sub ? <span className="flex items-center gap-2">{sub.plan_name}<Badge variant={sub.status === 'active' ? 'success' : 'muted'}>{sub.status}</Badge>{sub.trial && <Badge variant="muted">Free trial</Badge>}</span> : null}</Stat>
             <Stat label={sub?.trial ? 'Trial ends' : 'Paid until'}>{sub ? `${shortDate(sub.current_period_end)} (${sub.days_left} days left)` : null}</Stat>
-            <Stat label="AI replies">{ai ? (ai.allowance != null && ai.source !== 'none' ? `${ai.used ?? 0} used, ${ai.left ?? 0} left of ${ai.allowance}` : 'Not limited yet (plans are not required)') : null}</Stat>
+            <Stat label="AI replies">{ai ? (!ai.allowed && ai.reason ? ai.reason : ai.allowance != null && ai.source !== 'none' ? `${ai.used ?? 0} used, ${ai.left ?? 0} left of ${ai.allowance}` : 'Not limited yet (plans are not required)') : null}</Stat>
             <Stat label="AI right now">{ai ? (ai.allowed ? 'Allowed' : `Blocked: ${ai.reason || 'no allowance'}`) : null}</Stat>
           </dl>
         )}

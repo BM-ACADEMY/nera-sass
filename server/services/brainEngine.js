@@ -409,8 +409,9 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
 
   let sentId;
   try {
-    sentId = await send(output.reply);
+    sentId = await aiAllowance.sendWithTrialLimit(gate, () => send(output.reply));
   } catch (err) {
+    if (['TRIAL_CAP_REACHED', 'TRIAL_ENDED', 'PLAN_CHANGED'].includes(err.code)) return finishWithoutSend(err.message);
     await ai.handover(io, { leadId: lead.id, reason: 'WhatsApp did not accept the AI reply: please reply yourself', draft: output.reply, mode: 'notify' });
     await finish({ ...trace, status: 'failed' });
     return { sent: false, reason: err.message };

@@ -988,6 +988,10 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     assert.strictEqual(sub.trial, true);
     assert.strictEqual(sub.ai_reply_cap, 50);
     assert.strictEqual(sub.days_left, 7);
+    await runAsTenant(1, async () => {
+      assert.equal(await billing.subscriptions.extendDays({ days: 1 }), null);
+      await assert.rejects(billing.orders.buyExtra({ kind: 'seat' }), { code: 'TRIAL_EXTRAS_DISABLED' });
+    });
     const length = new Date(sub.current_period_end) - new Date(sub.current_period_start);
     assert.strictEqual(length, 7 * DAY, 'exactly 7 days');
     assert.ok(new Date(sub.current_period_start).getTime() >= before);
@@ -1040,6 +1044,20 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     assert.ok(!(await ledgerRows(1)).some((r) => r.reason === 'ai_overage'));
   });
 
+  await t.test('Concurrent trial replies share the final slot and failed sends release it', async () => {
+    const ws = await aiWorkspace(1);
+    assert.strictEqual((await startTrial(await founder(), 1)).status, 200);
+    await fakeAiReplies(1, ws, 49);
+    await runAsTenant(1, async () => {
+      const gate = await billing.aiAllowance.check({ id: 1 });
+      const send = billing.aiAllowance.sendWithTrialLimit;
+      await assert.rejects(send(gate, async () => { throw new Error('offline'); }), /offline/);
+      const results = await Promise.allSettled([send(gate, async () => 1), send(gate, async () => 2)]);
+      assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+      assert.equal(results.find(r => r.status === 'rejected').reason.code, 'TRIAL_CAP_REACHED');
+    });
+  });
+
   await t.test('T4. The trial ends by itself after 7 days and the workspace is back to no plan', async () => {
     const ws = await aiWorkspace(1);
     const staff = await founder();
@@ -1049,7 +1067,8 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     const result = await billing.orders.expireLapsed(new Date(sub.current_period_start.getTime() + 7 * DAY));
     assert.strictEqual(result.expired, 1);
     assert.strictEqual((await runAsTenant(1, () => Subscriptions.findOne({}).lean())).status, 'expired');
-    process.env.BILLING_REQUIRE_PLAN = 'true';
+    delete process.env.BILLING_REQUIRE_PLAN;
+    assert.equal((await runAsTenant(1, () => billing.aiAllowance.check({ ai_reply_quota_month: 500 }))).code, 'TRIAL_ENDED');
     assert.strictEqual((await aiReply(1, ws, 'hi')).body.sent, false, 'an ended trial is no plan');
     delete process.env.BILLING_REQUIRE_PLAN;
   });

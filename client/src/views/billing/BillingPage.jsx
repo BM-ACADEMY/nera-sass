@@ -245,6 +245,7 @@ export default function BillingPage() {
                 ? (open ? 'Your plan has expired. Renew it below.' : 'Your plan has expired.')
                 : (open ? 'Choose a plan below to get started.' : 'No plan yet.')}
           </p>
+          {trial && <p className="text-[13px]">Your 7-day trial ends automatically. No card required.</p>}
           {open && (
             <Button variant="outline" className="mt-auto" onClick={() => document.getElementById('plans')?.scrollIntoView({ behavior: 'smooth' })}>
               <FiPackage /> {trial ? 'Choose a plan' : active ? 'Change or renew plan' : 'See plans'}
@@ -273,7 +274,7 @@ export default function BillingPage() {
         <Card className="gap-3 px-5 py-5">
           <span className="text-[13px] font-medium text-muted-foreground">Wallet</span>
           <div className="text-2xl font-extrabold tabular-nums">{formatInr(summary.wallet.balance_paise)}</div>
-          <p className="text-[13px] text-muted-foreground">Pays AI replies beyond the plan, extra seats and numbers.</p>
+          <p className="text-[13px] text-muted-foreground">{trial ? 'Trial replies are free. Your wallet will not be charged when you reach the limit.' : 'Pays for extra AI replies, seats and numbers.'}</p>
           {open && manage && topupOn && (
             <div className="mt-auto flex items-end gap-2">
               <FormRow label="Top up (₹)" htmlFor="topup">
@@ -290,7 +291,11 @@ export default function BillingPage() {
       <Card id="plans" className="gap-4">
         <CardHeader className="block">
           <CardTitle>Plans</CardTitle>
-          <CardDescription className="mt-1">Prices are per month, plus GST. WhatsApp conversation charges are billed by Meta directly to your WhatsApp Business account.</CardDescription>
+          <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+            <p>AI WhatsApp Rs 1,999 plus GST per month.</p>
+            <p>Nera Desk Rs 799 plus GST per month.</p>
+            <p>Nera Complete Rs 3,999 plus GST per month.</p>
+          </div>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
