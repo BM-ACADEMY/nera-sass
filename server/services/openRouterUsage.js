@@ -25,12 +25,12 @@ async function read(path, key) {
 async function provider() {
   const [key, credits] = await Promise.all([
     read('key', process.env.OPENROUTER_API_KEY),
-    read('credits', process.env.OPENROUTER_MANAGEMENT_KEY),
+    read('credits', process.env.OPENROUTER_MANAGEMENT_KEY || process.env.OPENROUTER_API_KEY),
   ]);
   const k = key.data || {};
   const c = credits.data || {};
   const balance = Number.isFinite(c.total_credits) && Number.isFinite(c.total_usage)
-    ? c.total_credits - c.total_usage : null;
+    ? Number((c.total_credits - c.total_usage).toFixed(10)) : null;
   return {
     status: key.status, creditsStatus: credits.status, balance,
     threshold: positive(process.env.OPENROUTER_LOW_BALANCE_USD) ?? 5,

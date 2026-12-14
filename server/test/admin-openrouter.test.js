@@ -55,6 +55,16 @@ test('Founder OpenRouter usage separates provider spend and workspace estimates'
   assert.equal(res.body.models[0].name, 'test-model');
   assert.doesNotMatch(res.text, /mock-production|mock-management/);
   delete process.env.OPENROUTER_MANAGEMENT_KEY;
+  upstream.mock.mockImplementation(async (url, options) => {
+    assert.equal(options.headers.Authorization, 'Bearer mock-production');
+    return { ok: true, json: async () => ({ data: url.endsWith('/credits')
+      ? { total_credits: 10, total_usage: 1.37 }
+      : { limit: 2, limit_remaining: 1.71 } }) };
+  });
+  const direct = await get(founder, 7);
+  assert.equal(direct.body.usage.balance, 8.63);
+  assert.equal(direct.body.usage.remaining, 1.71);
+  assert.equal(direct.body.usage.limit, 2);
   upstream.mock.mockImplementation(async () => ({ status: 401, ok: false }));
   const denied = await get(founder, 30);
   assert.equal(denied.body.usage.status, 'denied');

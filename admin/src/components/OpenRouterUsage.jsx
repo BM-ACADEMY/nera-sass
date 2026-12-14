@@ -101,8 +101,8 @@ export default function OpenRouterUsage() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <div className="flex items-center gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">API key usage</h2>
-          {u && <span className={'rounded-full px-2.5 py-1 text-xs font-medium ' + (u.status === 'connected' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-900')}>{status[u.status]}</span>}
+          <h2 className="text-xl font-semibold tracking-tight">OpenRouter status</h2>
+          {u && <span className={'rounded-full px-2.5 py-1 text-xs font-medium ' + (!error && u.status === 'connected' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-900')}>{error ? 'Stale data' : status[u.status]}</span>}
           <a href="https://openrouter.ai/workspaces/default/activity" target="_blank" rel="noreferrer" aria-label="Open OpenRouter activity" className="text-muted-foreground hover:text-primary"><FiExternalLink /></a>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">All workloads · Auto-refresh every minute{data && ' · Updated ' + date(data.now,true) + ' IST'}</p>
@@ -118,7 +118,8 @@ export default function OpenRouterUsage() {
     {data && <>
       {u.balance != null && u.balance <= u.threshold && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Low account balance. {money(u.balance)} remaining.</p>}
       {lowKey && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">API key budget is low. {money(u.remaining)} remaining.</p>}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        <StatTile label="Account balance" value={u.balance == null ? 'Unavailable' : money(u.balance)} valueClassName="text-emerald-700" />
         <StatTile label={u.remaining != null ? 'Key budget left' : 'Lifetime spend'} value={money(u.remaining ?? u.lifetime)} valueClassName="text-indigo-600"/>
         <StatTile label="Today" value={money(u.today)} />
         <StatTile label="This week" value={money(u.week)} />
@@ -126,7 +127,9 @@ export default function OpenRouterUsage() {
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
         {u.remaining != null && <span>Lifetime spend <b className="text-foreground">{money(u.lifetime)}</b></span>}
-        <span>Account balance {u.balance != null ? money(u.balance) : u.creditsStatus === 'unconfigured' ? '· Management key required' : 'unavailable'}</span>
+        {u.limit != null && <span>Key limit <b className="text-foreground">{money(u.limit)}</b></span>}
+        {u.balance == null && <span>Account credits unavailable. Check credit access.</span>}
+        <span>Balance covers all keys. Spend covers the Getnera key only.</span>
         <span className="sm:ml-auto">{data.inrPerUsd ? '₹' + data.inrPerUsd + ' / USD · ' + data.rateSource + (data.rateDate ? ' · ' + data.rateDate : '') : 'INR rate unavailable · Showing USD'}</span>
       </div>
       <Card className="gap-5 p-5 sm:p-6">

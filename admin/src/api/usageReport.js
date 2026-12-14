@@ -26,7 +26,7 @@ export function csvReport(data, days, currency) {
     ['From (IST)', ist(Date.parse(data.from)).slice(0,16)], ['Through (IST)', ist(Date.parse(data.now)).slice(0,16)],
     ['Currency', currency], ['INR per USD', data.inrPerUsd], ['Rate source', data.rateSource, data.rateDate],
     ['OpenRouter', 'Amount'],
-    ...[['Account balance',u.balance],['Key remaining',u.remaining],['Today',u.today],['This week',u.week],['This month',u.month],['Lifetime',u.lifetime]].map(([name,n]) => [name,price(n)]),
+    ...[['Account balance',u.balance],['Key limit',u.limit],['Key remaining',u.remaining],['Today',u.today],['This week',u.week],['This month',u.month],['Lifetime',u.lifetime]].map(([name,n]) => [name,price(n)]),
     [], ['AI Brain estimates', 'Period IST', 'Name', 'Sent replies', 'Tokens', 'Estimated spend', 'Estimated cost per reply', 'Missing costs'],
   ];
   const add = (kind, r) => rows.push([kind, r.period, r.name, r.sent, r.tokens, r.unknown ? '' : price(r.cost), r.unknown || !r.sent ? '' : price(r.cost/r.sent), r.unknown]);
