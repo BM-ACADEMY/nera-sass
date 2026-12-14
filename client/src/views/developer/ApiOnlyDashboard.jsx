@@ -37,7 +37,8 @@ export default function ApiOnlyDashboard() {
         <p className="mt-1 text-sm text-slate-500">Your OTP and notification API at a glance.</p>
       </div>
 
-      <NoticesBox />
+      {/* The wallet pays for AI replies, which API only workspaces do not have. */}
+      <NoticesBox hideTypes={['wallet_low']} />
 
       {enabled === false && (
         <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-200">
