@@ -994,7 +994,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
           ai: { allowed: gate.allowed, reason: gate.reason, allowance: gate.allowance, used: gate.used, left: gate.left, source: gate.source },
         };
       });
-      return res.json({ tenant_id: tenant.id, ...data });
+      return res.json({ tenant_id: tenant.id, trial_used_at: tenant.trial_used_at || null, ...data });
     } catch (error) {
       return fail(res, error);
     }
@@ -1035,6 +1035,33 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       const { subscription, renewal } = await runAsTenant(tenant.id, () => billing.subscriptions.activate({ plan, source: `staff:${req.user.id}` }));
       await audit.record(audit.EVENTS.SUBSCRIPTION_GRANTED, { tenantId: tenant.id, req, targetType: 'subscription', targetId: subscription.id, meta: { plan_code: plan.code, note, renewal } });
       return res.json({ subscription: billing.subscriptions.publicSubscription(subscription) });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // Starts the one free trial (#526): the Complete plan for 7 days, AI replies capped
+  // for the trial, no payment. Once per workspace (tenants.trial_used_at), never over a live paid plan.
+  router.post('/tenants/:id/billing/trial', permit('platform.billing.manage'), async (req, res) => {
+    try {
+      const tenant = await loadTenant(tenantIdParam(req));
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+      const note = String(req.body?.note || '').trim();
+      if (note.length < 3 || note.length > 300) return res.status(400).json({ error: 'A note of 3 to 300 characters is required' });
+      if (tenant.trial_used_at) return res.status(409).json({ error: 'This workspace has already had its free trial', code: 'TRIAL_ALREADY_USED' });
+      const now = new Date();
+      const existing = await runAsTenant(tenant.id, () => billing.subscriptions.current());
+      if (billing.subscriptions.isLive(existing, now) && !existing.trial) {
+        return res.status(409).json({ error: 'This workspace already has a paid plan running', code: 'PLAN_ALREADY_ACTIVE' });
+      }
+      const plan = await billing.plans.planByCode(billing.subscriptions.TRIAL_PLAN_CODE);
+      if (!plan) return res.status(500).json({ error: 'The trial plan is missing' });
+      // Claim the marker first, so two clicks cannot start two trials.
+      const claimed = await runAsSystem(() => Tenants.updateOne({ id: tenant.id, trial_used_at: null }, { $set: { trial_used_at: now } }), 'admin:trial');
+      if (!claimed.modifiedCount) return res.status(409).json({ error: 'This workspace has already had its free trial', code: 'TRIAL_ALREADY_USED' });
+      const subscription = await runAsTenant(tenant.id, () => billing.subscriptions.startTrial({ plan, now, source: `staff:${req.user.id}:trial` }));
+      await audit.record(audit.EVENTS.SUBSCRIPTION_TRIAL_STARTED, { tenantId: tenant.id, req, targetType: 'subscription', targetId: subscription.id, meta: { plan_code: plan.code, note, days: billing.subscriptions.TRIAL_DAYS, ai_reply_cap: subscription.ai_reply_cap, period_end: subscription.current_period_end } });
+      return res.json({ subscription: billing.subscriptions.publicSubscription(subscription, now), trial_used_at: now });
     } catch (error) {
       return fail(res, error);
     }

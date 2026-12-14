@@ -7,7 +7,7 @@ import { C } from '../../constants/theme.js';
 import { api } from '../../services/api.js';
 import {
   formatInr, formatRupees, canManageBilling, allowanceBar, aiStatusLine, planAction, validTopup, ledgerLabel,
-  paymentsOpen, PAYMENTS_SOON_NOTICE,
+  paymentsOpen, PAYMENTS_SOON_NOTICE, isTrial, trialLine,
 } from '../settings/billingPolicy.js';
 import { Callout, FormRow } from '../settings/SettingsKit.jsx';
 import { Badge } from '@/components/ui/badge';
@@ -206,6 +206,7 @@ export default function BillingPage() {
 
   const sub = summary.subscription;
   const active = sub?.status === 'active';
+  const trial = isTrial(sub);
   const bar = allowanceBar(summary.ai);
   const alerts = summary.alerts || [];
 
@@ -232,11 +233,13 @@ export default function BillingPage() {
         <Card className="gap-3 px-5 py-5">
           <div className="flex items-center justify-between">
             <span className="text-[13px] font-medium text-muted-foreground">Current plan</span>
-            {active ? <Badge variant="success">Active</Badge> : sub?.status === 'expired' ? <Badge variant="danger">Expired</Badge> : <Badge variant="muted">No plan</Badge>}
+            {trial ? <Badge variant="info">Free trial</Badge> : active ? <Badge variant="success">Active</Badge> : sub?.status === 'expired' ? <Badge variant="danger">Expired</Badge> : <Badge variant="muted">No plan</Badge>}
           </div>
           <div className="text-2xl font-extrabold">{active ? sub.plan_name : 'None'}</div>
           <p className="text-[13px] text-muted-foreground">
-            {active
+            {trial
+              ? trialLine(summary)
+              : active
               ? `${formatRupees(sub.price_inr)} a month · ${sub.days_left} days left`
               : sub?.status === 'expired'
                 ? (open ? 'Your plan has expired. Renew it below.' : 'Your plan has expired.')
@@ -244,7 +247,7 @@ export default function BillingPage() {
           </p>
           {open && (
             <Button variant="outline" className="mt-auto" onClick={() => document.getElementById('plans')?.scrollIntoView({ behavior: 'smooth' })}>
-              <FiPackage /> {active ? 'Change or renew plan' : 'See plans'}
+              <FiPackage /> {trial ? 'Choose a plan' : active ? 'Change or renew plan' : 'See plans'}
             </Button>
           )}
         </Card>
@@ -258,7 +261,7 @@ export default function BillingPage() {
             <UsageRow icon={FiUsers} label="Seats" value={`${summary.seats.used} / ${summary.seats.limit}`} hint={summary.seats.extra ? `${summary.seats.extra} extra this period` : 'Included in the plan'} />
             <UsageRow icon={FiSmartphone} label="WhatsApp numbers" value={`${summary.numbers.used} / ${summary.numbers.limit}`} hint={summary.numbers.extra ? `${summary.numbers.extra} extra this period` : 'Included in the plan'} />
           </div>
-          {open && manage && active && (
+          {open && manage && active && !trial && (
             <div className="mt-2 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => buyExtra('seat')}>{busy === 'seat' ? <Spinner /> : <FiPlus />} Seat ({formatRupees(summary.plan?.extra_seat_price_inr)})</Button>
               <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => buyExtra('number')}>{busy === 'number' ? <Spinner /> : <FiPlus />} Number ({formatRupees(summary.plan?.extra_number_price_inr)})</Button>
@@ -296,7 +299,7 @@ export default function BillingPage() {
               <div key={plan.code} className={cn('flex flex-col gap-2 rounded-xl border p-4', currentPlan ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-extrabold">{plan.name}</span>
-                  {currentPlan && <Badge variant="info">Current plan</Badge>}
+                  {currentPlan && <Badge variant="info">{trial ? 'On free trial' : 'Current plan'}</Badge>}
                 </div>
                 <div className="text-2xl font-extrabold">{formatRupees(plan.price_inr)}<span className="text-xs font-medium text-muted-foreground"> / month + GST</span></div>
                 {plan.description && <p className="text-[13px] text-muted-foreground">{plan.description}</p>}

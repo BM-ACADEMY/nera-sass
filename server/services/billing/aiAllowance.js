@@ -25,6 +25,7 @@ const requirePlan = () => process.env.BILLING_REQUIRE_PLAN === 'true';
 const REASONS = Object.freeze({
   noPlan: 'AI replies are paused: this workspace has no active plan. Choose a plan in Settings > Billing.',
   legacyQuota: 'AI reply limit reached for this month: please reply yourself',
+  trialCap: 'Your free trial includes 50 AI replies; they are used. Choose a plan to continue.',
   walletEmpty: 'AI replies are paused: the plan allowance is used and the wallet is empty. Top up the wallet in Settings > Billing.',
 });
 
@@ -76,6 +77,16 @@ async function check(tenant, now = new Date()) {
   }
 
   const { plan, subscription } = live;
+  if (subscription.trial) {
+    // Free trial: one cap for the whole trial, and the wallet is never charged.
+    const periodStart = new Date(subscription.current_period_start);
+    const allowance = Number(subscription.ai_reply_cap ?? subscriptions.TRIAL_AI_REPLY_CAP);
+    const used = await aiRepliesSince(periodStart);
+    const left = Math.max(allowance - used, 0);
+    const base = { source: 'plan', trial: true, used, allowance, left, charge_paise: 0, period_start: periodStart, plan, subscription };
+    if (left > 0) return { ...base, allowed: true, reason: null };
+    return { ...base, allowed: false, reason: allowance === subscriptions.TRIAL_AI_REPLY_CAP ? REASONS.trialCap : `Your free trial includes ${allowance} AI replies; they are used. Choose a plan to continue.`, code: 'TRIAL_CAP_REACHED' };
+  }
   const periodStart = planMonthStart(subscription.current_period_start, now);
   const allowance = Number(plan.ai_replies_month);
   const used = await aiRepliesSince(periodStart);
@@ -101,6 +112,13 @@ async function notifyBlocked(gate) {
       message: 'AI replies are paused: your plan allowance is used up and the wallet is empty. Top up the wallet to turn them back on.',
       meta: { allowance: gate.allowance, used: gate.used, balance_paise: gate.balance_paise ?? 0 },
     });
+  } else if (gate.code === 'TRIAL_CAP_REACHED') {
+    await alerts.raise({
+      key: `ai_trial_cap:${gate.period_start.toISOString()}`,
+      kind: 'ai_blocked',
+      message: gate.reason,
+      meta: { allowance: gate.allowance, used: gate.used },
+    });
   } else if (gate.code === 'NO_ACTIVE_PLAN') {
     await alerts.raise({
       key: `ai_no_plan:${startOfMonth(new Date()).toISOString()}`,
@@ -118,6 +136,7 @@ async function notifyBlocked(gate) {
  */
 async function settle(gate, { referenceType = 'message', referenceId, now = new Date() } = {}) {
   if (!gate || gate.source !== 'plan') return { charged_paise: 0 };
+  if (gate.trial) return { charged_paise: 0 };
   const result = { charged_paise: 0 };
   try {
     if (gate.charge_paise > 0 && referenceId != null) {

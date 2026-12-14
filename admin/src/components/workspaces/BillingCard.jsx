@@ -30,7 +30,7 @@ const BillingCard = ({ tenantId }) => {
   const [data, setData] = useState(null);
   const [plans, setPlans] = useState([]);
   const [hidden, setHidden] = useState(false);
-  const [dialog, setDialog] = useState(null); // 'grant' | 'extend' | null
+  const [dialog, setDialog] = useState(null); // 'grant' | 'extend' | 'trial' | null
   const [planCode, setPlanCode] = useState('');
   const [days, setDays] = useState('');
   const [note, setNote] = useState('');
@@ -63,6 +63,10 @@ const BillingCard = ({ tenantId }) => {
   const sub = data?.subscription || null;
   const ai = data?.ai || null;
   const chosen = plans.find((p) => p.code === planCode) || null;
+  // One free trial per workspace, never over a running paid plan (the server checks again).
+  const trialUsed = Boolean(data?.trial_used_at);
+  const paidLive = Boolean(sub && sub.status === 'active' && !sub.trial);
+  const trialBlocked = trialUsed ? 'This workspace has already had its free trial.' : paidLive ? 'This workspace already has a paid plan running.' : '';
 
   const open = (kind) => {
     setDialog(kind);
@@ -83,6 +87,9 @@ const BillingCard = ({ tenantId }) => {
         if (!planCode) { setError('Choose a plan.'); setSaving(false); return; }
         await axiosClient.post(`/admin/tenants/${tenantId}/billing/grant`, { plan_code: planCode, note: trimmed });
         toast.success(`${chosen?.name || 'Plan'} granted`);
+      } else if (dialog === 'trial') {
+        await axiosClient.post(`/admin/tenants/${tenantId}/billing/trial`, { note: trimmed });
+        toast.success('7-day free trial started');
       } else {
         const n = Number(days);
         if (!Number.isInteger(n) || n < 1 || n > 365) { setError('Days must be a whole number from 1 to 365.'); setSaving(false); return; }
@@ -114,6 +121,7 @@ const BillingCard = ({ tenantId }) => {
         </div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" disabled={!data || !sub} onClick={() => open('extend')}>Add days</Button>
+          <Button size="sm" variant="outline" disabled={!data || Boolean(trialBlocked)} title={trialBlocked || undefined} onClick={() => open('trial')}>Start 7-day trial</Button>
           <Button size="sm" disabled={!data || plans.length === 0} onClick={() => open('grant')}>Grant plan</Button>
         </div>
       </CardHeader>
@@ -122,8 +130,8 @@ const BillingCard = ({ tenantId }) => {
           <div className="flex items-center gap-2 text-xs text-muted-foreground"><Spinner /> Loading</div>
         ) : (
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Stat label="Plan">{sub ? <span className="flex items-center gap-2">{sub.plan_name}<Badge variant={sub.status === 'active' ? 'success' : 'muted'}>{sub.status}</Badge></span> : null}</Stat>
-            <Stat label="Paid until">{sub ? `${shortDate(sub.current_period_end)} (${sub.days_left} days left)` : null}</Stat>
+            <Stat label="Plan">{sub ? <span className="flex items-center gap-2">{sub.plan_name}<Badge variant={sub.status === 'active' ? 'success' : 'muted'}>{sub.status}</Badge>{sub.trial && <Badge variant="muted">Free trial</Badge>}</span> : null}</Stat>
+            <Stat label={sub?.trial ? 'Trial ends' : 'Paid until'}>{sub ? `${shortDate(sub.current_period_end)} (${sub.days_left} days left)` : null}</Stat>
             <Stat label="AI replies">{ai ? (ai.allowance != null && ai.source !== 'none' ? `${ai.used ?? 0} used, ${ai.left ?? 0} left of ${ai.allowance}` : 'Not limited yet (plans are not required)') : null}</Stat>
             <Stat label="AI right now">{ai ? (ai.allowed ? 'Allowed' : `Blocked: ${ai.reason || 'no allowance'}`) : null}</Stat>
           </dl>
@@ -134,12 +142,16 @@ const BillingCard = ({ tenantId }) => {
         <DialogContent className="sm:max-w-md">
           <form onSubmit={submit} noValidate className="flex flex-col gap-5">
             <DialogHeader>
-              <DialogTitle>{dialog === 'grant' ? 'Grant a plan' : 'Add days to the paid period'}</DialogTitle>
+              <DialogTitle>{dialog === 'grant' ? 'Grant a plan' : dialog === 'trial' ? 'Start the 7-day free trial' : 'Add days to the paid period'}</DialogTitle>
               <DialogDescription>
-                {dialog === 'grant' ? grantHint : 'Adds whole days to the end of the paid period. Use it to make good for a service problem instead of a refund.'}
+                {dialog === 'grant'
+                  ? grantHint
+                  : dialog === 'trial'
+                    ? 'Puts this workspace on the Complete plan for 7 days from now, with up to 50 AI replies. No card or payment. It ends by itself after 7 days, and each workspace can have only one trial.'
+                    : 'Adds whole days to the end of the paid period. Use it to make good for a service problem instead of a refund.'}
               </DialogDescription>
             </DialogHeader>
-            {dialog === 'grant' ? (
+            {dialog === 'trial' ? null : dialog === 'grant' ? (
               <FormField label="Plan" htmlFor="g-plan">
                 <select id="g-plan" className={selectClass} value={planCode} onChange={(e) => setPlanCode(e.target.value)}>
                   {plans.map((p) => <option key={p.code} value={p.code}>{p.name} (₹{p.price_inr} a month)</option>)}
@@ -155,7 +167,7 @@ const BillingCard = ({ tenantId }) => {
             </FormField>
             <DialogFooter>
               <Button type="button" variant="outline" disabled={saving} onClick={close}>Cancel</Button>
-              <Button type="submit" disabled={saving}>{saving && <Spinner />} {dialog === 'grant' ? 'Grant plan' : 'Add days'}</Button>
+              <Button type="submit" disabled={saving}>{saving && <Spinner />} {dialog === 'grant' ? 'Grant plan' : dialog === 'trial' ? 'Start trial' : 'Add days'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

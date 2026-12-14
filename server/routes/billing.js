@@ -93,6 +93,7 @@ router.get('/summary', async (req, res) => {
         allowed: gate.allowed,
         reason: gate.reason,
         source: gate.source,
+        trial: Boolean(gate.trial),
         allowance: gate.allowance,
         used: gate.used,
         left: gate.left,

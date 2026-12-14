@@ -89,7 +89,8 @@ async function createOrder({ purpose, planCode = null, amountInr = null, userId 
     if (!plan || !plan.is_active) throw new BillingError(400, 'Please choose one of the available plans');
     let basePaise = plan.price_paise;
     const live = await subscriptions.active(null, new Date());
-    if (live?.plan && live.plan.id !== plan.id) {
+    // A free trial is not a paid period: no downgrade block, no upgrade credit, full price.
+    if (live?.plan && !live.subscription.trial && live.plan.id !== plan.id) {
       if (plan.price_paise < live.plan.price_paise) {
         throw new BillingError(409, `You are on ${live.plan.name} until ${new Date(live.subscription.current_period_end).toDateString()}. You can move to ${plan.name} when this period ends.`, 'DOWNGRADE_AT_RENEWAL');
       }
