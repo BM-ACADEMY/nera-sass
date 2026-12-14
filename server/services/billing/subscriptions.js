@@ -124,7 +124,7 @@ async function startTrial({ tenantId = null, plan, now = new Date(), source = 't
       plan_id: plan.id,
       plan_code: plan.code,
       plan_name: plan.name,
-      price_inr: 0,
+      price_inr: plan.price_inr,
       currency: plan.currency || 'INR',
       status: 'active',
       current_period_start: now,
