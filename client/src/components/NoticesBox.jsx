@@ -12,7 +12,7 @@ const COLOR = { critical: C.red, warning: C.accent, info: C.blue };
  * number quality drop, setup unfinished, payment failed). The same notices are
  * emailed. Shows nothing when there is nothing to do.
  */
-export const NoticesBox = () => {
+export const NoticesBox = ({ hideTypes = [] }) => {
   const navigate = useNavigate();
   const [state, setState] = useState({ notices: [], unread: 0 });
 
@@ -31,18 +31,20 @@ export const NoticesBox = () => {
     else load();
   };
 
-  if (!state.notices.length) return null;
+  const notices = (state.notices || []).filter((n) => !hideTypes.includes(n.type));
+  const unread = hideTypes.length ? notices.filter((n) => !n.read).length : state.unread;
+  if (!notices.length) return null;
   return (
     <section aria-label="Notices" style={{ background: C.card, border: '1px solid ' + C.border, borderRadius: 12, padding: 16, marginBottom: 18 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.text, fontWeight: 700, fontSize: 14 }}>
-          <Bell size={16} /> Notices {state.unread > 0 && <span style={{ background: C.red, color: '#fff', borderRadius: 10, fontSize: 10, padding: '1px 7px' }}>{state.unread} new</span>}
+          <Bell size={16} /> Notices {unread > 0 && <span style={{ background: C.red, color: '#fff', borderRadius: 10, fontSize: 10, padding: '1px 7px' }}>{unread} new</span>}
         </div>
-        {state.unread > 0 && (
+        {unread > 0 && (
           <button type="button" onClick={async () => { await api.markAllNoticesRead().catch(() => {}); load(); }} style={{ background: 'transparent', border: 'none', color: C.muted, fontSize: 11, cursor: 'pointer' }}>Mark all as read</button>
         )}
       </div>
-      {state.notices.map((notice) => {
+      {notices.map((notice) => {
         const Icon = ICON[notice.severity] || Info;
         return (
           <button key={notice.id} type="button" onClick={() => open(notice)} style={{ display: 'flex', gap: 10, width: '100%', textAlign: 'left', background: notice.read ? 'transparent' : C.surface, border: '1px solid ' + C.border, borderRadius: 9, padding: 11, marginBottom: 8, cursor: 'pointer' }}>

@@ -102,10 +102,21 @@ function WorkspaceTypeGuard({ apiOnly, user, children }) {
 
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
-  const [apiOnly, setApiOnly] = useState(false);
+  const [workspace, setWorkspace] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    api.getTenant().then((data) => setApiOnly(isApiOnly(data))).catch(() => {});
-  }, [user?.tenant_id]);
+    let active = true;
+    api.getTenant()
+      .then((data) => {
+        if (!['full', 'api_only'].includes(data?.tenant?.workspace_type)) {
+          throw new Error('Missing workspace type');
+        }
+        if (active) setWorkspace(data);
+      })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
 
   // Keep the displayed name and role in step with the server (display only;
   // the server checks the role on every request).
@@ -113,6 +124,24 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
     api.getMe().then(syncCurrentUser).catch(() => {});
   }, []);
 
+  // Mount navigation and routes together from the same tenant response.
+  if (!workspace) {
+    return (
+      <div className="flex h-svh items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
+        {failed ? (
+          <>
+            Could not load your workspace.
+            <button className="text-primary underline" onClick={() => {
+              setFailed(false);
+              setAttempt((value) => value + 1);
+            }}>Retry</button>
+            <button onClick={logout}>Sign out</button>
+          </>
+        ) : 'Loading workspace...'}
+      </div>
+    );
+  }
+  const apiOnly = isApiOnly(workspace);
   const handleLeadClick = (lead) => {
     navigate('/inbox', { state: { leadId: lead.id } });
   };
@@ -123,7 +152,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       {/* Same shell as the admin panel: shadcn sidebar + inset with a sticky top bar. */}
       <ApiOnlyContext.Provider value={apiOnly}>
       <SidebarProvider className="h-svh overflow-hidden">
-        <AppSidebar onLogout={logout} />
+        <AppSidebar workspace={workspace} onLogout={logout} />
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
           <div className="min-h-0 flex-1 overflow-y-auto bg-background">
@@ -236,6 +265,7 @@ export default function App() {
                 <ChangePasswordRequired user={user} onSignOut={logout} />
               ) : user ? (
                 <AppLayout
+                  key={JSON.stringify([user.tenant_id, user.id, user.role, user.sections])}
                   user={user}
                   logout={logout}
                   leadRefresh={leadRefresh}
