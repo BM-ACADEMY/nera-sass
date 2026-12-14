@@ -19,7 +19,7 @@ function useCount(to, run, ms = 1400) {
 }
 const ease = [0.22, 1, 0.36, 1]
 const Win = ({ title, right, children }) => (
-  <div className="mw"><div className="mw-top"><span className="mw-dots"><i /><i /><i /></span><b>{title}</b>{right}</div><div className="mw-body">{children}</div></div>
+  <div className="mw"><div className="mw-top"><span className="mw-dots"><i className="r" /><i className="y" /><i className="g" /></span><b>{title}</b>{right}</div><div className="mw-body">{children}</div></div>
 )
 const Tick = ({ s }) => (
   <svg className={`mw-tick s${s}`} viewBox="0 0 18 12" width="16" height="11"><path d="M1 6.5l3 3L10 2" /><path d="M7 9.5L14 2" /></svg>
@@ -37,18 +37,23 @@ function Camp() {
   </Win>)
 }
 
-/* calendar: a real week strip, the event drops into Saturday */
-const DAYS = [['Wed', 11], ['Thu', 12], ['Fri', 13], ['Sat', 14], ['Sun', 15]]
+/* calendar: Google Calendar week view, event drops into Saturday 11 AM */
+const DAYS = [['WED', 11], ['THU', 12], ['FRI', 13], ['SAT', 14], ['SUN', 15]]
 function Cal() {
   const t = useTick(6, 1100)
-  return (<Win title="Google Calendar" right={<small className="mw-sub">Dec 2026</small>}>
-    <div className="mw-cal">{DAYS.map(([d, n]) => (
-      <div key={n} className={`mw-day ${n === 14 ? 'sel' : ''}`}><small>{d}</small><b>{n}</b>
-        {n === 12 && <span className="mw-ev old">10:00 Call</span>}
-        {n === 14 && <AnimatePresence>{t >= 1 && <motion.span key="ev" className="mw-ev" initial={{ opacity: 0, y: -18, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 22 }}>11:00 Site visit</motion.span>}</AnimatePresence>}
-      </div>))}</div>
-    <div className="mw-foot"><AnimatePresence mode="wait"><motion.span key={t >= 3 ? 'm' : t >= 1 ? 'b' : 'w'} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-      {t >= 3 ? <><b className="mw-ok">✓</b> Meet link sent on WhatsApp</> : t >= 1 ? 'Booked from chat with Priya S' : 'Checking free slots…'}</motion.span></AnimatePresence></div>
+  return (<Win title="Calendar" right={<span className="gc-nav"><u>Today</u>‹ › <b>December 2026</b></span>}>
+    <div className="gc">
+      <div className="gc-head"><span />{DAYS.map(([d, n]) => <div key={n} className={n === 14 ? 'now' : ''}><small>{d}</small><b>{n}</b></div>)}</div>
+      <div className="gc-grid">
+        <div className="gc-hrs"><small>10 AM</small><small>11 AM</small><small>12 PM</small></div>
+        {DAYS.map(([, n]) => (<div key={n} className="gc-col">
+          {n === 12 && <span className="gc-ev grey" style={{ top: 2 }}>Team call<small>10 – 10:30am</small></span>}
+          {n === 15 && <span className="gc-ev green" style={{ top: 50 }}>Review<small>12pm</small></span>}
+          {n === 14 && <AnimatePresence>{t >= 1 && <motion.span key="e" className="gc-ev" style={{ top: 26 }} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 360, damping: 22 }}>Site visit<small>11am{t >= 3 ? ' · Meet' : ''}</small></motion.span>}</AnimatePresence>}
+        </div>))}
+        <i className="gc-line" />
+      </div>
+    </div>
   </Win>)
 }
 
@@ -62,15 +67,20 @@ function Brain() {
   </Win>)
 }
 
-/* leads: new rows slide in at the top with their source */
-const LEADS = [['Meena R', 'Facebook', 'fb'], ['Arjun P', 'Instagram', 'ig'], ['Divya S', 'CSV', 'csv'], ['Hari K', 'Facebook', 'fb'], ['Lakshmi N', 'Instagram', 'ig'], ['Vijay T', 'CSV', 'csv']]
+/* leads: real logos, rows slide in, stage pill */
+const FB = () => <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="12" fill="#1877f2" /><path d="M13.3 19v-6h2l.3-2.4h-2.3V9.2c0-.7.2-1.2 1.2-1.2h1.2V5.9c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.7h-2V13h2v6z" fill="#fff" /></svg>
+const IG = () => <svg viewBox="0 0 24 24" width="14" height="14"><defs><linearGradient id="igg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#feda75" /><stop offset=".4" stopColor="#d62976" /><stop offset="1" stopColor="#4f5bd5" /></linearGradient></defs><rect width="24" height="24" rx="7" fill="url(#igg)" /><rect x="6" y="6" width="12" height="12" rx="4" fill="none" stroke="#fff" strokeWidth="1.8" /><circle cx="12" cy="12" r="2.8" fill="none" stroke="#fff" strokeWidth="1.8" /><circle cx="16.2" cy="7.8" r="1" fill="#fff" /></svg>
+const CSV = () => <svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 2h8l5 5v15H6z" fill="#21a366" /><path d="M14 2v5h5" fill="#107c41" /><text x="12.5" y="17" fontSize="5.5" fontWeight="800" fill="#fff" textAnchor="middle" fontFamily="sans-serif">CSV</text></svg>
+const SRCI = { fb: FB, ig: IG, csv: CSV }
+const LEADS = [['Meena R', '98421 xxxxx', 'fb', 'New'], ['Arjun P', '90030 xxxxx', 'ig', 'New'], ['Divya S', '97890 xxxxx', 'csv', 'Contacted'], ['Hari K', '99620 xxxxx', 'fb', 'New'], ['Lakshmi N', '81480 xxxxx', 'ig', 'Hot'], ['Vijay T', '94440 xxxxx', 'csv', 'New']]
 function Src() {
-  const t = useTick(600, 1400)
+  const t = useTick(600, 1500)
   const rows = [0, 1, 2].map((k) => ({ id: t - k, l: LEADS[((t - k) % 6 + 6) % 6] }))
-  return (<Win title="Leads" right={<small className="mw-sub">{128 + t} total</small>}>
-    <AnimatePresence initial={false}>{rows.map(({ id, l: [n, s, c] }, k) => (
-      <motion.div key={id} layout className="mw-row" initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1 - k * 0.2, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease }}>
-        <i className={`mw-src ${c}`} /><span>{n}</span>{k === 0 && <em className="mw-new">New</em>}<small className={`mw-tag ${c}`}>{s}</small></motion.div>))}</AnimatePresence>
+  return (<Win title="Leads" right={<small className="mw-sub">{128 + t} leads</small>}>
+    <div className="ld-head"><span>Name</span><span>Source</span><span>Stage</span></div>
+    <AnimatePresence initial={false}>{rows.map(({ id, l: [n, ph, c, st] }, k) => { const I = SRCI[c]; return (
+      <motion.div key={id} layout className={`ld-row ${k === 0 ? 'fresh' : ''}`} initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease }}>
+        <span><b>{n}</b><small>{ph}</small></span><span><I /></span><span><em className={`ld-st ${st}`}>{st}</em></span></motion.div>) })}</AnimatePresence>
   </Win>)
 }
 
@@ -84,19 +94,20 @@ function Team() {
   </Win>)
 }
 
-/* reports: a real line chart drawing in */
+/* reports: bar chart with axis, grid and a tooltip on the latest day */
+const REV = [32, 48, 41, 60, 54, 72, 88]
+const DL = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 function Rep() {
   const t = useTick(4, 1600); const run = t !== 0
-  const v = useCount(24, run, 1400)
-  const d = 'M0 52 C 20 48, 30 40, 45 42 S 75 26, 90 30 S 120 14, 140 18 S 170 6, 190 4'
-  return (<Win title="Revenue" right={<small className="mw-sub">Last 30 days</small>}>
-    <div className="mw-chart">
-      <svg viewBox="0 0 190 60" preserveAspectRatio="none">
-        <defs><linearGradient id="mwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".25" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
-        <motion.path d={`${d} L190 60 L0 60Z`} fill="url(#mwg)" animate={{ opacity: run ? 1 : 0 }} transition={{ duration: 0.6, delay: run ? 0.6 : 0 }} />
-        <motion.path d={d} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" animate={{ pathLength: run ? 1 : 0 }} transition={{ duration: run ? 1.4 : 0.3, ease }} />
-      </svg>
-      <div className="mw-kpi"><b>₹{(v / 10).toFixed(1)}L</b>{t >= 2 && <motion.em initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>+18% ↑</motion.em>}</div>
+  return (<Win title="Reports · Revenue" right={<small className="mw-sub">This week</small>}>
+    <div className="rp">
+      <div className="rp-y"><small>₹90k</small><small>₹45k</small><small>0</small></div>
+      <div className="rp-plot">
+        <i className="rp-g" style={{ top: 0 }} /><i className="rp-g" style={{ top: '50%' }} /><i className="rp-g" style={{ bottom: 0 }} />
+        {REV.map((v, k) => (<div key={k} className="rp-c"><motion.i className={k === 6 ? 'last' : ''} animate={{ height: run ? `${v}%` : '0%' }} transition={{ delay: run ? k * 0.08 : 0, duration: 0.6, ease }} />
+          {k === 6 && t >= 2 && <motion.span className="rp-tip" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>₹79,200</motion.span>}</div>))}
+      </div>
+      <span /><div className="rp-x">{DL.map((d) => <small key={d}>{d}</small>)}</div>
     </div>
   </Win>)
 }
