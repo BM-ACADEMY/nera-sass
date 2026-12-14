@@ -20,6 +20,8 @@ module.exports = defineModel('tenants', {
   timezone: { type: String, default: 'Asia/Kolkata' },
   // AI Brain replies allowed per calendar month; empty means no limit yet.
   ai_reply_quota_month: { type: Number, default: null },
+  // When the workspace's one free trial started (#526); never cleared, so a second trial is refused.
+  trial_used_at: { type: Date, default: null },
   // WhatsApp copies of customer notices (plan N4). Set only at signup:
   // { opted_in, number, opted_in_at, source, text, opted_out_at }.
   alerts_whatsapp: { type: Mixed, default: null },

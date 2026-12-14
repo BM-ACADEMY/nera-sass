@@ -89,7 +89,8 @@ async function createOrder({ purpose, planCode = null, amountInr = null, userId 
     if (!plan || !plan.is_active) throw new BillingError(400, 'Please choose one of the available plans');
     let basePaise = plan.price_paise;
     const live = await subscriptions.active(null, new Date());
-    if (live?.plan && live.plan.id !== plan.id) {
+    // A free trial is not a paid period: no downgrade block, no upgrade credit, full price.
+    if (live?.plan && !live.subscription.trial && live.plan.id !== plan.id) {
       if (plan.price_paise < live.plan.price_paise) {
         throw new BillingError(409, `You are on ${live.plan.name} until ${new Date(live.subscription.current_period_end).toDateString()}. You can move to ${plan.name} when this period ends.`, 'DOWNGRADE_AT_RENEWAL');
       }
@@ -302,6 +303,7 @@ async function buyExtra({ kind, quantity = 1, userId = null, now = new Date() })
   if (!Number.isInteger(count) || count < 1 || count > 50) throw new BillingError(400, 'quantity must be between 1 and 50');
   const live = await subscriptions.active(null, now);
   if (!live?.plan) throw new BillingError(409, 'Choose a plan before adding extras', 'NO_ACTIVE_PLAN');
+  if (live.subscription.trial) throw new BillingError(409, 'Choose a paid plan before adding extras', 'TRIAL_EXTRAS_DISABLED');
   const unitInr = kind === 'seat' ? live.plan.extra_seat_price_inr : live.plan.extra_number_price_inr;
   const amountPaise = plansService.toPaise(unitInr) * count;
   if (amountPaise <= 0) throw new BillingError(409, `Extra ${kind}s are not sold on the ${live.plan.name} plan`);

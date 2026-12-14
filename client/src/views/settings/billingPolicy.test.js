@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { allowanceBar, aiStatusLine, planAction, validTopup, formatInr, canManageBilling, ledgerLabel, paymentsOpen } from './billingPolicy.js';
+import { allowanceBar, aiStatusLine, planAction, validTopup, formatInr, canManageBilling, ledgerLabel, paymentsOpen, isTrial, trialLine } from './billingPolicy.js';
 
 test('allowance bar: used share, warning at 20 percent left, error when used up', () => {
   assert.strictEqual(allowanceBar({ allowance: -1 }), null);
@@ -42,4 +42,17 @@ test('payments are open only when the server sends payments_enabled: true', () =
   assert.strictEqual(paymentsOpen({ payments: { enabled: true } }), false, 'missing flag = closed');
   assert.strictEqual(paymentsOpen({ payments_enabled: 'true' }), false);
   assert.strictEqual(paymentsOpen(null), false);
+});
+
+test('free trial: end date and the 50 AI reply cap', () => {
+  const summary = {
+    subscription: { status: 'active', trial: true, ai_reply_cap: 50, plan_code: 'complete', current_period_end: '2026-12-21T10:00:00.000Z' },
+    ai: { allowed: true, trial: true, source: 'plan', allowance: 50, used: 12, left: 38 },
+  };
+  assert.strictEqual(isTrial(summary.subscription), true);
+  assert.strictEqual(trialLine(summary), 'Free trial · ends 21 Dec 2026 · AI replies 12 of 50');
+  assert.match(aiStatusLine(summary), /38 of 50 free trial AI replies left/);
+  assert.strictEqual(planAction({ code: 'complete', price_inr: 1 }, summary.subscription), 'Choose plan', 'a trial is never renewed');
+  assert.strictEqual(trialLine({ subscription: { status: 'active', trial: false } }), '');
+  assert.strictEqual(trialLine({ subscription: { status: 'expired', trial: true } }), '');
 });
