@@ -25,7 +25,8 @@ export const IconTeam = (p) => (<svg {...base} {...p}><circle cx="9" cy="8" r="3
 export const IconMail = (p) => (<svg {...base} {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>)
 export const IconPhone = (p) => (<svg {...base} {...p}><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg>)
 
-export function Logo({ size = 30 }) {
+export function Logo({ size = 30, mark = false }) {
+  if (mark) return <img src="/logo-mark.png" height={size} width={Math.round(size * 365 / 240)} alt="" aria-hidden="true" style={{ display: 'block' }} />
   return (
     <img src="/logo.png" width={size} height={size} alt="" aria-hidden="true" style={{ borderRadius: size * 0.25, display: 'block' }} />
   )

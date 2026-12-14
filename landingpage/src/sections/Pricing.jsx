@@ -62,7 +62,7 @@ export default function Pricing() {
                   <li key={f}><IconCheck width={16} height={16} /> {f}</li>
                 ))}
               </ul>
-              <a className={`btn ${i === featured ? 'btn-primary' : 'btn-ghost'}`} href="#contact">Request a demo</a>
+              <a className={`btn ${i === featured ? 'btn-primary' : 'btn-ghost'}`} href="#contact">Join the waitlist</a>
             </motion.article>
           ))}
         </div>

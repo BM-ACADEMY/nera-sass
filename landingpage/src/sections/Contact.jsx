@@ -16,6 +16,12 @@ export default function Contact() {
           transition={{ duration: 1, ease }}
         >
           <div className="contact-glow" aria-hidden="true" />
+          <div className="ct-float" aria-hidden="true">
+            <span className="b1">Hi, is this available? 👋</span>
+            <span className="b2">Booked for Saturday ✅</span>
+            <span className="b3">✦ AI replied in 6s</span>
+            <span className="b4">New lead · Priya</span>
+          </div>
           <p className="eyebrow eyebrow-dark"><span className="dot" /> Join the waitlist</p>
           <h2>Ready to answer every <em>enquiry</em>?</h2>
           <p className="contact-lead">Getnera opens to new businesses soon. Leave your details and we will set it up on your own WhatsApp number with you.</p>
