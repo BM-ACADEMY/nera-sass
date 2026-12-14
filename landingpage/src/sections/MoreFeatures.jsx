@@ -3,7 +3,7 @@ import { IconBell, IconBook, IconLink, IconTag, IconLayers, IconTeam } from '../
 
 const MINI = [
   () => (<div className="mm mm-camp"><div className="mm-bar"><i /></div><span><b>1,240</b> sent</span><span><b>86%</b> read</span><span><b>212</b> replied</span></div>),
-  () => (<div className="mm mm-cal"><span className="mm-date"><small>SAT</small><b>14</b></span><span><b>11:00 AM · Site visit</b><small>Google Meet link sent ✓</small></span></div>),
+  () => (<div className="mm mm-cal"><span className="mm-date"><small>SAT</small><b>14</b></span><span><b>11:00 AM · Site visit</b><small>Assigned to Priya</small></span></div>),
   () => (<div className="mm mm-brain"><span>Services</span><span>Prices</span><span>Policies</span><em>✦ 42 answers learned</em></div>),
   () => (<div className="mm mm-src"><span className="fb">Facebook</span><span className="ig">Instagram</span><span className="csv">CSV</span><i>→</i><b>Leads</b></div>),
   () => (<div className="mm mm-team">{['Ar', 'Ka', 'Sa'].map((x) => <i key={x}>{x}</i>)}<span>3 follow-ups due today</span></div>),
@@ -12,7 +12,7 @@ const MINI = [
 
 const ITEMS = [
   { icon: IconBell, title: 'Bulk campaigns', text: 'Send an approved template to a filtered list, like every hot lead, and watch sent, delivered, read and replied counts live.' },
-  { icon: IconLink, title: 'Bookings with Google Calendar', text: 'The AI can book a slot from a WhatsApp chat, add it to your Google Calendar and share a Google Meet link when you need one.' },
+  { icon: IconLink, title: 'Follow-up reminders', text: 'Set a due date and see the next step for each enquiry.' },
   { icon: IconBook, title: 'AI Brain', text: 'Teach the AI your services, prices and policies once. It answers from that, and passes the chat to your team when it is unsure.' },
   { icon: IconTag, title: 'Leads from everywhere', text: 'Import leads from a CSV file or bring in Facebook and Instagram lead ads, then follow up on WhatsApp from the same place.' },
   { icon: IconTeam, title: 'Team and follow-up tasks', text: 'Give every lead an owner, add labels and follow-up tasks, and see who is waiting on a reply.' },
