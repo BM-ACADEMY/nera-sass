@@ -19,7 +19,12 @@ test('Founder OpenRouter usage separates provider spend and workspace estimates'
   const get = (token, days) => request(app).get('/api/admin/usages/openrouter?days=' + days).set('Authorization', 'Bearer ' + token);
   process.env.OPENROUTER_API_KEY = 'mock-production';
   process.env.OPENROUTER_MANAGEMENT_KEY = 'mock-management';
+  delete process.env.OPENROUTER_INR_PER_USD;
   const upstream = t.mock.method(global, 'fetch', async (url, options) => {
+    if (url.includes('frankfurter.dev')) {
+      assert.equal(options.headers, undefined);
+      return { ok: true, json: async () => ({ date: '2026-12-14', rate: 92.25, base: 'USD', quote: 'INR' }) };
+    }
     const key = url.endsWith('/key');
     assert.equal(options.headers.Authorization, 'Bearer mock-' + (key ? 'production' : 'management'));
     return { ok: true, json: async () => ({ data: key
@@ -37,6 +42,12 @@ test('Founder OpenRouter usage separates provider spend and workspace estimates'
   });
   const res = await get(founder, 7);
   assert.equal(res.status, 200, res.text);
+  assert.equal(res.body.inrPerUsd, 92.25);
+  assert.equal(res.body.series[0].sent, 1);
+  assert.equal(res.body.series[0].cost, 0.01);
+  assert.match(res.body.series[0].period, /^\d{4}-\d{2}-\d{2}$/);
+  const hourly = await get(founder, 1);
+  assert.match(hourly.body.series[0].period, / \d{2}:00$/);
   assert.equal(res.body.usage.balance, 2);
   assert.equal(res.body.usage.today, 0);
   assert.equal(res.body.usage.month, 0.28);
@@ -44,6 +55,16 @@ test('Founder OpenRouter usage separates provider spend and workspace estimates'
   assert.equal(res.body.models[0].name, 'test-model');
   assert.doesNotMatch(res.text, /mock-production|mock-management/);
   delete process.env.OPENROUTER_MANAGEMENT_KEY;
+  upstream.mock.mockImplementation(async (url, options) => {
+    assert.equal(options.headers.Authorization, 'Bearer mock-production');
+    return { ok: true, json: async () => ({ data: url.endsWith('/credits')
+      ? { total_credits: 10, total_usage: 1.37 }
+      : { limit: 2, limit_remaining: 1.71 } }) };
+  });
+  const direct = await get(founder, 7);
+  assert.equal(direct.body.usage.balance, 8.63);
+  assert.equal(direct.body.usage.remaining, 1.71);
+  assert.equal(direct.body.usage.limit, 2);
   upstream.mock.mockImplementation(async () => ({ status: 401, ok: false }));
   const denied = await get(founder, 30);
   assert.equal(denied.body.usage.status, 'denied');
