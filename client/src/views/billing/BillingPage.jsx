@@ -360,24 +360,31 @@ export default function BillingPage() {
         <InvoiceDetails key={JSON.stringify(details)} details={details} manage={manage} onSaved={load} />
       </div>
 
-      <Card className="gap-3">
+      {/* Messaging API plans */}
+      <Card className="gap-4">
         <CardHeader className="block">
           <CardTitle>Messaging API plans</CardTitle>
-          <CardDescription>Monthly message allowances cover OTPs and notifications. You pay Meta its per-message fees directly, with no Getnera markup.</CardDescription>
+          <CardDescription className="mt-1">Monthly message allowances cover OTPs and notifications. You pay Meta its per-message fees directly, with no Getnera markup.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <ul className="grid gap-3 sm:grid-cols-3">
-            {API_PLANS.map((tier) => (
-              <li key={tier.code} className="rounded-lg border p-3">
-                <strong>{tier.name}</strong>
-                <p>{formatRupees(tier.price_inr)} + GST per month</p>
-                <p className="text-sm text-muted-foreground">{tier.messages_month.toLocaleString('en-IN')} messages per month</p>
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm">Monthly OTPs included with workspace plans: Desk 0, AI WhatsApp 1,000, Complete 5,000.</p>
-          <a className="font-medium underline" href="https://getnera.in/#otp-pricing">Join the waitlist</a>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {API_PLANS.map((tier) => (
+            <div key={tier.code} className="flex flex-col gap-2 rounded-xl border border-border p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[15px] font-extrabold">{tier.name}</span>
+                <Badge variant="secondary">Waitlist</Badge>
+              </div>
+              <div className="text-2xl font-extrabold">{formatRupees(tier.price_inr)}<span className="text-xs font-medium text-muted-foreground"> / month + GST</span></div>
+              <ul className="flex flex-col gap-1.5 text-[13px]">
+                {[`${tier.messages_month.toLocaleString('en-IN')} messages per month`, 'OTPs and notifications', 'Meta fees paid directly, no markup']
+                  .map((feature) => <li key={feature} className="flex gap-2"><FiCheck className="mt-0.5 shrink-0 text-green-600" /> {feature}</li>)}
+              </ul>
+              <Button asChild className="mt-auto" variant="outline">
+                <a href="https://getnera.in/#otp-pricing" target="_blank" rel="noreferrer"><FiExternalLink /> Join the waitlist</a>
+              </Button>
+            </div>
+          ))}
         </CardContent>
+        <p className="px-6 text-xs text-muted-foreground">Monthly OTPs included with workspace plans: Desk 0, AI WhatsApp 1,000, Complete 5,000.</p>
       </Card>
 
       {/* Wallet history */}
