@@ -13,6 +13,7 @@ module.exports = defineModel('waitlist_signups', {
   source_detail: { type: String },
   opt_in: { type: Boolean },
   opt_in_text: { type: String },
+  otp_at: { type: Date, default: null },
   opt_in_at: { type: Date },
   status: { type: String, default: 'waiting' },
   created_at: { type: Date, default: Date.now },

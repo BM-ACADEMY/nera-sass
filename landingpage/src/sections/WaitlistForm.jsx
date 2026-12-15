@@ -16,7 +16,7 @@ const SOURCES = [
 ]
 const EMPTY = { name: '', business: '', phone: '', email: '', source: '', source_detail: '', opt_in: false, website: '' }
 
-export default function WaitlistForm() {
+export default function WaitlistForm({ plan, onPlan }) {
   const [form, setForm] = useState(EMPTY)
   const [state, setState] = useState({ status: 'idle', error: '', fields: {} })
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
@@ -25,7 +25,7 @@ export default function WaitlistForm() {
     e.preventDefault()
     setState({ status: 'sending', error: '', fields: {} })
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, plan }) })
       const j = await r.json().catch(() => ({}))
       if (r.ok) return setState({ status: 'done', error: '', fields: {}, already: j.already })
       setState({ status: 'idle', error: j.error || 'Could not save. Please try again.', fields: j.fields || {} })
@@ -46,6 +46,12 @@ export default function WaitlistForm() {
   const err = (k) => state.fields[k] && <small className="wl-err">{state.fields[k]}</small>
   return (
     <form className="wl-form" onSubmit={submit} noValidate>
+      <label>Which waitlist would you like to join?
+        <select value={plan} onChange={e => onPlan(e.target.value)}>
+          <option value="general">Getnera business plans</option>
+          <option value="otp">WhatsApp OTP Starter</option>
+        </select>
+      </label>
       <div className="wl-grid">
         <label>Your name<input value={form.name} onChange={set('name')} autoComplete="name" required />{err('name')}</label>
         <label>Business name<input value={form.business} onChange={set('business')} autoComplete="organization" required />{err('business')}</label>

@@ -20,7 +20,7 @@ const FALLBACK = [
 ]
 
 
-export default function Pricing() {
+export default function Pricing({ onPlan }) {
   const [plans, setPlans] = useState(FALLBACK)
 
   useEffect(() => {
@@ -42,7 +42,6 @@ export default function Pricing() {
           <h2>Try Nera for <em>7 days.</em> No card needed.</h2>
           <p className="pricing-sub">Get Complete features with 50 AI replies for the entire trial. Your trial ends automatically.</p>
         </motion.div>
-        {showOffer && (
           <aside className="otp-offer" aria-label="WhatsApp OTP Starter waitlist">
             <div>
               <p className="eyebrow"><span className="dot" /> Waitlist only</p>
@@ -50,9 +49,8 @@ export default function Pricing() {
               <p>WhatsApp OTP from Rs 299 plus GST per month for 10,000 messages (Meta's own per-message fee is paid to Meta).</p>
               <strong>First month free for the first 20 waitlist businesses on OTP Starter only.</strong>
             </div>
-            <a className="btn btn-primary" href="#contact">Join the waitlist</a>
+            <a className="btn btn-primary" href="#contact" onClick={() => onPlan('otp')}>Join the waitlist</a>
           </aside>
-        )}
         <div className="price-grid">
           {plans.map((p, i) => (
             <motion.article
@@ -74,7 +72,7 @@ export default function Pricing() {
                   <li key={f}><IconCheck width={16} height={16} /> {f}</li>
                 ))}
               </ul>
-              <a className={`btn ${p.code === 'whatsapp' ? 'btn-primary' : 'btn-ghost'}`} href="#contact">Join the waitlist</a>
+              <a className={`btn ${p.code === 'whatsapp' ? 'btn-primary' : 'btn-ghost'}`} href="#contact" onClick={() => onPlan('general')}>Join the waitlist</a>
             </motion.article>
           ))}
         </div>

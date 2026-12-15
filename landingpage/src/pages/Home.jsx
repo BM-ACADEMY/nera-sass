@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Layout from '../components/Layout'
 import Hero from '../sections/Hero'
 import Marquee from '../sections/Marquee'
@@ -19,6 +20,7 @@ const links = [
 ]
 
 export default function Home() {
+  const [plan, setPlan] = useState('general')
   return (
     <Layout links={links}>
       <main>
@@ -29,9 +31,9 @@ export default function Home() {
         <Features />
         <HowItWorks />
         <MoreFeatures />
-        <Pricing />
+        <Pricing onPlan={setPlan} />
         <Faq />
-        <Contact />
+        <Contact plan={plan} onPlan={setPlan} />
       </main>
     </Layout>
   )
