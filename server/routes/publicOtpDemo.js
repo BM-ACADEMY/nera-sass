@@ -24,8 +24,19 @@ const sys = (fn) => runAsSystem(fn, 'otp-demo');
 const OPT_IN_TEXT = 'I agree that Getnera (Afra Ventures) may send me one verification code on WhatsApp for this demo.';
 const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'];
 // Meta phone_number_id of +91 78269 97187 (AFRA Ventures): never a sender here.
 const FORBIDDEN_SENDER_IDS = ['1437780719414090'];
+
+function cleanUtm(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out = {};
+  for (const k of UTM_KEYS) {
+    const v = String(raw[k] ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
+    if (v) out[k] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 const isEnabled = () => String(process.env.OTP_DEMO_ENABLED || '').toLowerCase() === 'true';
 const dailyCap = () => Number(process.env.OTP_DEMO_DAILY_CAP || 100);
@@ -70,6 +81,7 @@ router.post('/send', sendLimit, async (req, res) => {
 
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   const phoneHash = keyed('phone', to);
+  const utm = cleanUtm(req.body?.utm);
   const now = new Date();
   let row;
   try {
@@ -79,6 +91,7 @@ router.post('/send', sendLimit, async (req, res) => {
       day,
       code_hash: keyed('code', `${phoneHash}:${code}`),
       expires_at: new Date(now.getTime() + CODE_MINUTES * 60000),
+      ...(utm ? { utm } : {}),
       opt_in: true,
       opt_in_text: OPT_IN_TEXT,
       opt_in_at: now,

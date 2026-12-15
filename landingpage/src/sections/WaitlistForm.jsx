@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { IconArrow } from '../components/Icons'
+import { getUtmParams, trackEvent } from '../lib/tracking'
 
 // #515: until Meta approves the Messaging API, businesses join a waitlist.
 // The opt-in tick-box is required; the wording below is also stored by the API.
@@ -16,18 +17,34 @@ const SOURCES = [
 ]
 const EMPTY = { name: '', business: '', phone: '', email: '', source: '', source_detail: '', opt_in: false, website: '' }
 
-export default function WaitlistForm({ plan, onPlan }) {
+export default function WaitlistForm() {
   const [form, setForm] = useState(EMPTY)
   const [state, setState] = useState({ status: 'idle', error: '', fields: {} })
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+
+  useEffect(() => {
+    const utm = getUtmParams()
+    const src = String(utm.utm_source || '').toLowerCase()
+    const known = ['google', 'instagram', 'facebook', 'whatsapp']
+    if (known.includes(src)) {
+      setForm((f) => (f.source ? f : { ...f, source: src, source_detail: f.source_detail || utm.utm_campaign || '' }))
+    }
+  }, [])
 
   async function submit(e) {
     e.preventDefault()
     setState({ status: 'sending', error: '', fields: {} })
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, plan }) })
+      const r = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, utm: getUtmParams() }),
+      })
       const j = await r.json().catch(() => ({}))
-      if (r.ok) return setState({ status: 'done', error: '', fields: {}, already: j.already })
+      if (r.ok) {
+        trackEvent('Lead', { content_name: 'getnera_waitlist', status: j.already ? 'existing' : 'new' })
+        return setState({ status: 'done', error: '', fields: {}, already: j.already })
+      }
       setState({ status: 'idle', error: j.error || 'Could not save. Please try again.', fields: j.fields || {} })
     } catch {
       setState({ status: 'idle', error: 'No connection. Please try again.', fields: {} })
@@ -46,12 +63,6 @@ export default function WaitlistForm({ plan, onPlan }) {
   const err = (k) => state.fields[k] && <small className="wl-err">{state.fields[k]}</small>
   return (
     <form className="wl-form" onSubmit={submit} noValidate>
-      <label>Which waitlist would you like to join?
-        <select value={plan} onChange={e => onPlan(e.target.value)}>
-          <option value="general">Getnera business plans</option>
-          <option value="otp">WhatsApp OTP Starter</option>
-        </select>
-      </label>
       <div className="wl-grid">
         <label>Your name<input value={form.name} onChange={set('name')} autoComplete="name" required />{err('name')}</label>
         <label>Business name<input value={form.business} onChange={set('business')} autoComplete="organization" required />{err('business')}</label>
