@@ -42,15 +42,6 @@ export default function Pricing({ onPlan }) {
           <h2>Try Nera for <em>7 days.</em> No card needed.</h2>
           <p className="pricing-sub">Get Complete features with 50 AI replies for the entire trial. Your trial ends automatically.</p>
         </motion.div>
-          <aside className="otp-offer" aria-label="WhatsApp OTP Starter waitlist">
-            <div>
-              <p className="eyebrow"><span className="dot" /> Waitlist only</p>
-              <h3>WhatsApp OTP Starter</h3>
-              <p>WhatsApp OTP from Rs 299 plus GST per month for 10,000 messages (Meta's own per-message fee is paid to Meta).</p>
-              <strong>First month free for the first 20 waitlist businesses on OTP Starter only.</strong>
-            </div>
-            <a className="btn btn-primary" href="#contact" onClick={() => onPlan('otp')}>Join the waitlist</a>
-          </aside>
         <div className="price-grid">
           {plans.map((p, i) => (
             <motion.article
