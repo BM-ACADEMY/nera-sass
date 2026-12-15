@@ -9,6 +9,7 @@ import {
   formatInr, formatRupees, canManageBilling, allowanceBar, aiStatusLine, planAction, validTopup, ledgerLabel,
   paymentsOpen, PAYMENTS_SOON_NOTICE, isTrial, trialLine,
 } from '../settings/billingPolicy.js';
+import { API_PLANS } from '../developer/developerPolicy.js';
 import { Callout, FormRow } from '../settings/SettingsKit.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -358,6 +359,26 @@ export default function BillingPage() {
 
         <InvoiceDetails key={JSON.stringify(details)} details={details} manage={manage} onSaved={load} />
       </div>
+
+      <Card className="gap-3">
+        <CardHeader className="block">
+          <CardTitle>Messaging API plans</CardTitle>
+          <CardDescription>Monthly message allowances cover OTPs and notifications. You pay Meta its per-message fees directly, with no Getnera markup.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <ul className="grid gap-3 sm:grid-cols-3">
+            {API_PLANS.map((tier) => (
+              <li key={tier.code} className="rounded-lg border p-3">
+                <strong>{tier.name}</strong>
+                <p>{formatRupees(tier.price_inr)} + GST per month</p>
+                <p className="text-sm text-muted-foreground">{tier.messages_month.toLocaleString('en-IN')} messages per month</p>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm">Monthly OTPs included with workspace plans: Desk 0, AI WhatsApp 1,000, Complete 5,000.</p>
+          <a className="font-medium underline" href="https://getnera.in/#otp-pricing">Join the waitlist</a>
+        </CardContent>
+      </Card>
 
       {/* Wallet history */}
       <Card className="gap-3">
