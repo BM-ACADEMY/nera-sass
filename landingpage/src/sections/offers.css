@@ -12,3 +12,10 @@
 
 #otp-pricing { scroll-margin-top: 100px; }
 .otp-offer .otp-rate { font-size: clamp(2rem, 4vw, 3.5rem); letter-spacing: -.045em; }
+.otp-tier-panel { display:grid; gap:24px; }
+.otp-tier-panel table { width:100%; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums; }
+.otp-tier-panel th,.otp-tier-panel td { padding:14px 8px; border-bottom:1px solid #bbd8c5; }
+.otp-tier-panel thead th { font-size:.8rem; color:#476452; }
+.otp-tier-panel tr > :last-child { text-align:right; font-weight:700; }
+.otp-tier-panel footer { display:flex; gap:16px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+@media(max-width:500px){.otp-tier-panel th,.otp-tier-panel td{padding:12px 4px}}
