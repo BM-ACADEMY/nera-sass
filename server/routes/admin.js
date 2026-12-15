@@ -33,6 +33,7 @@ const createMetaInventoryRouter = require('./adminMetaInventory');
 const { logScope } = require('../services/workflowLog');
 const n8nApi = require('../services/n8nApi');
 const billing = require('../services/billing');
+const launchOffers = require('../services/launchOffers');
 const workspaceWelcome = require('../services/workspaceWelcome');
 
 function fail(res, error) {
@@ -104,10 +105,21 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
     try {
       const { WaitlistSignups } = require('../models');
       const rows = await WaitlistSignups.find({}, { _id: 0 }).sort({ created_at: -1 }).limit(500).lean();
-      res.json({ signups: rows, total: await WaitlistSignups.countDocuments({}) });
+      res.json({ signups: rows, total: await WaitlistSignups.countDocuments({}), offers: await launchOffers.summary() });
     } catch (error) {
       return fail(res, error);
     }
+  });
+
+  router.post('/waitlist/:id/whatsapp-prepaid', permit('platform.billing.manage'), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1 || req.body?.confirmed !== true) return res.status(400).json({ error: 'Confirm the six-month prepayment first.' });
+    try {
+      const row = await require('../models').WaitlistSignups.findOne({ id, opt_in: true }).lean();
+      if (!row) return res.status(404).json({ error: 'Waitlist entry not found.' });
+      if (!await launchOffers.record(row, req.user.id)) return res.status(409).json({ error: 'This business is already counted or all 50 places are taken.' });
+      res.status(201).json({ ok: true });
+    } catch (error) { return fail(res, error); }
   });
 
   router.get('/tenants', permit('platform.tenants.view'), async (req, res) => {

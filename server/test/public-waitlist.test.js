@@ -71,3 +71,33 @@ test('staff can list sign-ups; a workspace owner and no login cannot', async () 
   assert.ok([401, 403].includes(no.status));
   assert.ok([401, 403].includes((await request(app).get('/api/admin/waitlist')).status));
 });
+
+test('OTP waitlist and verified WhatsApp launch places are independent and capped', async () => {
+  const { Users, WaitlistSignups } = require('../models');
+  const { runAsSystem } = require('../services/tenantContext');
+  const token = async role => runAsSystem(async () => 'Bearer ' + makeToken((await Users.create({
+    is_active: true, token_version: 0, password_hash: 'x', tenant_id: null, is_platform_staff: true,
+    staff_role: role, email: role + '@nera.test', name: role,
+  })).toObject(), { mfa: true }), 'test');
+  const founder = await token('founder');
+  const ops = await token('ops');
+  const claim = (id, auth = founder) => request(app).post('/api/admin/waitlist/' + id + '/whatsapp-prepaid').set('Authorization', auth).send({ confirmed: true });
+  await request(app).post('/api/public/waitlist').send(good).expect(201);
+  const row = await WaitlistSignups.findOne({}).lean();
+  await claim(row.id, ops).expect(403);
+  await claim(row.id).expect(201);
+  await claim(row.id).expect(409);
+  const service = require('../services/launchOffers');
+  assert.deepEqual((await service.summary()).otp, []);
+  await request(app).post('/api/public/waitlist').send({ ...good, plan: 'otp' }).expect(200);
+  assert.deepEqual((await service.summary()).otp, [row.id]);
+  const rows = await WaitlistSignups.create(Array.from({ length: 55 }, (_, i) => ({
+    business: 'Business ' + i, phone: String(919100000000 + i), opt_in: true, otp_at: new Date(),
+  })));
+  const results = await Promise.all(rows.map(r => service.record(r, 1)));
+  assert.equal(results.filter(Boolean).length, 49);
+  const report = await request(app).get('/api/admin/waitlist').set('Authorization', founder).expect(200);
+  assert.equal(report.body.offers.whatsapp.length, 50);
+  assert.equal(report.body.offers.otp.length, 20);
+  assert.equal(report.body.offers.otp[0], row.id);
+});
