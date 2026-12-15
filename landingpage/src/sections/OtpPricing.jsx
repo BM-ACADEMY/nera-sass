@@ -1,4 +1,4 @@
-﻿const plans = [
+const plans = [
   ['Starter', '10,000', '299'],
   ['Growth', '30,000', '799'],
   ['Scale', '1,00,000', '1,999'],
@@ -12,7 +12,7 @@ export default function OtpPricing({ onPlan }) {
           <header>
             <p className="eyebrow"><span className="dot" /> Messaging API</p>
             <h2 id="otp-pricing-title">WhatsApp OTP pricing</h2>
-            <p>Monthly plans for OTPs and notifications. Meta bills its per-message fees separately.</p>
+            <p>WhatsApp OTP from Rs 299 plus GST per month for 10,000 messages (Meta's own per-message fee is paid to Meta).</p>
           </header>
           <table aria-label="WhatsApp Messaging API monthly plans">
             <thead><tr><th scope="col">Plan</th><th scope="col">Messages / month</th><th scope="col">Monthly price + GST</th></tr></thead>
