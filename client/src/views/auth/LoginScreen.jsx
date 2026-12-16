@@ -85,7 +85,7 @@ const Field = ({ label, htmlFor, children }) => (
   </div>
 );
 
-const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-[15px] text-[#0d1b14] outline-none transition focus:border-[#25b463] focus:ring-4 focus:ring-[#25b463]/15';
+const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white pl-10 pr-3 text-[15px] text-[#0d1b14] outline-none transition focus:border-[#25b463] focus:ring-4 focus:ring-[#25b463]/15';
 
 // Customer sign-in: password, then the second step: the default method's
 // code (app, email or WhatsApp), with a switch to any other method that is on,
@@ -342,7 +342,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
   );
 
   return (
-    <div className="relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
+    <div className="relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-gradient-to-br from-white via-[#fbfdfc] to-[#eefaf3] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
       <LoginSideArt />
 
       {/* Top-left Getnera brand mark */}
@@ -368,7 +368,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#25d366" /><path d="M12 5.5a6.5 6.5 0 0 0-5.6 9.8L5.5 18.5l3.3-.9A6.5 6.5 0 1 0 12 5.5z" fill="none" stroke="#fff" strokeWidth="1.4" /><path d="M9.6 9.2c.2-.4.4-.4.6-.4h.4c.1 0 .3 0 .4.3l.5 1.2c0 .1.1.3 0 .4l-.3.4c-.1.1-.2.2 0 .4.3.5.8 1.1 1.6 1.5.2.1.3.1.4 0l.5-.6c.1-.2.3-.1.4-.1l1.2.6c.2.1.3.1.3.3 0 .2 0 .8-.4 1.1-.3.3-.9.5-1.6.3-1.5-.4-3-1.7-3.7-3.1-.4-.8-.4-1.5-.3-1.8z" fill="#fff" /></svg>
                 WhatsApp <span className="text-[#25b463]">+</span> AI <span className="text-[#25b463]">+</span> CRM
               </div>
-              <h1 className="m-0 text-[30px] font-extrabold leading-tight tracking-tight text-[#0d1b14] sm:text-[40px]">
+              <h1 className="m-0 text-[30px] font-extrabold leading-tight tracking-tight text-[#0d1b14] sm:text-[44px]">
                 Welcome back! <span className="gn-wave inline-block">👋</span>
               </h1>
               <p className="mt-2 hidden max-w-[400px] text-[15px] leading-relaxed text-slate-500 sm:block">Sign in to your Getnera workspace and manage your leads, conversations, and automations.</p>
@@ -376,7 +376,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             </div>
           )}
 
-          <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8">
+          <div className="w-full rounded-3xl border border-white bg-white p-5 shadow-[0_24px_60px_-20px_rgba(13,27,20,0.18)] sm:p-8">
             {art && <div className="mb-3 flex justify-center">{art}</div>}
             {step === 'password' ? (
               <>

@@ -152,8 +152,8 @@ function Eye({ cx, cy, look, closed }) {
     <g style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: closed ? 'scaleY(0.1)' : 'scaleY(1)', transition: 'transform 90ms ease-in-out' }}>
       <ellipse cx={cx} cy={cy} rx="10.5" ry="12.5" fill={INK} />
       <g style={{ transform: `translate(${look.x}px, ${look.y}px)`, transition: 'transform 90ms ease-out' }}>
-        <circle cx={cx} cy={cy} r="6" fill="#1f3a2c" />
-        <circle cx={cx + 3.2} cy={cy - 4} r="3.4" fill="#fff" />
+        <circle cx={cx} cy={cy} r="6.5" fill="#14532d" />
+        <circle cx={cx + 3.2} cy={cy - 4} r="4" fill="#fff" />
         <circle cx={cx - 3} cy={cy + 3.6} r="1.5" fill="#fff" opacity="0.85" />
       </g>
     </g>
@@ -170,18 +170,20 @@ function Robot({ eye, talking, happy }) {
           {/* Antenna with a breathing glow */}
           <path d="M92 50 C92 40 92 34 92 26" stroke={INK} strokeWidth="5" strokeLinecap="round" fill="none" />
           <circle cx="92" cy="17" r="13" fill="#3ddc84" style={{ transformOrigin: '92px 17px', animation: 'gn-glow 2.2s ease-in-out infinite' }} />
-          <circle cx="92" cy="17" r="9.5" fill="#3ddc84" stroke={INK} strokeWidth="4" />
-          <circle cx="89" cy="14" r="2.6" fill="#fff" opacity="0.9" />
+          <circle cx="92" cy="17" r="11" fill="url(#gn-ear)" stroke={INK} strokeWidth="3.5" />
+          <ellipse cx="88" cy="12.5" rx="3.6" ry="2.6" fill="#fff" opacity="0.9" />
 
           {/* Ears */}
-          <rect x="12" y="78" width="24" height="48" rx="12" fill="url(#gn-ear)" stroke={INK} strokeWidth="3.5" />
-          <rect x="148" y="78" width="24" height="48" rx="12" fill="url(#gn-ear)" stroke={INK} strokeWidth="3.5" />
-          <rect x="21" y="92" width="8" height="20" rx="4" fill="#3ddc84" opacity={talking ? 1 : 0.55} style={{ transition: 'opacity 200ms' }} />
-          <rect x="155" y="92" width="8" height="20" rx="4" fill="#3ddc84" opacity={talking ? 1 : 0.55} style={{ transition: 'opacity 200ms' }} />
+          <rect x="8" y="74" width="30" height="56" rx="15" fill="url(#gn-ear)" stroke={INK} strokeWidth="3.5" />
+          <rect x="146" y="74" width="30" height="56" rx="15" fill="url(#gn-ear)" stroke={INK} strokeWidth="3.5" />
+          <path d="M14 84c2-4 6-5 9-5M152 84c2-4 6-5 9-5" stroke="#fff" strokeOpacity=".7" strokeWidth="3" strokeLinecap="round" fill="none" />
+          <rect x="19" y="90" width="8" height="24" rx="4" fill="#0d1b14" opacity={talking ? 1 : 0.55} style={{ transition: 'opacity 200ms' }} />
+          <rect x="157" y="90" width="8" height="24" rx="4" fill="#0d1b14" opacity={talking ? 1 : 0.55} style={{ transition: 'opacity 200ms' }} />
 
           {/* Head */}
-          <rect x="22" y="40" width="140" height="120" rx="50" fill="#25b463" opacity="0.35" filter="url(#gn-blur)" />
-          <rect x="28" y="46" width="128" height="108" rx="44" fill="url(#gn-head)" stroke="#2fbf6e" strokeWidth="4" />
+          <rect x="18" y="36" width="148" height="128" rx="54" fill="#22c55e" opacity="0.55" filter="url(#gn-blur)" />
+          <rect x="28" y="46" width="128" height="108" rx="44" fill="url(#gn-head)" stroke="#34d27a" strokeWidth="5" />
+          <rect x="33" y="51" width="118" height="98" rx="39" fill="none" stroke={INK} strokeWidth="2" opacity="0.6" />
           <path d="M54 58c16-7 44-8 66-4" fill="none" stroke="#fff" strokeOpacity="0.3" strokeWidth="5" strokeLinecap="round" />
 
           {/* Face plate */}
@@ -335,7 +337,7 @@ export default function LoginSideArt() {
           </div>
 
           {/* Robot peeking over the window */}
-          <svg ref={robotRef} viewBox="0 0 210 200" className="absolute right-[78px] top-[-38px] w-[244px] overflow-visible">
+          <svg ref={robotRef} viewBox="0 0 210 200" className="absolute right-[56px] top-[-84px] w-[290px] overflow-visible">
             <defs>
               <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
                 <stop offset="0" stopColor="#3f5448" />
@@ -358,8 +360,7 @@ export default function LoginSideArt() {
             </defs>
             {/* Talk lines */}
             <g style={{ transformOrigin: '190px 40px', animation: 'gn-lines 1.6s ease-in-out infinite', opacity: typing === 'ai' ? 1 : 0.85, transition: 'opacity 300ms' }}>
-              <path d="M176 24l9-15M189 38l15-9M187 53l16 1" stroke="#ffffff" strokeWidth="12" strokeLinecap="round" fill="none" />
-              <path d="M176 24l9-15M189 38l15-9M187 53l16 1" stroke="#16a34a" strokeWidth="7" strokeLinecap="round" fill="none" />
+              <path d="M176 24l9-15M189 38l15-9M187 53l16 1" stroke="#22c55e" strokeWidth="7" strokeLinecap="round" fill="none" />
             </g>
             <Robot eye={eye} talking={typing === 'ai'} happy={toast} />
           </svg>
