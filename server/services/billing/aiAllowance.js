@@ -14,7 +14,7 @@
  * Usage is counted from outbound AI messages, so both the AI Brain and the
  * older n8n reply flow share one allowance. Runs in the tenant context.
  */
-const { Messages } = require('../../models');
+const { Messages, Subscriptions } = require('../../models');
 const subscriptions = require('./subscriptions');
 const wallet = require('./wallet');
 const alerts = require('./alerts');
@@ -25,6 +25,7 @@ const requirePlan = () => process.env.BILLING_REQUIRE_PLAN === 'true';
 const REASONS = Object.freeze({
   noPlan: 'AI replies are paused: this workspace has no active plan. Choose a plan in Settings > Billing.',
   legacyQuota: 'AI reply limit reached for this month: please reply yourself',
+  trialCap: 'Your free trial includes 50 AI replies. You have used them all. Choose a plan to continue.',
   walletEmpty: 'AI replies are paused: the plan allowance is used and the wallet is empty. Top up the wallet in Settings > Billing.',
 });
 
@@ -65,6 +66,10 @@ async function aiRepliesSince(from) {
 async function check(tenant, now = new Date()) {
   const live = await subscriptions.active(null, now);
   if (!live?.plan) {
+    // An ended trial must never fall back to the legacy unlimited rollout.
+    if ((await subscriptions.current())?.trial) {
+      return { allowed: false, reason: 'Your free trial has ended. Choose a plan to continue.', code: 'TRIAL_ENDED', source: 'none', left: 0, used: null, allowance: 0, charge_paise: 0, period_start: null, plan: null };
+    }
     const legacy = Number(tenant?.ai_reply_quota_month);
     if (Number.isFinite(legacy) && legacy > 0) {
       const used = await aiRepliesSince(startOfMonth(now));
@@ -76,6 +81,16 @@ async function check(tenant, now = new Date()) {
   }
 
   const { plan, subscription } = live;
+  if (subscription.trial) {
+    // Free trial: one cap for the whole trial, and the wallet is never charged.
+    const periodStart = new Date(subscription.current_period_start);
+    const allowance = Number(subscription.ai_reply_cap ?? subscriptions.TRIAL_AI_REPLY_CAP);
+    const used = Math.max(subscription.trial_replies || 0, await aiRepliesSince(periodStart));
+    const left = Math.max(allowance - used, 0);
+    const base = { source: 'plan', trial: true, used, allowance, left, charge_paise: 0, period_start: periodStart, plan, subscription };
+    if (left > 0) return { ...base, allowed: true, reason: null };
+    return { ...base, allowed: false, reason: allowance === subscriptions.TRIAL_AI_REPLY_CAP ? REASONS.trialCap : `Your free trial includes ${allowance} AI replies. You have used them all. Choose a plan to continue.`, code: 'TRIAL_CAP_REACHED' };
+  }
   const periodStart = planMonthStart(subscription.current_period_start, now);
   const allowance = Number(plan.ai_replies_month);
   const used = await aiRepliesSince(periodStart);
@@ -101,6 +116,13 @@ async function notifyBlocked(gate) {
       message: 'AI replies are paused: your plan allowance is used up and the wallet is empty. Top up the wallet to turn them back on.',
       meta: { allowance: gate.allowance, used: gate.used, balance_paise: gate.balance_paise ?? 0 },
     });
+  } else if (gate.code === 'TRIAL_CAP_REACHED') {
+    await alerts.raise({
+      key: `ai_trial_cap:${gate.period_start.toISOString()}`,
+      kind: 'ai_blocked',
+      message: gate.reason,
+      meta: { allowance: gate.allowance, used: gate.used },
+    });
   } else if (gate.code === 'NO_ACTIVE_PLAN') {
     await alerts.raise({
       key: `ai_no_plan:${startOfMonth(new Date()).toISOString()}`,
@@ -118,6 +140,7 @@ async function notifyBlocked(gate) {
  */
 async function settle(gate, { referenceType = 'message', referenceId, now = new Date() } = {}) {
   if (!gate || gate.source !== 'plan') return { charged_paise: 0 };
+  if (gate.trial) return { charged_paise: 0 };
   const result = { charged_paise: 0 };
   try {
     if (gate.charge_paise > 0 && referenceId != null) {
@@ -169,4 +192,26 @@ async function warnWalletLow(balancePaise, gate) {
   });
 }
 
-module.exports = { planMonthStart, REASONS, WARN_FRACTION, requirePlan, check, settle, notifyBlocked, aiRepliesSince };
+// Reserve immediately before sending so concurrent workers cannot spend the last slot twice.
+async function sendWithTrialLimit(gate, send) {
+  if (!gate.trial) return send();
+  const trial = { trial: true, current_period_start: gate.period_start };
+  // Include messages sent before the counter was introduced.
+  await Subscriptions.updateOne(trial, { $max: { trial_replies: await aiRepliesSince(gate.period_start) } });
+  const claim = await Subscriptions.updateOne({
+    ...trial, status: 'active', current_period_end: { $gt: new Date() },
+    trial_replies: { $lt: gate.allowance },
+  }, { $inc: { trial_replies: 1 } });
+  if (!claim.modifiedCount) {
+    const current = await check();
+    throw Object.assign(new Error(current.reason || 'Plan changed. Please retry.'), { code: current.code || 'PLAN_CHANGED' });
+  }
+  try {
+    return await send();
+  } catch (error) {
+    await Subscriptions.updateOne(trial, { $inc: { trial_replies: -1 } });
+    throw error;
+  }
+}
+
+module.exports = { sendWithTrialLimit, planMonthStart, REASONS, WARN_FRACTION, requirePlan, check, settle, notifyBlocked, aiRepliesSince };

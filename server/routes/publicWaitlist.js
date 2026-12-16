@@ -41,8 +41,13 @@ router.post('/', limit, express.json({ limit: '10kb' }), async (req, res) => {
   if (Object.keys(errors).length) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
   try {
     const existing = await WaitlistSignups.findOne({ phone: value.phone }, { _id: 0, id: 1 }).lean();
-    if (existing) return res.status(200).json({ ok: true, already: true });
     const now = new Date();
+    const otp = req.body.plan === 'otp';
+    if (existing) {
+      if (otp) await WaitlistSignups.updateOne({ id: existing.id, otp_at: null }, { $set: { otp_at: now } });
+      return res.status(200).json({ ok: true, already: true });
+    }
+    if (otp) value.otp_at = now;
     await WaitlistSignups.create([{ ...value, opt_in: true, opt_in_text: OPT_IN_TEXT, opt_in_at: now, created_at: now }]);
     return res.status(201).json({ ok: true });
   } catch (error) {

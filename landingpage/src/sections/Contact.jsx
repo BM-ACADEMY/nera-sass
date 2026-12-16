@@ -4,7 +4,7 @@ import WaitlistForm from './WaitlistForm'
 
 const ease = [0.22, 1, 0.36, 1]
 
-export default function Contact() {
+export default function Contact({ plan, onPlan }) {
   return (
     <section id="contact" className="contact">
       <div className="wrap">
@@ -25,7 +25,7 @@ export default function Contact() {
           <p className="eyebrow eyebrow-dark"><span className="dot" /> Join the waitlist</p>
           <h2>Ready to answer every <em>enquiry</em>?</h2>
           <p className="contact-lead">Getnera opens to new businesses soon. Leave your details and we will set it up on your own WhatsApp number with you.</p>
-          <WaitlistForm />
+          <WaitlistForm plan={plan} onPlan={onPlan} />
           <div className="contact-links">
             <a href="mailto:support@getnera.in"><IconMail width={18} height={18} /> support@getnera.in</a>
             <a href="tel:+919403892971"><IconPhone width={18} height={18} /> +91 94038 92971</a>

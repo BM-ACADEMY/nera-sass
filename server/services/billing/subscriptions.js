@@ -10,6 +10,10 @@ const { runAsTenant, currentTenantId } = require('../tenantContext');
 const plansService = require('./plans');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Free trial (#526): the Complete plan for 7 days, AI replies capped for the whole trial.
+const TRIAL_PLAN_CODE = 'complete';
+const TRIAL_DAYS = 7;
+const TRIAL_AI_REPLY_CAP = 50;
 
 const inTenant = (tenantId, fn) => (tenantId != null && Number(tenantId) !== currentTenantId() ? runAsTenant(tenantId, fn) : fn());
 
@@ -55,6 +59,8 @@ function publicSubscription(sub, now = new Date()) {
     extra_seats: Number(sub.extra_seats || 0),
     extra_numbers: Number(sub.extra_numbers || 0),
     activated_at: sub.activated_at || null,
+    trial: Boolean(sub.trial),
+    ai_reply_cap: sub.trial && sub.ai_reply_cap != null ? Number(sub.ai_reply_cap) : null,
   };
 }
 
@@ -68,10 +74,12 @@ async function activate({ tenantId = null, plan, orderId = null, paymentId = nul
   if (!plan) throw new Error('A plan is required to activate a subscription');
   return inTenant(tenantId, async () => {
     const existing = await Subscriptions.findOne({}, { _id: 0 }).lean();
-    const renewal = isLive(existing, now) && existing.plan_id === plan.id;
+    // A paid plan replaces a free trial outright: the period starts now, never from the trial.
+    const onTrial = Boolean(existing?.trial);
+    const renewal = !onTrial && isLive(existing, now) && existing.plan_id === plan.id;
     // keepPeriod: an upgrade paid pro rata. The new plan runs to the end of the
     // period already paid for, and the extras bought for it stay.
-    const upgrade = keepPeriod && isLive(existing, now) && existing.plan_id !== plan.id;
+    const upgrade = !onTrial && keepPeriod && isLive(existing, now) && existing.plan_id !== plan.id;
     const periodStart = renewal || upgrade ? new Date(existing.current_period_start) : now;
     let periodEnd = addOneMonth(now);
     if (renewal) periodEnd = addOneMonth(new Date(existing.current_period_end));
@@ -91,6 +99,8 @@ async function activate({ tenantId = null, plan, orderId = null, paymentId = nul
       cancelled_at: null,
       updated_at: now,
       'meta.last_activation_source': source,
+      trial: false,
+      ai_reply_cap: null,
     };
     if (!renewal && !upgrade) Object.assign(set, { extra_seats: 0, extra_numbers: 0 });
     // An upsert skips the model's id hook, so a new row gets its id here. Without it every new
@@ -98,6 +108,41 @@ async function activate({ tenantId = null, plan, orderId = null, paymentId = nul
     const insertId = existing ? {} : { id: await Subscriptions.nextId() };
     const sub = await Subscriptions.findOneAndUpdate({}, { $set: set, $setOnInsert: { created_at: now, ...insertId } }, { new: true, upsert: true, projection: { _id: 0 } }).lean();
     return { subscription: sub, renewal };
+  });
+}
+
+/**
+ * Starts the one free trial: the trial plan for TRIAL_DAYS from now, with
+ * trial: true and the AI reply cap on the row. The caller checks that the
+ * workspace never had a trial and has no live paid plan, and marks the tenant.
+ */
+async function startTrial({ tenantId = null, plan, now = new Date(), source = 'trial' }) {
+  if (!plan) throw new Error('A plan is required to start a trial');
+  return inTenant(tenantId, async () => {
+    const existing = await Subscriptions.findOne({}, { _id: 0 }).lean();
+    const set = {
+      plan_id: plan.id,
+      plan_code: plan.code,
+      plan_name: plan.name,
+      price_inr: plan.price_inr,
+      currency: plan.currency || 'INR',
+      status: 'active',
+      current_period_start: now,
+      current_period_end: new Date(now.getTime() + TRIAL_DAYS * DAY_MS),
+      razorpay_order_id: null,
+      razorpay_payment_id: null,
+      activated_at: existing?.activated_at || now,
+      cancelled_at: null,
+      updated_at: now,
+      extra_seats: 0,
+      extra_numbers: 0,
+      trial: true,
+      trial_replies: 0,
+      ai_reply_cap: TRIAL_AI_REPLY_CAP,
+      'meta.last_activation_source': source,
+    };
+    const insertId = existing ? {} : { id: await Subscriptions.nextId() };
+    return Subscriptions.findOneAndUpdate({}, { $set: set, $setOnInsert: { created_at: now, ...insertId } }, { new: true, upsert: true, projection: { _id: 0 } }).lean();
   });
 }
 
@@ -111,7 +156,7 @@ async function extendDays({ tenantId = null, days, now = new Date() }) {
   if (!Number.isInteger(n) || n < 1 || n > 365) throw new Error('days must be a whole number from 1 to 365');
   return inTenant(tenantId, async () => {
     const existing = await Subscriptions.findOne({}, { _id: 0 }).lean();
-    if (!existing) return null;
+    if (!existing || existing.trial) return null;
     const base = isLive(existing, now) ? new Date(existing.current_period_end) : now;
     const end = new Date(base.getTime() + n * DAY_MS);
     return Subscriptions.findOneAndUpdate({}, { $set: { current_period_end: end, status: 'active', updated_at: now } }, { new: true, projection: { _id: 0 } }).lean();
@@ -136,4 +181,4 @@ async function addExtras({ tenantId = null, kind, quantity, now = new Date() }) 
   ).lean());
 }
 
-module.exports = { DAY_MS, addOneMonth, isLive, current, active, publicSubscription, activate, cancel, addExtras, extendDays };
+module.exports = { DAY_MS, TRIAL_PLAN_CODE, TRIAL_DAYS, TRIAL_AI_REPLY_CAP, startTrial, addOneMonth, isLive, current, active, publicSubscription, activate, cancel, addExtras, extendDays };

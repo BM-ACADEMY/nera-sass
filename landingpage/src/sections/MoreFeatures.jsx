@@ -41,7 +41,7 @@ function Camp() {
 const DAYS = [['WED', 11], ['THU', 12], ['FRI', 13], ['SAT', 14], ['SUN', 15]]
 function Cal() {
   const t = useTick(6, 1100)
-  return (<Win title="Calendar" right={<span className="gc-nav"><u>Today</u>‹ › <b>December 2026</b></span>}>
+  return (<Win title="Reminders" right={<span className="gc-nav"><u>Today</u>‹ › <b>December 2026</b></span>}>
     <div className="gc">
       <div className="gc-head"><span />{DAYS.map(([d, n]) => <div key={n} className={n === 14 ? 'now' : ''}><small>{d}</small><b>{n}</b></div>)}</div>
       <div className="gc-grid">
@@ -49,7 +49,7 @@ function Cal() {
         {DAYS.map(([, n]) => (<div key={n} className="gc-col">
           {n === 12 && <span className="gc-ev grey" style={{ top: 2 }}>Team call<small>10 – 10:30am</small></span>}
           {n === 15 && <span className="gc-ev green" style={{ top: 50 }}>Review<small>12pm</small></span>}
-          {n === 14 && <AnimatePresence>{t >= 1 && <motion.span key="e" className="gc-ev" style={{ top: 26 }} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 360, damping: 22 }}>Site visit<small>11am{t >= 3 ? ' · Meet' : ''}</small></motion.span>}</AnimatePresence>}
+          {n === 14 && <AnimatePresence>{t >= 1 && <motion.span key="e" className="gc-ev" style={{ top: 26 }} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 360, damping: 22 }}>Call Priya<small>11am</small></motion.span>}</AnimatePresence>}
         </div>))}
         <i className="gc-line" />
       </div>
@@ -116,7 +116,7 @@ const MINI = [Camp, Cal, Brain, Src, Team, Rep]
 
 const ITEMS = [
   { icon: IconBell, title: 'Bulk campaigns', text: 'Send an approved template to a filtered list, like every hot lead, and watch sent, delivered, read and replied counts live.' },
-  { icon: IconLink, title: 'Bookings with Google Calendar', text: 'The AI can book a slot from a WhatsApp chat, add it to your Google Calendar and share a Google Meet link when you need one.' },
+  { icon: IconLink, title: 'Follow-up reminders', text: 'Set a due date and see the next step for each enquiry.' },
   { icon: IconBook, title: 'AI Brain', text: 'Teach the AI your services, prices and policies once. It answers from that, and passes the chat to your team when it is unsure.' },
   { icon: IconTag, title: 'Leads from everywhere', text: 'Import leads from a CSV file or bring in Facebook and Instagram lead ads, then follow up on WhatsApp from the same place.' },
   { icon: IconTeam, title: 'Team and follow-up tasks', text: 'Give every lead an owner, add labels and follow-up tasks, and see who is waiting on a reply.' },

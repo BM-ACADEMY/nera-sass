@@ -30,6 +30,7 @@ export function aiStatusLine(summary) {
   if (!ai.allowed) return ai.reason || 'AI replies are paused.';
   if (ai.source === 'legacy') return `${ai.left} AI replies left this month on your workspace quota.`;
   if (ai.source === 'none') return 'AI replies are on with no limit.';
+  if (ai.trial) return `${Number(ai.left || 0).toLocaleString('en-IN')} of ${Number(ai.allowance || 0).toLocaleString('en-IN')} free trial AI replies left.`;
   if (ai.allowance === -1) return 'Your plan includes unlimited AI replies.';
   if (ai.left > 0) return `${ai.left.toLocaleString('en-IN')} plan replies left this period.`;
   return `Plan allowance used; each reply now costs ${formatInr(ai.overage_price_paise)} from the wallet.`;
@@ -37,9 +38,22 @@ export function aiStatusLine(summary) {
 
 export const planLabel = (plan) => (plan ? `${plan.name} · ${formatRupees(plan.price_inr)} a month` : 'No plan');
 
+export const isTrial = (subscription) => Boolean(subscription?.trial && subscription.status === 'active');
+
+const trialDate = (value) => new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// "Free trial · ends 21 Dec 2026 · AI replies 12 of 50" while the free trial runs; '' otherwise.
+export function trialLine(summary) {
+  const sub = summary?.subscription;
+  if (!isTrial(sub)) return '';
+  const cap = sub.ai_reply_cap ?? summary?.ai?.allowance ?? 0;
+  const used = Math.min(Number(summary?.ai?.used || 0), cap);
+  return `Free trial · ends ${trialDate(sub.current_period_end)} · AI replies ${used} of ${cap}`;
+}
+
 // Button text on a plan card given the current subscription.
 export function planAction(plan, subscription) {
-  if (!subscription || subscription.status !== 'active') return 'Choose plan';
+  if (!subscription || subscription.status !== 'active' || subscription.trial) return 'Choose plan';
   if (subscription.plan_code === plan.code) return 'Renew for a month';
   return plan.price_inr > (subscription.price_inr || 0) ? 'Upgrade' : 'Switch';
 }

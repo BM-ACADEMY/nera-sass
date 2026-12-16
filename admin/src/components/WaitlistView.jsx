@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// #515: sign-ups from the getnera.in waitlist form, newest first. Read-only.
+// #515: sign-ups from the getnera.in waitlist form, newest first.
 const SOURCE = { google: 'Google', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', friend: 'Friend / business', event: 'Event', other: 'Other' };
 const SOURCE_STYLE = {
   google: 'bg-blue-50 text-blue-700 ring-blue-200',
@@ -38,7 +38,7 @@ const Stat = ({ label, value, hint }) => (
   </div>
 );
 
-const WaitlistView = () => {
+const WaitlistView = ({ canRecord }) => {
   const [data, setData] = useState({ signups: [], total: 0 });
   const [state, setState] = useState('loading');
   const [q, setQ] = useState('');
@@ -49,6 +49,29 @@ const WaitlistView = () => {
   };
   useEffect(() => { load(); }, []);
 
+  const [busy, setBusy] = useState(false);
+  const offers = data.offers;
+  async function record(row) {
+    if (!window.confirm('Confirm that ' + row.business + ' has prepaid six months for the WhatsApp launch offer. This permanently counts one place. It does not charge the customer.')) return;
+    setBusy(true);
+    try {
+      await axiosClient.post('/admin/waitlist/' + row.id + '/whatsapp-prepaid', { confirmed: true });
+    } catch (err) {
+      window.alert(err.response?.data?.error || 'Could not confirm the place. Check the refreshed list.');
+    } finally {
+      await load();
+      setBusy(false);
+    }
+  }
+  const places = row => {
+    if (!offers) return null;
+    const position = offers.otp.indexOf(row.id);
+    return <div className="flex flex-wrap items-center gap-2 text-xs">
+      {row.otp_at && <span className="text-green-700">OTP Starter {position >= 0 ? ' #' + (position + 1) + ' free month' : ' waitlist'}</span>}
+      {offers.whatsapp.includes(row.id) ? <span>WhatsApp prepaid</span> :
+        canRecord && offers.whatsapp.length < offers.whatsappLimit && <button disabled={busy} className="text-blue-700 underline" onClick={() => record(row)}>Record WhatsApp prepayment</button>}
+    </div>;
+  };
   const signups = data.signups || [];
   const counts = useMemo(() => signups.reduce((acc, s) => ({ ...acc, [s.source]: (acc[s.source] || 0) + 1 }), {}), [signups]);
   const topSource = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
@@ -79,6 +102,10 @@ const WaitlistView = () => {
         <Stat label="Gave email" value={withEmail} hint={signups.length ? `${Math.round((withEmail / signups.length) * 100)}% of sign-ups` : undefined} />
       </div>
 
+      {offers && <div className="grid gap-3 sm:grid-cols-2">
+        <Stat label="OTP Starter - first month free" value={offers.otp.length + ' / ' + offers.otpLimit} hint="Ordered by OTP waitlist sign-up" />
+        <Stat label="WhatsApp - six months prepaid" value={offers.whatsapp.length + ' / ' + offers.whatsappLimit} hint="Only founder-confirmed prepayments count" />
+      </div>}
       <Card className="p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -124,7 +151,7 @@ const WaitlistView = () => {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate font-medium">{s.name}</div>
-                      <div className="truncate text-xs text-muted-foreground">{s.business}</div>
+                      <div className="truncate text-xs text-muted-foreground">{s.business}</div>{places(s)}
                     </div>
                     <SourceBadge source={s.source} detail={s.source_detail} />
                   </div>
@@ -150,7 +177,7 @@ const WaitlistView = () => {
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{initials(s.name)}</div>
-                          <div className="min-w-0"><div className="truncate font-medium">{s.name}</div><div className="truncate text-xs text-muted-foreground">{s.business}</div></div>
+                          <div className="min-w-0"><div className="truncate font-medium">{s.name}</div><div className="truncate text-xs text-muted-foreground">{s.business}</div>{places(s)}</div>
                         </div>
                       </td>
                       <td className="px-3 py-3">

@@ -373,7 +373,7 @@ const Dashboard = () => {
 
           {activeTab === 'founder-reports' && <FounderReportsView />}
           {activeTab === 'usages' && (canViewUsage ? <OpenRouterUsage /> : userProfile && <p>Founder access required.</p>)}
-          {activeTab === 'waitlist' && <WaitlistView />}
+          {activeTab === 'waitlist' && <WaitlistView canRecord={Boolean(permissions['platform.billing.manage'])} />}
 
           {activeTab === 'templates' && <TemplatesPage itemId={itemId} basePath={`/dashboard/${TAB_SLUGS.templates}`} canManage={Boolean(permissions['platform.meta'])} />}
           {activeTab === 'settings' && <AdminSettingsView userProfile={userProfile} section={itemId} permissions={permissions} onProfileChanged={fetchProfile} />}
