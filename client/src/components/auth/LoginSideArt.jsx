@@ -312,6 +312,7 @@ export default function LoginSideArt() {
           <marker id="gn-ah" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="18" markerHeight="18" markerUnits="userSpaceOnUse" orient="auto">
             <path d="M3 2.5 L9 6 L3 9.5" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </marker>
+          <filter id="gn-card-shadow" x="-20%" y="-30%" width="140%" height="180%"><feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#0d1b14" floodOpacity="0.14" /></filter>
           <filter id="gn-arrow-shadow" x="-30%" y="-30%" width="160%" height="160%">
             <feDropShadow dx="0" dy="1" stdDeviation="1.6" floodColor="#0d1b14" floodOpacity="0.6" />
           </filter>
@@ -349,8 +350,8 @@ export default function LoginSideArt() {
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="136" cy="430" r="4.5" fill="#ffffff" />
-          <path d="M136 430 C 40 440 110 300 42 240" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M136 430 C 40 440 110 300 42 240" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <path d="M136 430 C 96 432 70 400 86 376 C 100 356 124 374 108 392 C 88 412 46 370 42 240" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M136 430 C 96 432 70 400 86 376 C 100 356 124 374 108 392 C 88 412 46 370 42 240" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
@@ -361,7 +362,7 @@ export default function LoginSideArt() {
             transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
           }}
         >
-          <rect x="0" y="0" width="200" height="62" rx="16" fill="#ffffff" />
+          <rect x="0" y="0" width="200" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
           <circle cx="32" cy="31" r="15" fill="#22c55e" />
           <path d="M25.5 31.5l4.5 4.5 8.5-9" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
             style={{ strokeDasharray: 22, strokeDashoffset: 0, transition: 'stroke-dashoffset 420ms ease-out 450ms' }} />
@@ -371,8 +372,8 @@ export default function LoginSideArt() {
 
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="214" cy="200" r="4.5" fill="#ffffff" />
-          <path d="M214 200 C 170 150 270 60 198 -2" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M214 200 C 170 150 270 60 198 -2" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <path d="M214 200 C 214 160 240 140 226 118 C 212 98 190 118 206 132 C 236 156 236 60 198 -2" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M214 200 C 214 160 240 140 226 118 C 212 98 190 118 206 132 C 236 156 236 60 198 -2" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
@@ -383,7 +384,7 @@ export default function LoginSideArt() {
             transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
           }}
         >
-          <rect x="0" y="0" width="262" height="62" rx="16" fill="#ffffff" />
+          <rect x="0" y="0" width="262" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
           {/* Calendar icon */}
           <rect x="15" y="13" width="34" height="36" rx="7" fill="#ffffff" stroke="#dadce0" strokeWidth="1.5" />
           <path d="M15 20a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v4H15z" fill="#1a73e8" />
