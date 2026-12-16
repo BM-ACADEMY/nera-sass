@@ -87,7 +87,7 @@ function LiveChat({ onToast, onTyping, reduced }) {
           else later(1000, () => setRead(i + 1));
           if (m.toast) later(450, () => onToast(true));
         }
-        await later(4200);
+        await later(6500);
         // Clear and start the next round
         setShown(0); setRead(0); onToast(false); setRound((r) => r + 1);
       }
@@ -235,6 +235,7 @@ export default function LoginSideArt() {
   const svgRef = useRef(null);
   const [eye, setEye] = useState({ x: 0, y: 0, tilt: 0 });
   const [toast, setToast] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [typing, setTyping] = useState(null);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -264,6 +265,13 @@ export default function LoginSideArt() {
     window.addEventListener('mousemove', onMove, { passive: true });
     return () => window.removeEventListener('mousemove', onMove);
   }, []);
+
+  // The calendar card follows the booked card a moment later
+  useEffect(() => {
+    if (!toast) { setSaved(false); return undefined; }
+    const id = setTimeout(() => setSaved(true), reducedMotion ? 0 : 1100);
+    return () => clearTimeout(id);
+  }, [toast, reducedMotion]);
 
   const onToast = useCallback((v) => setToast(v), []);
   const onTyping = useCallback((v) => setTyping(v), []);
@@ -296,7 +304,8 @@ export default function LoginSideArt() {
       <svg
         ref={svgRef}
         viewBox="0 0 520 560"
-        className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px]"
+        overflow="visible"
+        className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px] overflow-visible"
       >
         <defs>
           <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
@@ -330,28 +339,52 @@ export default function LoginSideArt() {
           <path d="M428 72c2 12 7 17 19 19-12 2-17 7-19 19-2-12-7-17-19-19 12-2 17-7 19-19z" fill={INK} />
         </g>
 
-        {/* "Lead booked" notification */}
+        {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
+        <path
+          d="M150 500 C 70 498 30 420 66 270"
+          fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeDasharray="6 7"
+          style={{ opacity: toast ? 0.9 : 0, transition: 'opacity 300ms ease' }}
+        />
+        <path d="M56 282 L66 268 L76 282" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: toast ? 0.9 : 0, transition: 'opacity 300ms ease 200ms' }} />
+
         <g
           style={{
             opacity: toast ? 1 : 0,
-            transform: toast ? 'translate(54px, 184px) scale(1)' : 'translate(40px, 204px) scale(0.7)',
-            transformOrigin: '92px 34px',
-            transition: `transform 560ms ${SPRING}, opacity 260ms ease`,
+            transform: toast ? 'translate(-40px, 196px) scale(1)' : 'translate(-30px, 214px) scale(0.8)',
+            transformOrigin: '100px 31px',
+            transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
           }}
         >
-          <rect x="0" y="0" width="184" height="64" rx="16" fill="#ffffff" />
-          <circle cx="32" cy="32" r="14" fill="#25d366" />
-          <path
-            d="M26 32.5l4 4 8.5-8.5"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{ strokeDasharray: 20, strokeDashoffset: toast ? 0 : 20, transition: 'stroke-dashoffset 400ms ease-out 250ms' }}
-          />
-          <text x="56" y="28" fontSize="13" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
-          <text x="56" y="45" fontSize="11" fontWeight="600" fill="#15803d" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
+          <rect x="0" y="0" width="200" height="62" rx="16" fill="#ffffff" />
+          <circle cx="32" cy="31" r="15" fill="#22c55e" />
+          <path d="M25.5 31.5l4.5 4.5 8.5-9" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+            style={{ strokeDasharray: 22, strokeDashoffset: toast ? 0 : 22, transition: 'stroke-dashoffset 420ms ease-out 450ms' }} />
+          <text x="58" y="27" fontSize="14" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
+          <text x="58" y="45" fontSize="12" fontWeight="600" fill="#16a34a" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
+        </g>
+
+        <path
+          d="M20 190 C -50 130 30 40 -6 -46"
+          fill="none" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeDasharray="6 7"
+          style={{ opacity: saved ? 0.9 : 0, transition: 'opacity 300ms ease' }}
+        />
+        <path d="M-17 -35 L-6 -48 L4 -34" fill="none" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: saved ? 0.9 : 0, transition: 'opacity 300ms ease 200ms' }} />
+
+        <g
+          style={{
+            opacity: saved ? 1 : 0,
+            transform: saved ? 'translate(-130px, -118px) scale(1)' : 'translate(-120px, -100px) scale(0.8)',
+            transformOrigin: '130px 31px',
+            transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
+          }}
+        >
+          <rect x="0" y="0" width="262" height="62" rx="16" fill="#ffffff" />
+          {/* Calendar icon */}
+          <rect x="15" y="13" width="34" height="36" rx="7" fill="#ffffff" stroke="#dadce0" strokeWidth="1.5" />
+          <path d="M15 20a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v4H15z" fill="#1a73e8" />
+          <text x="32" y="43" textAnchor="middle" fontSize="14" fontWeight="700" fill="#1a73e8" fontFamily="Inter, system-ui, sans-serif">17</text>
+          <text x="62" y="27" fontSize="14" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Added to Google Calendar</text>
+          <text x="62" y="45" fontSize="12" fontWeight="600" fill="#64748b" fontFamily="Inter, system-ui, sans-serif">Priya · Today, 5:30 PM</text>
         </g>
 
         {/* Chat window */}

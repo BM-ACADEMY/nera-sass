@@ -550,15 +550,23 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-500 sm:mt-5 sm:justify-between sm:text-left">
+          <div className="mt-4 flex items-center justify-center gap-2.5 text-[12.5px] font-medium text-slate-500">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg>
+            <span>Secure</span>
+            <span className="text-slate-300">|</span>
+            <span>Encrypted</span>
+            <span className="text-slate-300">|</span>
+            <span>2-step verification</span>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 whitespace-nowrap text-xs text-slate-500 sm:mt-5 sm:justify-start">
             <span>© {YEAR} Afra Ventures Private Limited</span>
-            <div className="flex items-center gap-2">
-              <Link to="/privacy-policy" className="hover:text-[#0d1b14]">Privacy</Link>
-              <span>·</span>
-              <Link to="/terms-and-conditions" className="hover:text-[#0d1b14]">Terms</Link>
-              <span>·</span>
-              <Link to="/data-deletion" className="hover:text-[#0d1b14]">Data deletion</Link>
-            </div>
+            <span className="text-slate-300">|</span>
+            <Link to="/privacy-policy" className="hover:text-[#0d1b14]">Privacy</Link>
+            <span className="text-slate-300">|</span>
+            <Link to="/terms-and-conditions" className="hover:text-[#0d1b14]">Terms</Link>
+            <span className="text-slate-300">|</span>
+            <Link to="/data-deletion" className="hover:text-[#0d1b14]">Data deletion</Link>
           </div>
         </div>
       </main>
