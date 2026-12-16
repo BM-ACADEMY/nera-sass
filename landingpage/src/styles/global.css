@@ -2127,3 +2127,19 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
   .flow2-checks span { font-size: 0.82rem; }
 }
 @media (max-width: 960px) { .flow2-card .flow2-stage { height: min(360px, 92vw); } }
+
+/* mobile: centred phone, tighter section gaps */
+@media (max-width: 899px) {
+  .ph-cam { margin-right: 0 !important; margin-left: 0; }
+  .how2-card.sm .how2-stage { display: flex; justify-content: center; }
+  .features { padding-bottom: 56px; }
+  .how2 { padding-top: 48px; padding-bottom: 40px; }
+  .more.dk { padding-top: 32px; }
+}
+@media (max-width: 899px) {
+  .how2-list .ph-cam { transform: none !important; }
+  .how2-card.sm .how2-stage { align-items: center; padding: 18px 0; }
+  .dk-pin { background: none; }
+  .how2 { padding-bottom: 24px; }
+}
+@media (max-width: 900px) { .dk-pin { padding: 0; } }
