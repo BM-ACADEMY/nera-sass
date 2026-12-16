@@ -123,6 +123,7 @@ const ITEMS = [
   { icon: IconLayers, title: 'Reports', text: 'See how many leads came in, how many became customers and the revenue they brought, day by day.' },
 ]
 
+const GLOW = ['#25b463', '#2563eb', '#7c5cff', '#e0832a', '#0d9488', '#db2777']
 function pose(d) {
   if (d < 0) return { x: -40, y: -140, rotate: -10, scale: 0.9, opacity: 0 }
   if (d === 0) return { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }
@@ -160,7 +161,7 @@ export default function MoreFeatures() {
                 <i>0{i + 1}</i><span>{it.title}</span>
               </li>))}</ol>
           </div>
-          <div className="dk-stage">{ITEMS.map((it, i) => <DeckCard key={it.title} it={it} i={i} active={active} />)}</div>
+          <div className="dk-stage"><motion.i className="dk-glow" animate={{ backgroundColor: GLOW[active] }} transition={{ duration: 0.8 }} /><i className="dk-ring" /><i className="dk-ring r2" />{ITEMS.map((it, i) => <DeckCard key={it.title} it={it} i={i} active={active} />)}</div>
         </div>
       </div>
       <div className="dk-mobile wrap">{ITEMS.map(({ icon: Icon, title, text }, i) => { const Mini = MINI[i]; return (
