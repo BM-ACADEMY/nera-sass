@@ -1,330 +1,375 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import logoMark from '../../assets/gn-logo-mark.png';
 
-const CHAT_FRAMES = [
-  { showMsg1: true, showTyping: true, showMsg2: false, showMsg3: false, showToast: false },
-  { showMsg1: true, showTyping: false, showMsg2: true, showMsg3: false, showToast: false },
-  { showMsg1: true, showTyping: false, showMsg2: true, showMsg3: true, showToast: true },
-  { showMsg1: true, showTyping: false, showMsg2: true, showMsg3: true, showToast: true },
+// One looping WhatsApp conversation: who sends, what, and how long they "type" first.
+const SCRIPT = [
+  { from: 'them', text: 'Hi! Slot available today?', time: '5:02 PM', wait: 900, type: 1300 },
+  { from: 'ai', text: 'Yes! 5:30 PM is open today. Shall I book it for you?', time: '5:02 PM', wait: 450, type: 1600 },
+  { from: 'them', text: 'Yes, confirm 5:30 PM!', time: '5:03 PM', wait: 1000, type: 1300 },
+  { from: 'ai', text: 'Booked ✅ See you at 5:30 PM, Priya.', time: '5:03 PM', wait: 400, type: 1300, toast: true },
 ];
 
+// Our own small line-icon doodles about leads and WhatsApp (chat, phone, calendar,
+// rupee, bell, megaphone, chart, ticks, bot, send...)
+// tiled over the green wave, the way a chat wallpaper sits behind messages.
+const DOODLE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(18 17) rotate(20) scale(0.62) translate(-12 -12)"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M7 10h10M7 13h6"/></g><g transform="translate(218 17) rotate(20) scale(0.62) translate(-12 -12)"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M7 10h10M7 13h6"/></g><g transform="translate(55 20) rotate(0) scale(0.78) translate(-12 -12)"><path d="M3 21h18"/><rect x="5" y="12" width="3" height="6"/><rect x="11" y="8" width="3" height="10"/><rect x="17" y="4" width="3" height="14"/></g><g transform="translate(95 20) rotate(-18) scale(0.62) translate(-12 -12)"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></g><g transform="translate(139 16) rotate(-18) scale(0.78) translate(-12 -12)"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></g><g transform="translate(179 23) rotate(-18) scale(0.62) translate(-12 -12)"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></g><g transform="translate(42 61) rotate(-18) scale(0.78) translate(-12 -12)"><rect x="5" y="8" width="14" height="11" rx="4"/><path d="M12 4v4"/><circle cx="12" cy="3" r="1"/><circle cx="9.5" cy="13" r="1"/><circle cx="14.5" cy="13" r="1"/></g><g transform="translate(81 55) rotate(-10) scale(0.62) translate(-12 -12)"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2 2 4-4"/></g><g transform="translate(121 56) rotate(8) scale(0.62) translate(-12 -12)"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></g><g transform="translate(160 61) rotate(14) scale(0.78) translate(-12 -12)"><path d="M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/></g><g transform="translate(196 61) rotate(20) scale(0.62) translate(-12 -12)"><path d="M7 4h10M7 8h10M7 4h3a4 4 0 0 1 0 8H7l8 8"/></g><g transform="translate(-4 61) rotate(20) scale(0.62) translate(-12 -12)"><path d="M7 4h10M7 8h10M7 4h3a4 4 0 0 1 0 8H7l8 8"/></g><g transform="translate(18 100) rotate(-18) scale(0.78) translate(-12 -12)"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></g><g transform="translate(55 97) rotate(20) scale(0.78) translate(-12 -12)"><path d="M3 11l18-8-8 18-2-8z"/></g><g transform="translate(99 98) rotate(14) scale(0.7) translate(-12 -12)"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></g><g transform="translate(138 97) rotate(-10) scale(0.78) translate(-12 -12)"><path d="M2 13l4 4 8-9M10 15l2 2 8-9"/></g><g transform="translate(183 96) rotate(0) scale(0.78) translate(-12 -12)"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g><g transform="translate(-17 96) rotate(0) scale(0.78) translate(-12 -12)"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g><g transform="translate(40 138) rotate(8) scale(0.7) translate(-12 -12)"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></g><g transform="translate(81 136) rotate(14) scale(0.7) translate(-12 -12)"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.4 6.6 19.4l1.3-6L3.4 9.3l6-.7z"/></g><g transform="translate(116 138) rotate(8) scale(0.7) translate(-12 -12)"><path d="M3 4h3l2 11h11l2-8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></g><g transform="translate(154 142) rotate(14) scale(0.78) translate(-12 -12)"><path d="M3 10v4h4l8 5V5L7 10z"/><path d="M18 9a4 4 0 0 1 0 6"/></g><g transform="translate(3 143) rotate(0) scale(0.78) translate(-12 -12)"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></g><g transform="translate(203 143) rotate(0) scale(0.78) translate(-12 -12)"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></g><g transform="translate(18 180) rotate(8) scale(0.62) translate(-12 -12)"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M7 10h10M7 13h6"/></g><g transform="translate(64 184) rotate(8) scale(0.78) translate(-12 -12)"><path d="M3 21h18"/><rect x="5" y="12" width="3" height="6"/><rect x="11" y="8" width="3" height="10"/><rect x="17" y="4" width="3" height="14"/></g><g transform="translate(102 176) rotate(20) scale(0.7) translate(-12 -12)"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></g><g transform="translate(142 185) rotate(8) scale(0.7) translate(-12 -12)"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></g><g transform="translate(183 184) rotate(0) scale(0.62) translate(-12 -12)"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></g><g transform="translate(-17 184) rotate(0) scale(0.62) translate(-12 -12)"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></g></svg>`)}")`;
+const WAVE_MASK = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 900" preserveAspectRatio="none"><path d="M295,0 C205,82 225,185 315,232 C175,305 155,450 245,548 C130,635 95,780 145,900 L640,900 L640,0 Z" fill="#000"/></svg>')}")`;
+
+const SPRING = 'cubic-bezier(0.34, 1.45, 0.64, 1)';
+const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const INK = '#0d1b14';
+
+const STYLES = `
+  @keyframes gn-row-in { from { grid-template-rows: 0fr; } to { grid-template-rows: 1fr; } }
+  @keyframes gn-pop-l { 0% { opacity: 0; transform: translate(-14px, 10px) scale(0.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+  @keyframes gn-pop-r { 0% { opacity: 0; transform: translate(14px, 10px) scale(0.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+  @keyframes gn-dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-4px); opacity: 1; } }
+  @keyframes gn-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+  @keyframes gn-shine { from { transform: translateX(-120%); } to { transform: translateX(320%); } }
+  @keyframes gn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes gn-glow { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.35); } }
+  @keyframes gn-talk { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+  @keyframes gn-sparkle { 0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; } 50% { transform: scale(1.18) rotate(12deg); opacity: 1; } }
+  .gn-row { display: grid; animation: gn-row-in 420ms ${EASE_OUT} both; }
+  .gn-row > div { min-height: 0; }
+  .gn-pop-l { animation: gn-pop-l 520ms ${SPRING} both; transform-origin: 0% 100%; }
+  .gn-pop-r { animation: gn-pop-r 520ms ${SPRING} both; transform-origin: 100% 100%; }
+  .gn-tick path { stroke-dasharray: 24; animation: gn-tick 380ms ease-out both; }
+`;
+
+function Ticks({ read }) {
+  return (
+    <svg viewBox="0 0 18 11" className="gn-tick ml-1 inline-block h-[10px] w-[16px] align-[-1px]">
+      <path d="M1 6l3 3 6-7" fill="none" stroke={read ? '#53bdeb' : '#8696a0'} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'stroke 300ms ease' }} />
+      {read && <path d="M7 8.6l0.6 0.4 6-7" fill="none" stroke="#53bdeb" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
+    </svg>
+  );
+}
+
+function Bubble({ from, children }) {
+  const ai = from === 'ai';
+  return (
+    <div className="gn-row">
+      <div className={`flex ${ai ? 'justify-end' : 'justify-start'} pb-1.5`}>
+        <div
+          className={`${ai ? 'gn-pop-r rounded-tr-[3px] bg-[#d9fdd3]' : 'gn-pop-l rounded-tl-[3px] bg-white'} relative max-w-[80%] overflow-hidden rounded-[10px] px-2.5 pb-1 pt-1.5 text-[12px] leading-snug text-[#111b21] shadow-[0_1px_1px_rgba(11,20,26,0.12),0_6px_14px_-6px_rgba(11,20,26,0.18)]`}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LiveChat({ onToast, onTyping, reduced }) {
+  const [shown, setShown] = useState(reduced ? SCRIPT.length : 0);
+  const [typing, setTyping] = useState(null); // 'them' | 'ai' | null
+  const [read, setRead] = useState(reduced ? SCRIPT.length : 0);
+  const [round, setRound] = useState(0);
+
+  useEffect(() => { onTyping(typing); }, [typing, onTyping]);
+
+  useEffect(() => {
+    if (reduced) { onToast(true); return undefined; }
+    let alive = true;
+    const timers = [];
+    const later = (ms, fn) => new Promise((res) => timers.push(setTimeout(() => { if (alive) { fn?.(); res(); } }, ms)));
+    (async () => {
+      while (alive) {
+        for (let i = 0; i < SCRIPT.length && alive; i += 1) {
+          const m = SCRIPT[i];
+          await later(m.wait);
+          setTyping(m.from);
+          await later(m.type);
+          setTyping(null);
+          setShown(i + 1);
+          if (m.from === 'them') await later(450, () => setRead(i + 1));
+          else later(1000, () => setRead(i + 1));
+          if (m.toast) later(450, () => onToast(true));
+        }
+        await later(4200);
+        // Clear and start the next round
+        setShown(0); setRead(0); onToast(false); setRound((r) => r + 1);
+      }
+    })();
+    return () => { alive = false; timers.forEach(clearTimeout); };
+  }, [reduced, onToast]);
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {/* Contact header */}
+      <div className="flex items-center gap-2.5 border-b border-black/5 bg-white px-4 py-2">
+        <div className="relative">
+          <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-black/5 bg-white">
+            <img src={logoMark} alt="" className="h-5 w-5 object-contain" />
+          </div>
+          <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#25d366]" />
+        </div>
+        <div className="leading-tight">
+          <div className="text-[12.5px] font-bold text-[#0d1b14]">Getnera</div>
+          <div key={typing || 'idle'} className="h-[14px] text-[10.5px] font-medium text-[#15803d]" style={{ animation: `gn-pop-l 300ms ${EASE_OUT} both` }}>
+            {typing === 'them' ? 'typing…' : typing === 'ai' ? 'Getnera AI is replying…' : 'online'}
+          </div>
+        </div>
+      </div>
+
+      {/* Messages: newest at the bottom; each new row grows, so older ones glide up */}
+      <div
+        key={round}
+        className="relative flex flex-1 flex-col justify-end overflow-hidden px-3 pt-2"
+        style={{ background: '#efeae2', backgroundImage: 'radial-gradient(rgba(13,27,20,0.05) 1px, transparent 1px)', backgroundSize: '14px 14px' }}
+      >
+        {SCRIPT.slice(0, shown).map((m, i) => (
+          <Bubble key={i} from={m.from}>
+            {m.from === 'ai' && <div className="mb-0.5 text-[10px] font-bold text-[#15803d]">Getnera AI</div>}
+            <span>{m.text}</span>
+            <span className="float-right ml-2 mt-1 whitespace-nowrap text-[9.5px] text-[#667781]">
+              {m.time}{m.from === 'ai' && <Ticks read={read > i} />}
+            </span>
+            {m.from === 'ai' && (
+              <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent" style={{ animation: 'gn-shine 900ms ease-out 200ms both' }} />
+            )}
+          </Bubble>
+        ))}
+        {typing && (
+          <Bubble key={`t${shown}`} from={typing}>
+            <span className="flex items-center gap-1 px-1 py-1">
+              {[0, 150, 300].map((d) => (
+                <span key={d} className="h-1.5 w-1.5 rounded-full bg-[#667781]" style={{ animation: `gn-dot 1s infinite ${d}ms` }} />
+              ))}
+            </span>
+          </Bubble>
+        )}
+      </div>
+
+      {/* Composer */}
+      <div className="flex items-center gap-2 bg-[#f0f2f5] px-2.5 py-1.5">
+        <div className="flex h-7 flex-1 items-center rounded-full bg-white px-3 text-[11px] text-[#8696a0]">Message</div>
+        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#25d366]">
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2z" fill="#fff" /></svg>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// One eye: dark oval, pupil drift toward the cursor, two catch-lights.
+function Eye({ cx, cy, look, closed }) {
+  return (
+    <g style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: closed ? 'scaleY(0.1)' : 'scaleY(1)', transition: 'transform 90ms ease-in-out' }}>
+      <ellipse cx={cx} cy={cy} rx="10.5" ry="12.5" fill={INK} />
+      <g style={{ transform: `translate(${look.x}px, ${look.y}px)`, transition: 'transform 90ms ease-out' }}>
+        <circle cx={cx} cy={cy} r="6" fill="#1f3a2c" />
+        <circle cx={cx + 3.2} cy={cy - 4} r="3.4" fill="#fff" />
+        <circle cx={cx - 3} cy={cy + 3.6} r="1.5" fill="#fff" opacity="0.85" />
+      </g>
+    </g>
+  );
+}
+
+function Robot({ eye, talking, happy }) {
+  const look = { x: eye.x * 0.55, y: eye.y * 0.55 };
+  return (
+    <g transform="translate(244, 92)">
+      {/* Idle float for the head only; paws stay on the card */}
+      <g style={{ animation: 'gn-float 3.4s ease-in-out infinite' }}>
+        <g style={{ transformOrigin: '92px 120px', transform: `rotate(${eye.tilt}deg)`, transition: 'transform 220ms ease-out' }}>
+          {/* Antenna with a breathing glow */}
+          <path d="M92 50 C92 40 92 34 92 26" stroke={INK} strokeWidth="5" strokeLinecap="round" fill="none" />
+          <circle cx="92" cy="17" r="13" fill="#3ddc84" style={{ transformOrigin: '92px 17px', animation: 'gn-glow 2.2s ease-in-out infinite' }} />
+          <circle cx="92" cy="17" r="9.5" fill="#3ddc84" stroke={INK} strokeWidth="4" />
+          <circle cx="89" cy="14" r="2.6" fill="#fff" opacity="0.9" />
+
+          {/* Ears */}
+          <rect x="14" y="80" width="22" height="44" rx="11" fill="url(#gn-hand)" stroke={INK} strokeWidth="4.5" />
+          <rect x="148" y="80" width="22" height="44" rx="11" fill="url(#gn-hand)" stroke={INK} strokeWidth="4.5" />
+          <rect x="21" y="92" width="8" height="20" rx="4" fill="#3ddc84" opacity={talking ? 1 : 0.55} style={{ transition: 'opacity 200ms' }} />
+          <rect x="155" y="92" width="8" height="20" rx="4" fill="#3ddc84" opacity={talking ? 1 : 0.55} style={{ transition: 'opacity 200ms' }} />
+
+          {/* Head */}
+          <rect x="28" y="46" width="128" height="108" rx="44" fill="url(#gn-head)" stroke={INK} strokeWidth="4.5" />
+          <path d="M54 58c16-7 44-8 66-4" fill="none" stroke="#fff" strokeOpacity="0.3" strokeWidth="5" strokeLinecap="round" />
+
+          {/* Face plate */}
+          <rect x="42" y="66" width="100" height="66" rx="28" fill="url(#gn-visor)" />
+          <rect x="42" y="66" width="100" height="66" rx="28" fill="none" stroke={INK} strokeOpacity="0.18" strokeWidth="2" />
+
+          {/* Cheeks */}
+          <ellipse cx="56" cy="112" rx="7" ry="4" fill="#3ddc84" opacity={happy ? 0.55 : 0.28} style={{ transition: 'opacity 300ms' }} />
+          <ellipse cx="128" cy="112" rx="7" ry="4" fill="#3ddc84" opacity={happy ? 0.55 : 0.28} style={{ transition: 'opacity 300ms' }} />
+
+          <Eye cx={74} cy={96} look={look} closed={false} />
+          <Eye cx={110} cy={96} look={look} closed={false} />
+
+          {/* Mouth: smile, big grin when booked, talking while the AI replies */}
+          {talking ? (
+            <ellipse cx="92" cy="118" rx="6" ry="4.5" fill={INK} style={{ transformBox: 'fill-box', transformOrigin: 'center', animation: 'gn-talk 260ms ease-in-out infinite' }} />
+          ) : happy ? (
+            <path d="M82 113c4 9 16 9 20 0z" fill={INK} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+          ) : (
+            <path d="M84 115c4 5 12 5 16 0" fill="none" stroke="#25b463" strokeWidth="4" strokeLinecap="round" />
+          )}
+        </g>
+      </g>
+
+      {/* Paws rest on the card edge */}
+      <g>
+        {[46, 138].map((x) => (
+          <g key={x}>
+            <ellipse cx={x} cy="152" rx="19" ry="12" fill="url(#gn-hand)" stroke={INK} strokeWidth="4.5" />
+            <path d={`M${x - 6} 146v5M${x + 1} 145v6M${x + 8} 146v5`} stroke={INK} strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+          </g>
+        ))}
+      </g>
+
+    </g>
+  );
+}
+
 /**
- * Editorial right-side organic wave and interactive Getnera AI/WhatsApp mascot
- * for the login screen: eyes track the mouse cursor and the chat animates live.
+ * Right-side art on the login screen: a green wave, a live WhatsApp chat and a
+ * Getnera robot whose eyes follow the cursor and who covers them while the
+ * password is typed.
  */
 export default function LoginSideArt() {
   const svgRef = useRef(null);
   const [eye, setEye] = useState({ x: 0, y: 0, tilt: 0 });
-  const [blink, setBlink] = useState(false);
-  const [frame, setFrame] = useState(0);
+  const [toast, setToast] = useState(false);
+  const [typing, setTyping] = useState(null);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     if (mq?.matches) {
       setReducedMotion(true);
-      setFrame(2);
       return undefined;
     }
-
     const onMove = (e) => {
       const el = svgRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      // Mascot eyes sit around (64.5% x, 33.6% y) of the 520x560 illustration viewBox
-      const cx = rect.left + rect.width * 0.645;
-      const cy = rect.top + rect.height * 0.336;
+      // Eyes sit around (65%, 34%) of the 520x560 illustration
+      const cx = rect.left + rect.width * 0.65;
+      const cy = rect.top + rect.height * 0.34;
       const dx = e.clientX - cx;
       const dy = e.clientY - cy;
       const dist = Math.hypot(dx, dy) || 1;
-      const strength = Math.min(1, dist / 220);
-      const maxX = 4.6;
-      const maxY = 3.4;
+      const strength = Math.min(1, dist / 260);
       setEye({
-        x: (dx / dist) * maxX * strength,
-        y: (dy / dist) * maxY * strength,
-        tilt: Math.max(-2.2, Math.min(2.2, (dx / 450) * 2.2)),
+        x: (dx / dist) * 7 * strength,
+        y: (dy / dist) * 7 * strength,
+        tilt: Math.max(-4, Math.min(4, (dx / 450) * 4)),
       });
     };
-
     window.addEventListener('mousemove', onMove, { passive: true });
     return () => window.removeEventListener('mousemove', onMove);
   }, []);
 
-  // Natural periodic blink
-  useEffect(() => {
-    if (reducedMotion) return undefined;
-    let closeTimer;
-    const interval = setInterval(() => {
-      setBlink(true);
-      closeTimer = setTimeout(() => setBlink(false), 140);
-    }, 4200);
-    return () => {
-      clearInterval(interval);
-      clearTimeout(closeTimer);
-    };
-  }, [reducedMotion]);
-
-  // Live WhatsApp / AI chat sequence
-  useEffect(() => {
-    if (reducedMotion) return undefined;
-    const timer = setInterval(() => {
-      setFrame((prev) => (prev + 1) % CHAT_FRAMES.length);
-    }, 1500);
-    return () => clearInterval(timer);
-  }, [reducedMotion]);
-
-  const chat = CHAT_FRAMES[frame];
+  const onToast = useCallback((v) => setToast(v), []);
+  const onTyping = useCallback((v) => setTyping(v), []);
 
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-y-0 right-0 hidden w-[44%] overflow-hidden lg:block xl:w-[46%]"
     >
-      <style>{`
-        @keyframes gn-typing-dot {
-          0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
-          30% { transform: translateY(-3px); opacity: 1; }
-        }
-        @keyframes gn-sparkle-pulse {
-          0%, 100% { transform: scale(1); opacity: 0.92; }
-          50% { transform: scale(1.12); opacity: 1; }
-        }
-      `}</style>
+      <style>{STYLES}</style>
 
-      <svg
-        viewBox="0 0 640 900"
-        preserveAspectRatio="none"
-        className="h-full w-full"
-      >
-        {/* Soft mint halo behind the scalloped green wave */}
-        <path
-          d="M250,0 C165,90 190,195 275,245 C140,320 120,460 210,555 C95,645 60,785 110,900 L640,900 L640,0 Z"
-          fill="#d7f5e3"
-        />
-        {/* Primary Getnera green scalloped organic wave */}
-        <path
-          d="M295,0 C205,82 225,185 315,232 C175,305 155,450 245,548 C130,635 95,780 145,900 L640,900 L640,0 Z"
-          fill="#25b463"
-        />
+      <svg viewBox="0 0 640 900" preserveAspectRatio="none" className="h-full w-full">
+        <path d="M250,0 C165,90 190,195 275,245 C140,320 120,460 210,555 C95,645 60,785 110,900 L640,900 L640,0 Z" fill="#d7f5e3" />
+        <path d="M295,0 C205,82 225,185 315,232 C175,305 155,450 245,548 C130,635 95,780 145,900 L640,900 L640,0 Z" fill="#25b463" />
       </svg>
+      {/* Doodle wallpaper, clipped to the green wave */}
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundImage: DOODLE,
+          backgroundSize: '200px 200px',
+          opacity: 0.18,
+          WebkitMaskImage: WAVE_MASK,
+          maskImage: WAVE_MASK,
+          WebkitMaskSize: '100% 100%',
+          maskSize: '100% 100%',
+        }}
+      />
 
-      {/* Editorial ink-and-white Getnera workspace mascot & live chat card */}
       <svg
         ref={svgRef}
         viewBox="0 0 520 560"
-        className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px] drop-shadow-[0_24px_48px_rgba(13,27,20,0.18)]"
+        className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px]"
       >
-        {/* Floating AI Sparkles */}
-        <g
-          style={{
-            transformOrigin: '132px 137px',
-            animation: reducedMotion ? 'none' : 'gn-sparkle-pulse 3.2s ease-in-out infinite',
-          }}
-        >
-          <path
-            d="M132 108c3 18 11 26 29 29-18 3-26 11-29 29-3-18-11-26-29-29 18-3 26-11 29-29z"
-            fill="#ffffff"
-          />
+        <defs>
+          <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0" stopColor="#3f5448" />
+            <stop offset="0.55" stopColor="#1e2e26" />
+            <stop offset="1" stopColor={INK} />
+          </linearGradient>
+          <linearGradient id="gn-visor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="1" stopColor="#e3f5ea" />
+          </linearGradient>
+          <filter id="gn-soft" x="-20%" y="-20%" width="140%" height="150%">
+            <feDropShadow dx="0" dy="18" stdDeviation="18" floodColor="#0d1b14" floodOpacity="0.22" />
+            <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#0d1b14" floodOpacity="0.12" />
+          </filter>
+          <linearGradient id="gn-mitt" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#e9faf0" />
+            <stop offset="1" stopColor="#b9ebcc" />
+          </linearGradient>
+          <linearGradient id="gn-hand" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="1" stopColor="#dcf1e4" />
+          </linearGradient>
+        </defs>
+
+        {/* Sparkles */}
+        <g style={{ transformOrigin: '132px 137px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.2s ease-in-out infinite' }}>
+          <path d="M132 108c3 18 11 26 29 29-18 3-26 11-29 29-3-18-11-26-29-29 18-3 26-11 29-29z" fill="#ffffff" />
         </g>
-        <g
-          style={{
-            transformOrigin: '428px 91px',
-            animation: reducedMotion ? 'none' : 'gn-sparkle-pulse 3.8s ease-in-out 1.1s infinite',
-          }}
-        >
-          <path
-            d="M428 72c2 12 7 17 19 19-12 2-17 7-19 19-2-12-7-17-19-19 12-2 17-7 19-19z"
-            fill="#0d1b14"
-          />
+        <g style={{ transformOrigin: '428px 91px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.8s ease-in-out 1.1s infinite' }}>
+          <path d="M428 72c2 12 7 17 19 19-12 2-17 7-19 19-2-12-7-17-19-19 12-2 17-7 19-19z" fill={INK} />
         </g>
 
-        {/* Floating WhatsApp-style confirmed notification bubble */}
+        {/* "Lead booked" notification */}
         <g
           style={{
-            opacity: chat.showToast ? 1 : 0.35,
-            transform: chat.showToast ? 'translate(54px, 184px) scale(1)' : 'translate(54px, 194px) scale(0.96)',
-            transition: 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease',
+            opacity: toast ? 1 : 0,
+            transform: toast ? 'translate(54px, 184px) scale(1)' : 'translate(40px, 204px) scale(0.7)',
+            transformOrigin: '92px 34px',
+            transition: `transform 560ms ${SPRING}, opacity 260ms ease`,
           }}
         >
-          <rect
-            x="0"
-            y="0"
-            width="184"
-            height="68"
-            rx="18"
-            fill="#ffffff"
-            stroke="#0d1b14"
-            strokeWidth="4.5"
-          />
-          <circle cx="32" cy="34" r="14" fill="#d7f5e3" stroke="#0d1b14" strokeWidth="3" />
+          <rect x="0" y="0" width="184" height="64" rx="16" fill="#ffffff" />
+          <circle cx="32" cy="32" r="14" fill="#25d366" />
           <path
-            d="M26 34.5l4 4 8.5-8.5"
+            d="M26 32.5l4 4 8.5-8.5"
             fill="none"
-            stroke="#0d1b14"
+            stroke="#ffffff"
             strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
+            style={{ strokeDasharray: 20, strokeDashoffset: toast ? 0 : 20, transition: 'stroke-dashoffset 400ms ease-out 250ms' }}
           />
-          <text x="56" y="30" fontSize="13" fontWeight="700" fill="#0d1b14" fontFamily="Inter, system-ui, sans-serif">
-            Lead booked
-          </text>
-          <text x="56" y="47" fontSize="11" fontWeight="600" fill="#15803d" fontFamily="Inter, system-ui, sans-serif">
-            AI replied in 1.2s
-          </text>
+          <text x="56" y="28" fontSize="13" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
+          <text x="56" y="45" fontSize="11" fontWeight="600" fill="#15803d" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
         </g>
 
-        {/* Sleek workspace window peeking from bottom-right */}
+        {/* Chat window */}
         <g transform="translate(154, 240)">
-          <rect
-            x="0"
-            y="0"
-            width="390"
-            height="350"
-            rx="28"
-            fill="#ffffff"
-            stroke="#0d1b14"
-            strokeWidth="5"
-          />
-          {/* Window top bar */}
-          <path
-            d="M2.5 28C2.5 14 14 2.5 28 2.5h334c14 0 25.5 11.5 25.5 25.5v28H2.5V28z"
-            fill="#f2fbf6"
-          />
-          <line x1="0" y1="56" x2="390" y2="56" stroke="#0d1b14" strokeWidth="4" />
-          <circle cx="28" cy="29" r="6" fill="#0d1b14" />
-          <circle cx="50" cy="29" r="6" fill="#25b463" />
-          <circle cx="72" cy="29" r="6" fill="#d7f5e3" stroke="#0d1b14" strokeWidth="2.5" />
-          <text x="94" y="33" fontSize="12" fontWeight="700" fill="#0d1b14" fontFamily="Inter, system-ui, sans-serif">
-            WhatsApp · Live AI
-          </text>
-
-          {/* Message 1: Customer incoming message */}
-          <g
-            style={{
-              opacity: chat.showMsg1 ? 1 : 0,
-              transform: chat.showMsg1 ? 'translateY(0px)' : 'translateY(8px)',
-              transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease',
-            }}
-          >
-            <rect x="24" y="78" width="212" height="42" rx="14" fill="#f2fbf6" stroke="#0d1b14" strokeWidth="3.2" />
-            <text x="40" y="103" fontSize="13" fontWeight="600" fill="#0d1b14" fontFamily="Inter, system-ui, sans-serif">
-              Hi! Slot available today?
-            </text>
-          </g>
-
-          {/* Typing indicator (shown while AI is composing) */}
-          <g
-            style={{
-              opacity: chat.showTyping ? 1 : 0,
-              transform: chat.showTyping ? 'translateY(0px)' : 'translateY(6px)',
-              transition: 'transform 260ms ease, opacity 220ms ease',
-            }}
-          >
-            <rect x="218" y="134" width="76" height="36" rx="14" fill="#0d1b14" />
-            <circle cx="241" cy="152" r="4" fill="#3ddc84" style={{ animation: 'gn-typing-dot 1s infinite 0ms' }} />
-            <circle cx="256" cy="152" r="4" fill="#3ddc84" style={{ animation: 'gn-typing-dot 1s infinite 160ms' }} />
-            <circle cx="271" cy="152" r="4" fill="#3ddc84" style={{ animation: 'gn-typing-dot 1s infinite 320ms' }} />
-          </g>
-
-          {/* Message 2: AI auto-reply */}
-          <g
-            style={{
-              opacity: chat.showMsg2 ? 1 : 0,
-              transform: chat.showMsg2 ? 'translateY(0px)' : 'translateY(10px)',
-              transition: 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease',
-            }}
-          >
-            <rect x="74" y="134" width="224" height="54" rx="15" fill="#0d1b14" />
-            <text x="92" y="157" fontSize="12.5" fontWeight="600" fill="#ffffff" fontFamily="Inter, system-ui, sans-serif">
-              Yes! 5:30 PM is open today.
-            </text>
-            <text x="92" y="175" fontSize="11.5" fontWeight="600" fill="#3ddc84" fontFamily="Inter, system-ui, sans-serif">
-              Shall I book it for you?
-            </text>
-          </g>
-
-          {/* Message 3: Customer confirmation */}
-          <g
-            style={{
-              opacity: chat.showMsg3 ? 1 : 0,
-              transform: chat.showMsg3 ? 'translateY(0px)' : 'translateY(10px)',
-              transition: 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease',
-            }}
-          >
-            <rect x="24" y="202" width="194" height="44" rx="14" fill="#d7f5e3" stroke="#0d1b14" strokeWidth="3.2" />
-            <text x="40" y="229" fontSize="13" fontWeight="700" fill="#0d1b14" fontFamily="Inter, system-ui, sans-serif">
-              Yes, confirm 5:30 PM!
-            </text>
-          </g>
+          <rect x="0" y="0" width="390" height="350" rx="16" fill="#ffffff" filter="url(#gn-soft)" />
+          <path d="M0 16C0 7 7 0 16 0h358c9 0 16 7 16 16v40H0V16z" fill="#f6f6f6" />
+          <line x1="0" y1="56" x2="390" y2="56" stroke="#e3e3e3" strokeWidth="1" />
+          <rect x="0.5" y="0.5" width="389" height="349" rx="15.5" fill="none" stroke="#000" strokeOpacity="0.08" />
+          <circle cx="28" cy="29" r="6.5" fill="#ff5f57" stroke="#e0443e" strokeWidth="1" />
+          <circle cx="50" cy="29" r="6.5" fill="#febc2e" stroke="#dea123" strokeWidth="1" />
+          <circle cx="72" cy="29" r="6.5" fill="#28c840" stroke="#1aab29" strokeWidth="1" />
+          <text x="94" y="33" fontSize="12" fontWeight="600" fill="#4b4f52" fontFamily="Inter, system-ui, sans-serif">WhatsApp · Live AI</text>
+          <foreignObject x="0" y="57" width="360" height="263">
+            <LiveChat onToast={onToast} onTyping={onTyping} reduced={reducedMotion} />
+          </foreignObject>
         </g>
 
-        {/* Friendly Getnera AI Bot Mascot peeking over the top of the card */}
-        <g transform="translate(244, 96)">
-          {/* Subtle head tilt following cursor */}
-          <g
-            style={{
-              transformOrigin: '92px 110px',
-              transform: `rotate(${eye.tilt}deg)`,
-              transition: 'transform 160ms ease-out',
-            }}
-          >
-            {/* Antenna */}
-            <line x1="92" y1="22" x2="92" y2="48" stroke="#0d1b14" strokeWidth="5" strokeLinecap="round" />
-            <circle cx="92" cy="14" r="12" fill="#3ddc84" stroke="#0d1b14" strokeWidth="4.5" />
-
-            {/* Ear pads */}
-            <rect x="16" y="78" width="20" height="42" rx="10" fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" />
-            <rect x="148" y="78" width="20" height="42" rx="10" fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" />
-
-            {/* Head */}
-            <rect
-              x="30"
-              y="46"
-              width="124"
-              height="102"
-              rx="40"
-              fill="#0d1b14"
-              stroke="#0d1b14"
-              strokeWidth="4.5"
-            />
-            {/* Visor */}
-            <rect x="46" y="68" width="92" height="52" rx="22" fill="#ffffff" />
-
-            {/* Cursor-tracking eyes with natural blink */}
-            <g
-              style={{
-                transformOrigin: '92px 92px',
-                transform: blink ? 'scaleY(0.12)' : 'scaleY(1)',
-                transition: 'transform 80ms ease-in-out',
-              }}
-            >
-              <g
-                style={{
-                  transform: `translate(${eye.x}px, ${eye.y}px)`,
-                  transition: 'transform 75ms ease-out',
-                }}
-              >
-                <circle cx="74" cy="92" r="9" fill="#0d1b14" />
-                <circle cx="77" cy="89" r="3" fill="#ffffff" />
-                <circle cx="110" cy="92" r="9" fill="#0d1b14" />
-                <circle cx="113" cy="89" r="3" fill="#ffffff" />
-              </g>
-            </g>
-
-            {/* Smile */}
-            <path
-              d="M84 106c4 5 12 5 16 0"
-              fill="none"
-              stroke="#25b463"
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
-          </g>
-
-          {/* Paws resting on the top edge of the workspace frame */}
-          <ellipse cx="46" cy="148" rx="18" ry="12" fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" />
-          <ellipse cx="138" cy="148" rx="18" ry="12" fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" />
-        </g>
+        <Robot eye={eye} talking={typing === 'ai'} happy={toast} />
       </svg>
     </div>
   );
