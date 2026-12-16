@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { message } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
-import { Mail, Lock, Eye, EyeOff, ShieldCheck, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info, Loader2 } from 'lucide-react';
-import leadosLogo from '../../assets/getnera-logo.png';
+import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info, Loader2 } from 'lucide-react';
+import gnLogoMark from '../../assets/gn-logo-mark.png';
+import LoginSideArt from '../../components/auth/LoginSideArt.jsx';
 import { api } from '../../services/api.js';
 import { mfaErrorKind, NOTICES } from '../../services/session.js';
 import OtpInput from '../../components/auth/OtpInput.jsx';
@@ -31,7 +32,7 @@ const Spinner = () => <Loader2 size={16} className="animate-spin" />;
 const PrimaryButton = ({ children, className, ...props }) => (
   <button
     {...props}
-    className={cn('flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50', className)}
+    className={cn('flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#15803d] text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50', className)}
   >
     {children}
   </button>
@@ -48,14 +49,14 @@ const MethodCard = ({ icon: Icon, tone, tile, title, text, onClick, disabled }) 
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md disabled:pointer-events-none disabled:opacity-60"
+    className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#25b463]/60 hover:shadow-md disabled:pointer-events-none disabled:opacity-60"
   >
     {tile ? <MethodTile method={tile} size={44} /> : <span className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl', tone)}><Icon size={22} /></span>}
     <span className="min-w-0 flex-1">
       <span className="block font-semibold leading-snug text-slate-900">{title}</span>
       <span className="mt-0.5 block text-[13px] leading-snug text-slate-500">{text}</span>
     </span>
-    <ChevronRight size={18} className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600" />
+    <ChevronRight size={18} className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#15803d]" />
   </button>
 );
 
@@ -76,7 +77,7 @@ const Field = ({ label, htmlFor, children }) => (
   </div>
 );
 
-const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-[15px] text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10';
+const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-[15px] text-[#0d1b14] outline-none transition focus:border-[#25b463] focus:ring-4 focus:ring-[#25b463]/15';
 
 // Customer sign-in: password, then the second step: the default method's
 // code (app, email or WhatsApp), with a switch to any other method that is on,
@@ -325,33 +326,54 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
   const waVerify = step === 'verify' && method === 'whatsapp' && !useRecovery;
   const waUsedUp = sendsUsedUp(waStatus);
   const resend = (channel, purpose) => (
-    <LinkButton disabled={resendIn > 0 || busy || (channel === 'whatsapp' && purpose === 'login' && waUsedUp)} onClick={() => sendCode(channel, purpose)} className="text-blue-600">
+    <LinkButton disabled={resendIn > 0 || busy || (channel === 'whatsapp' && purpose === 'login' && waUsedUp)} onClick={() => sendCode(channel, purpose)} className="text-[#15803d]">
       {resendIn > 0 && !(channel === 'whatsapp' && purpose === 'login' && waUsedUp) ? `Resend code in ${resendIn}s` : 'Didn’t get it? Resend code'}
     </LinkButton>
   );
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[#f5f8fc] px-4 py-6" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
-      {/* Form */}
-      <main className="flex w-full flex-col items-center">
-        <div className="mb-5 flex items-center gap-2.5">
-          <img src={leadosLogo} alt="" className="h-9 w-9 rounded-lg object-cover" />
-          <span className="text-lg font-extrabold text-slate-900">Getnera</span>
+    <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
+      <LoginSideArt />
+
+      {/* Top-left Getnera brand mark */}
+      <header className="relative z-10 px-6 pt-7 sm:px-10 lg:px-16">
+        <div className="inline-flex items-center gap-2.5">
+          <img src={gnLogoMark} alt="" className="h-8 w-auto" />
+          <span className="text-xl font-extrabold tracking-tight text-[#0d1b14]">Getnera</span>
         </div>
+      </header>
 
-        <div className="w-full max-w-[420px] rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
-          {art && <div className="mb-2 flex justify-center">{art}</div>}
+      {/* Left-aligned login column */}
+      <main className="relative z-10 flex flex-1 items-center px-6 py-8 sm:px-10 lg:w-[58%] lg:px-16">
+        <div className="mx-auto w-full max-w-[440px]">
           {step === 'password' && (
-            <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><ShieldCheck size={22} /></span>
+            <h1
+              className="mb-6 text-4xl font-bold tracking-tight text-[#0d1b14] sm:text-[44px] sm:leading-[1.1]"
+              style={{ fontFamily: "Georgia, Cambria, 'Times New Roman', serif" }}
+            >
+              Welcome back!
+            </h1>
           )}
-          <h1 className={cn('m-0 font-sans text-2xl font-extrabold tracking-tight text-slate-900', art && 'text-center')}>{heading[0]}</h1>
-          <p className={cn('mt-1.5 text-sm text-slate-500', art && 'text-center')}>{heading[1]}</p>
 
-          {notice && (
-            <div className="mt-5 flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2.5 text-[13px] text-blue-800">
-              <Info size={16} className="mt-0.5 shrink-0" /> {notice}
-            </div>
-          )}
+          <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-6 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8">
+            {art && <div className="mb-3 flex justify-center">{art}</div>}
+            {step === 'password' ? (
+              <>
+                <h2 className="m-0 text-xl font-bold tracking-tight text-[#0d1b14]">Sign in to Getnera</h2>
+                <p className="mt-1 text-sm text-slate-500">Enter your workspace email and password.</p>
+              </>
+            ) : (
+              <>
+                <h1 className={cn('m-0 font-sans text-2xl font-extrabold tracking-tight text-[#0d1b14]', art && 'text-center')}>{heading[0]}</h1>
+                <p className={cn('mt-1.5 text-sm text-slate-500', art && 'text-center')}>{heading[1]}</p>
+              </>
+            )}
+
+            {notice && (
+              <div className="mt-5 flex items-start gap-2 rounded-xl border border-[#25b463]/25 bg-[#ecfdf5] px-3 py-2.5 text-[13px] text-[#0d1b14]">
+                <Info size={16} className="mt-0.5 shrink-0 text-[#15803d]" /> {notice}
+              </div>
+            )}
 
           <div className="mt-6">
             {step === 'password' && (
@@ -389,7 +411,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             {step === 'verify' && (
               <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="flex flex-col gap-5">
                 {useRecovery ? (
-                  <input autoFocus placeholder="XXXXX-XXXXX" value={code} onChange={(e) => setCode(e.target.value)} className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 text-center font-mono text-lg tracking-widest outline-none focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10" />
+                  <input autoFocus placeholder="XXXXX-XXXXX" value={code} onChange={(e) => setCode(e.target.value)} className="h-12 w-full rounded-xl border border-slate-200 bg-white text-center font-mono text-lg tracking-widest outline-none focus:border-[#25b463] focus:ring-4 focus:ring-[#25b463]/15" />
                 ) : (
                   <OtpInput value={code} onChange={setCode} onComplete={verify} invalid={invalid} disabled={busy} />
                 )}
@@ -483,7 +505,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 <ol className="flex flex-col gap-2 text-[13px] text-slate-600">
                   {['Open the app and tap + (add an account).', 'Scan this QR code, or type the key below.', 'Enter the 6-digit code the app shows.'].map((t, i) => (
                     <li key={t} className="flex items-start gap-2.5">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-600">{i + 1}</span>{t}
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ecfdf5] text-[11px] font-bold text-[#15803d]">{i + 1}</span>{t}
                     </li>
                   ))}
                 </ol>
@@ -516,12 +538,20 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 <PrimaryButton type="button" onClick={() => finish(pending)}>I have saved them, continue</PrimaryButton>
               </div>
             )}
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>© {YEAR} Afra Ventures Private Limited</span>
+            <div className="flex items-center gap-2">
+              <Link to="/privacy-policy" className="hover:text-[#0d1b14]">Privacy</Link>
+              <span>·</span>
+              <Link to="/terms-and-conditions" className="hover:text-[#0d1b14]">Terms</Link>
+              <span>·</span>
+              <Link to="/data-deletion" className="hover:text-[#0d1b14]">Data deletion</Link>
+            </div>
           </div>
         </div>
-
-        <p className="mt-5 text-center text-xs text-slate-500">
-          © {YEAR} Afra Ventures Private Limited · <Link to="/privacy-policy" className="hover:text-slate-600">Privacy</Link> · <Link to="/terms-and-conditions" className="hover:text-slate-600">Terms</Link> · <Link to="/data-deletion" className="hover:text-slate-600">Data deletion</Link>
-        </p>
       </main>
     </div>
   );
