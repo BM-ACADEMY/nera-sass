@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import logoMark from '../../assets/gn-logo-mark.png';
 
 // One looping WhatsApp conversation: who sends, what, and how long they "type" first.
 const SCRIPT = [
@@ -93,11 +94,13 @@ function LiveChat({ onToast, onTyping, reduced }) {
       {/* Contact header */}
       <div className="flex items-center gap-2.5 border-b border-black/5 bg-white px-4 py-2">
         <div className="relative">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#d7f5e3] to-[#a7e8c2] text-[12px] font-bold text-[#0d1b14]">P</div>
+          <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-black/5 bg-white">
+            <img src={logoMark} alt="" className="h-5 w-5 object-contain" />
+          </div>
           <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#25d366]" />
         </div>
         <div className="leading-tight">
-          <div className="text-[12.5px] font-bold text-[#0d1b14]">Priya · Lead</div>
+          <div className="text-[12.5px] font-bold text-[#0d1b14]">Getnera</div>
           <div key={typing || 'idle'} className="h-[14px] text-[10.5px] font-medium text-[#15803d]" style={{ animation: `gn-pop-l 300ms ${EASE_OUT} both` }}>
             {typing === 'them' ? 'typing…' : typing === 'ai' ? 'Getnera AI is replying…' : 'online'}
           </div>
@@ -349,7 +352,7 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
             transition: `transform 560ms ${SPRING}, opacity 260ms ease`,
           }}
         >
-          <rect x="0" y="0" width="184" height="64" rx="16" fill="#ffffff" filter="url(#gn-soft)" />
+          <rect x="0" y="0" width="184" height="64" rx="16" fill="#ffffff" />
           <circle cx="32" cy="32" r="14" fill="#25d366" />
           <path
             d="M26 32.5l4 4 8.5-8.5"
