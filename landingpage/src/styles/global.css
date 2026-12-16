@@ -2081,3 +2081,9 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
   .dk-mobile { display: flex; flex-direction: column; gap: 18px; }
   .dk-mobile .dk-card { position: relative; inset: auto; padding: 22px; } .dk-mobile .dk-demo { margin-top: 18px; padding: 10px; }
 }
+/* deck: keep clear of the fixed nav on short screens */
+.dk-pin { padding-top: 96px; padding-bottom: 24px; box-sizing: border-box; }
+.dk-stage { height: min(520px, calc(100vh - 150px)); }
+.dk-side h2 { font-size: clamp(1.7rem, min(3.2vw, 4.6vh), 2.7rem); margin-bottom: min(28px, 2.5vh); }
+.dk-list li { padding: min(10px, 1vh) 16px; }
+@media (max-height: 820px) { .dk-card { padding: 22px; } .dk-card h3 { margin-top: 10px; font-size: 1.25rem; } .dk-demo { padding: 12px; } .dk-demo .mw-body { height: 140px; } }
