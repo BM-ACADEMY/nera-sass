@@ -350,8 +350,8 @@ export default function LoginSideArt() {
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="136" cy="430" r="4.5" fill="#ffffff" />
-          <path d="M136 430 C 96 432 70 400 86 376 C 100 356 124 374 108 392 C 88 412 46 370 42 240" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M136 430 C 96 432 70 400 86 376 C 100 356 124 374 108 392 C 88 412 46 370 42 240" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <path d="M136 430 C 104 432 72 414 60 384 C 50 356 76 344 82 362 C 88 382 52 386 40 356 C 28 326 22 270 22 224" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M136 430 C 104 432 72 414 60 384 C 50 356 76 344 82 362 C 88 382 52 386 40 356 C 28 326 22 270 22 224" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
@@ -371,9 +371,9 @@ export default function LoginSideArt() {
         </g>
 
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
-          <circle cx="214" cy="200" r="4.5" fill="#ffffff" />
-          <path d="M214 200 C 214 160 240 140 226 118 C 212 98 190 118 206 132 C 236 156 236 60 198 -2" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M214 200 C 214 160 240 140 226 118 C 212 98 190 118 206 132 C 236 156 236 60 198 -2" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <circle cx="186" cy="232" r="4.5" fill="#ffffff" />
+          <path d="M186 232 C 190 204 196 172 186 150 C 176 128 152 134 160 152 C 168 170 194 150 188 112 C 182 74 152 44 124 30" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M186 232 C 190 204 196 172 186 150 C 176 128 152 134 160 152 C 168 170 194 150 188 112 C 182 74 152 44 124 30" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
