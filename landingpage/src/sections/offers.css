@@ -12,6 +12,29 @@
 
 #otp-pricing { scroll-margin-top: 100px; }
 .otp-offer .otp-rate { font-size: clamp(2rem, 4vw, 3.5rem); letter-spacing: -.045em; }
+.otpp { position:relative; display:grid; gap:30px; padding:44px; margin:0 0 48px; border-radius:30px; color:#e8f5ee; overflow:hidden;
+  background: radial-gradient(620px 300px at 90% -15%, rgba(61,220,132,.14), transparent 70%), var(--dark-2); border:1px solid rgba(255,255,255,.08); box-shadow:0 40px 80px -45px rgba(8,36,28,.9); }
+.otpp .eyebrow { margin:0 0 8px; color:var(--accent-2); }
+.otpp-head h2 { margin:0; color:#fff; font-size:clamp(1.8rem,3.6vw,2.7rem); letter-spacing:-.04em; }
+.otpp-head p:not(.eyebrow) { margin:10px 0 0; max-width:60ch; line-height:1.55; color:rgba(232,245,238,.75); }
+.otpp-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+.otpp-card { position:relative; display:flex; flex-direction:column; gap:8px; padding:28px 24px 24px; border-radius:22px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); transition:transform .3s cubic-bezier(.22,1,.36,1), border-color .3s, background .3s; }
+.otpp-card:hover { transform:translateY(-4px); border-color:rgba(255,255,255,.22); background:rgba(255,255,255,.08); }
+.otpp-card.feat { border-color:#25c26e; background:rgba(255,255,255,.08); box-shadow:0 0 0 1px #25c26e; }
+.otpp-badge { position:absolute; top:18px; right:18px; padding:4px 10px; border-radius:99px; background:var(--accent-soft); color:#146c43; font-size:.72rem; font-weight:800; }
+.otpp-free { position:absolute; top:18px; right:18px; padding:4px 10px; border-radius:99px; background:rgba(255,255,255,.1); color:var(--on-dark); font-size:.72rem; font-weight:700; }
+.otpp-card h3 { margin:0; font-size:1rem; color:var(--on-dark-muted); letter-spacing:0; }
+.otpp-price { margin:6px 0 0; color:#fff; font-size:clamp(2.5rem,4.2vw,3.2rem); font-weight:800; letter-spacing:-.05em; line-height:1; font-variant-numeric:tabular-nums; }
+.otpp-price small { margin-left:8px; font-size:.8rem; font-weight:600; letter-spacing:0; color:rgba(232,245,238,.6); }
+.otpp-msgs { margin:12px 0 24px; padding-top:14px; border-top:1px solid rgba(255,255,255,.1); color:rgba(232,245,238,.78); }
+.otpp-msgs b { color:#fff; font-size:1.05rem; }
+.otpp-card .btn { margin-top:auto; justify-content:center; background:rgba(255,255,255,.08); color:#fff; border:1px solid rgba(255,255,255,.18); box-shadow:none; backdrop-filter:none; }
+.otpp-card .btn:hover { background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.3); }
+.otpp-card.feat .btn { background:#25c26e; color:#fff; border-color:#25c26e; box-shadow:0 12px 30px -12px rgba(37,194,110,.8); }
+.otpp-card.feat .btn:hover { background:var(--accent); border-color:var(--accent); }
+.otpp-foot { margin:0; font-size:.88rem; color:rgba(232,245,238,.65); }
+@media (max-width:860px) { .otpp { padding:26px 18px; border-radius:24px; } .otpp-grid { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion:reduce) { .otpp-card { transition:none; } .otpp-card:hover { transform:none; } }
 .otp-tier-panel { display:grid; gap:24px; }
 .otp-tier-panel table { width:100%; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums; }
 .otp-tier-panel th,.otp-tier-panel td { padding:14px 8px; border-bottom:1px solid #bbd8c5; }
