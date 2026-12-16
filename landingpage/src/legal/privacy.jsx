@@ -45,8 +45,13 @@ export const sections = [
   },
   {
     id: 'meta-and-whatsapp',
-    title: '5. Meta and WhatsApp',
-    body: <p>Getnera uses the WhatsApp Business Platform provided by Meta Platforms, Inc. and its affiliates. Messages sent and received through Getnera pass through Meta's systems and are also subject to <a href="https://www.whatsapp.com/legal/business-policy">WhatsApp's Business Policy</a> and <a href="https://www.whatsapp.com/legal/privacy-policy">WhatsApp's Privacy Policy</a>. We access a business's WhatsApp account only with the permissions the business grants, and only to provide Getnera.</p>,
+    title: '5. Meta, WhatsApp and website ad tracking',
+    body: (
+      <>
+        <p>Getnera uses the WhatsApp Business Platform provided by Meta Platforms, Inc. and its affiliates. Messages sent and received through Getnera pass through Meta's systems and are also subject to <a href="https://www.whatsapp.com/legal/business-policy">WhatsApp's Business Policy</a> and <a href="https://www.whatsapp.com/legal/privacy-policy">WhatsApp's Privacy Policy</a>. We access a business's WhatsApp account only with the permissions the business grants, and only to provide Getnera.</p>
+        <p><strong>Meta Pixel and ad tracking:</strong> Our marketing website (getnera.in) uses the Meta Pixel (provided by Meta Platforms, Inc.) to measure advertising effectiveness. It collects page views (<code>PageView</code>) and website conversion events (<code>Lead</code>, <code>OTPDemoSent</code> and <code>CompleteRegistration</code>), along with standard ad campaign parameters (UTM tags). No phone number, email address or one-time passcode (OTP) is ever sent to the Meta Pixel or stored in UTM tags, and the pixel does not run inside the logged-in Getnera app or admin panel. Event data goes to Meta and is handled under <a href="https://www.facebook.com/privacy/policy/">Meta's Privacy Policy</a>. You can opt out at any time by blocking third-party cookies or scripts in your browser, or by adjusting your <a href="https://www.facebook.com/adpreferences/ad_settings">Meta Ad Preferences</a> and Off-Facebook Activity settings.</p>
+      </>
+    ),
   },
   {
     id: 'who-else-sees-it',
@@ -55,7 +60,7 @@ export const sections = [
       <>
         <p>We share data only with service providers that help us run Getnera, under contracts that limit their use of it:</p>
         <ul>
-          <li>Meta, to send and receive WhatsApp messages;</li>
+          <li>Meta, to send and receive WhatsApp messages and for Meta Pixel ad measurement on our marketing website;</li>
           <li>cloud hosting and database providers;</li>
           <li>AI service providers, only when AI features are turned on, to generate replies;</li>
           <li>payment, email and analytics providers.</li>
@@ -108,4 +113,4 @@ export const sections = [
   },
 ]
 
-export const meta = { title: "Privacy Policy", updated: "15 October 2026", intro: "How Getnera handles personal data, WhatsApp data and deletion requests." }
+export const meta = { title: "Privacy Policy", updated: "15 December 2026", intro: "How Getnera handles personal data, WhatsApp data and deletion requests." }

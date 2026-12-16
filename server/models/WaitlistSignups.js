@@ -11,6 +11,7 @@ module.exports = defineModel('waitlist_signups', {
   email: { type: String },
   source: { type: String },
   source_detail: { type: String },
+  utm: { type: Object },
   opt_in: { type: Boolean },
   opt_in_text: { type: String },
   otp_at: { type: Date, default: null },
