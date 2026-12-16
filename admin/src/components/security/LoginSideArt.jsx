@@ -344,11 +344,11 @@ export default function LoginSideArt() {
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <path
-          d="M150 426 C 120 442 92 440 80 428 C 64 412 70 392 86 396 C 102 400 98 424 78 430 C 50 438 24 400 20 330 C 18 290 20 260 22 230"
+          d="M136 428 C 112 434 94 426 90 412 C 86 396 106 392 110 406 C 114 422 88 428 74 412 C 58 394 46 320 42 236"
           pathLength="1" fill="none" stroke="#0d1b14" strokeOpacity="0.85" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
           style={{ strokeDasharray: 1, strokeDashoffset: toast ? 0 : 1, opacity: toast ? 1 : 0, transition: 'stroke-dashoffset 750ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M150 426 C 120 442 92 440 80 428 C 64 412 70 392 86 396 C 102 400 98 424 78 430 C 50 438 24 400 20 330 C 18 290 20 260 22 230" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={{ opacity: toast ? 1 : 0, transition: `opacity 160ms ease ${toast ? 670 : 0}ms` }} />
+        <path d="M136 428 C 112 434 94 426 90 412 C 86 396 106 392 110 406 C 114 422 88 428 74 412 C 58 394 46 320 42 236" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={{ opacity: toast ? 1 : 0, transition: `opacity 160ms ease ${toast ? 670 : 0}ms` }} />
 
         <g
           style={{
@@ -367,11 +367,11 @@ export default function LoginSideArt() {
         </g>
 
         <path
-          d="M226 230 C 250 214 262 180 258 150 C 254 124 232 116 222 128 C 212 142 230 160 246 146 C 262 130 262 80 250 50 C 238 18 214 -6 194 -10"
+          d="M212 198 C 234 178 240 150 232 128 C 226 110 208 112 212 126 C 216 142 240 134 238 112 C 234 64 222 14 196 -4"
           pathLength="1" fill="none" stroke="#0d1b14" strokeOpacity="0.85" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
           style={{ strokeDasharray: 1, strokeDashoffset: saved ? 0 : 1, opacity: saved ? 1 : 0, transition: 'stroke-dashoffset 850ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M226 230 C 250 214 262 180 258 150 C 254 124 232 116 222 128 C 212 142 230 160 246 146 C 262 130 262 80 250 50 C 238 18 214 -6 194 -10" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={{ opacity: saved ? 1 : 0, transition: `opacity 160ms ease ${saved ? 770 : 0}ms` }} />
+        <path d="M212 198 C 234 178 240 150 232 128 C 226 110 208 112 212 126 C 216 142 240 134 238 112 C 234 64 222 14 196 -4" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={{ opacity: saved ? 1 : 0, transition: `opacity 160ms ease ${saved ? 770 : 0}ms` }} />
 
         <g
           style={{
