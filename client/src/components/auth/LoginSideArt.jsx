@@ -9,6 +9,11 @@ const SCRIPT = [
   { from: 'ai', text: 'Booked ✅ See you at 5:30 PM, Priya.', time: '5:03 PM', wait: 400, type: 1300, toast: true },
 ];
 
+// Our own line-icon doodles (chat, heart, calendar, smile, phone, ticks, mail...)
+// tiled over the green wave, the way a chat wallpaper sits behind messages.
+const DOODLE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20h34a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H32l-9 8v-8h-5a8 8 0 0 1-8-8V28a8 8 0 0 1 8-8z"/><path d="M24 34h24M24 41h16"/><path d="M112 22c-5-6-15-3-15 5 0 7 15 15 15 15s15-8 15-15c0-8-10-11-15-5z"/><path d="M190 14l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/><rect x="20" y="92" width="34" height="32" rx="6"/><path d="M20 102h34M29 88v8M45 88v8M30 112h6"/><circle cx="112" cy="104" r="16"/><path d="M105 100v1M119 100v1M104 109c4 5 12 5 16 0"/><path d="M176 92a8 8 0 0 1 8-8h8a26 26 0 0 1 26 26v8a8 8 0 0 1-8 8h-2l-4-10 6-4a18 18 0 0 0-14-14l-4 6-10-4z"/><path d="M18 168l8 8 16-18"/><path d="M30 182l8 8 16-18" opacity=".6"/><path d="M96 160h32v24H96zM96 160l16 13 16-13"/><path d="M180 156v24M168 168h24"/><circle cx="180" cy="168" r="17"/><path d="M54 214c6-8 14-8 20 0s14 8 20 0"/><path d="M150 206l8-12 8 12 8-12 8 12"/><circle cx="214" cy="222" r="4"/><circle cx="76" cy="62" r="3"/><circle cx="150" cy="62" r="3"/><circle cx="214" cy="62" r="3"/><circle cx="66" cy="140" r="3"/><circle cx="150" cy="132" r="3"/></svg>`)}")`;
+const WAVE_MASK = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 900" preserveAspectRatio="none"><path d="M295,0 C205,82 225,185 315,232 C175,305 155,450 245,548 C130,635 95,780 145,900 L640,900 L640,0 Z" fill="#000"/></svg>')}")`;
+
 const SPRING = 'cubic-bezier(0.34, 1.45, 0.64, 1)';
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const INK = '#0d1b14';
@@ -147,33 +152,7 @@ function LiveChat({ onToast, onTyping, reduced }) {
   );
 }
 
-// A cartoon mitten: four fingers up, thumb on the inner side, palm drawn last so
-// the finger outlines tuck under it.
-function Hand({ side, up, at, rest, delay = 0 }) {
-  const t = side === 'left' ? 1 : -1;
-  return (
-    <g
-      style={{
-        transform: up ? at : rest,
-        opacity: up ? 1 : 0,
-        transition: `transform 520ms ${SPRING} ${delay}ms, opacity 180ms ease ${delay}ms`,
-      }}
-    >
-      <g transform="scale(1.12)">
-        {/* Thumb on the outer side */}
-        <ellipse cx={-17 * t} cy="10" rx="7" ry="10.5" transform={`rotate(${-28 * t} ${-17 * t} 10)`} fill="url(#gn-mitt)" stroke={INK} strokeWidth="3.2" />
-        {/* Rounded mitten palm */}
-        <path d="M-18 -6 C-18 -22 -9 -27 0 -27 C9 -27 18 -22 18 -6 L18 8 C18 20 10 24 0 24 C-10 24 -18 20 -18 8 Z" fill="url(#gn-mitt)" stroke={INK} strokeWidth="3.2" strokeLinejoin="round" />
-        {/* Finger grooves */}
-        <path d="M-6 -26 C-6.5 -20 -6.5 -15 -6 -11 M6 -26 C6.5 -20 6.5 -15 6 -11" fill="none" stroke={INK} strokeWidth="2.6" strokeLinecap="round" />
-        {/* Paw pad */}
-        <ellipse cx="0" cy="9" rx="7.5" ry="5.5" fill="#8fd9ad" />
-      </g>
-    </g>
-  );
-}
-
-// One eye: dark oval, pupil drift toward the cursor, two catch-lights; closes only behind the hands.
+// One eye: dark oval, pupil drift toward the cursor, two catch-lights.
 function Eye({ cx, cy, look, closed }) {
   return (
     <g style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: closed ? 'scaleY(0.1)' : 'scaleY(1)', transition: 'transform 90ms ease-in-out' }}>
@@ -187,9 +166,8 @@ function Eye({ cx, cy, look, closed }) {
   );
 }
 
-function Robot({ eye, coverEyes, peek, talking, happy }) {
+function Robot({ eye, talking, happy }) {
   const look = { x: eye.x * 0.55, y: eye.y * 0.55 };
-  const closed = coverEyes && !peek;
   return (
     <g transform="translate(244, 92)">
       {/* Idle float for the head only; paws stay on the card */}
@@ -219,14 +197,12 @@ function Robot({ eye, coverEyes, peek, talking, happy }) {
           <ellipse cx="56" cy="112" rx="7" ry="4" fill="#3ddc84" opacity={happy ? 0.55 : 0.28} style={{ transition: 'opacity 300ms' }} />
           <ellipse cx="128" cy="112" rx="7" ry="4" fill="#3ddc84" opacity={happy ? 0.55 : 0.28} style={{ transition: 'opacity 300ms' }} />
 
-          <Eye cx={74} cy={96} look={look} closed={closed} />
-          <Eye cx={110} cy={96} look={look} closed={closed} />
+          <Eye cx={74} cy={96} look={look} closed={false} />
+          <Eye cx={110} cy={96} look={look} closed={false} />
 
-          {/* Mouth: smile, big grin when booked, talking while the AI replies, a nervous wave behind the hands */}
+          {/* Mouth: smile, big grin when booked, talking while the AI replies */}
           {talking ? (
             <ellipse cx="92" cy="118" rx="6" ry="4.5" fill={INK} style={{ transformBox: 'fill-box', transformOrigin: 'center', animation: 'gn-talk 260ms ease-in-out infinite' }} />
-          ) : coverEyes ? (
-            <path d="M83 119c3-3 6 3 9 0s6 3 9 0" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
           ) : happy ? (
             <path d="M82 113c4 9 16 9 20 0z" fill={INK} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
           ) : (
@@ -236,7 +212,7 @@ function Robot({ eye, coverEyes, peek, talking, happy }) {
       </g>
 
       {/* Paws rest on the card edge */}
-      <g style={{ opacity: coverEyes ? 0 : 1, transition: 'opacity 200ms ease' }}>
+      <g>
         {[46, 138].map((x) => (
           <g key={x}>
             <ellipse cx={x} cy="152" rx="19" ry="12" fill="url(#gn-hand)" stroke={INK} strokeWidth="4.5" />
@@ -245,9 +221,6 @@ function Robot({ eye, coverEyes, peek, talking, happy }) {
         ))}
       </g>
 
-      {/* On the password field the hands come up and cover the eyes */}
-      <Hand side="left" up={coverEyes} at={peek ? 'translate(62px,130px) rotate(-24deg)' : 'translate(73px,100px) rotate(-6deg)'} rest="translate(46px,180px) scale(0.6)" />
-      <Hand side="right" up={coverEyes} at="translate(111px,100px) rotate(6deg)" rest="translate(138px,180px) scale(0.6)" delay={50} />
     </g>
   );
 }
@@ -257,7 +230,7 @@ function Robot({ eye, coverEyes, peek, talking, happy }) {
  * Getnera robot whose eyes follow the cursor and who covers them while the
  * password is typed.
  */
-export default function LoginSideArt({ coverEyes = false, peek = false }) {
+export default function LoginSideArt() {
   const svgRef = useRef(null);
   const [eye, setEye] = useState({ x: 0, y: 0, tilt: 0 });
   const [toast, setToast] = useState(false);
@@ -305,6 +278,19 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
         <path d="M250,0 C165,90 190,195 275,245 C140,320 120,460 210,555 C95,645 60,785 110,900 L640,900 L640,0 Z" fill="#d7f5e3" />
         <path d="M295,0 C205,82 225,185 315,232 C175,305 155,450 245,548 C130,635 95,780 145,900 L640,900 L640,0 Z" fill="#25b463" />
       </svg>
+      {/* Doodle wallpaper, clipped to the green wave */}
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundImage: DOODLE,
+          backgroundSize: '240px 240px',
+          opacity: 0.16,
+          WebkitMaskImage: WAVE_MASK,
+          maskImage: WAVE_MASK,
+          WebkitMaskSize: '100% 100%',
+          maskSize: '100% 100%',
+        }}
+      />
 
       <svg
         ref={svgRef}
@@ -382,7 +368,7 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
           </foreignObject>
         </g>
 
-        <Robot eye={eye} coverEyes={coverEyes} peek={peek} talking={typing === 'ai' && !coverEyes} happy={toast} />
+        <Robot eye={eye} talking={typing === 'ai'} happy={toast} />
       </svg>
     </div>
   );

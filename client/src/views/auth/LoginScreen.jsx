@@ -85,7 +85,6 @@ const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white pl-1
 // method up here first.
 export function LoginScreen({ login, completeSession, authLoading, initialNotice }) {
   const [values, setValues] = useState({ email: '', password: '' });
-  const [pwFocus, setPwFocus] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState(initialNotice || '');
   const [step, setStep] = useState('password'); // password | choose | verify | setup-choose | setup-email | setup-whatsapp-number | setup-whatsapp | setup-totp | codes
@@ -334,7 +333,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
 
   return (
     <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
-      <LoginSideArt coverEyes={step === 'password' && pwFocus} peek={showPassword} />
+      <LoginSideArt />
 
       {/* Top-left Getnera brand mark */}
       <header className="relative z-10 px-6 pt-7 sm:px-10 lg:px-16">
@@ -388,8 +387,8 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 <Field label="Password" htmlFor="password">
                   <div className="relative">
                     <Lock size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required placeholder="Enter your password" onFocus={() => setPwFocus(true)} onBlur={() => setPwFocus(false)} value={values.password} onChange={(e) => setValues((v) => ({ ...v, password: e.target.value }))} className={cn(inputClass, 'pr-11')} />
-                    <button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                    <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required placeholder="Enter your password" value={values.password} onChange={(e) => setValues((v) => ({ ...v, password: e.target.value }))} className={cn(inputClass, 'pr-11')} />
+                    <button type="button" tabIndex={-1} onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                       {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                     </button>
                   </div>
