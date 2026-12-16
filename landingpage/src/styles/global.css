@@ -2105,3 +2105,25 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 .dk-ring { position: absolute; left: 50%; top: 46%; width: 640px; height: 640px; margin: -320px 0 0 -320px; border-radius: 50%; border: 1px dashed rgba(13,27,20,.1); z-index: 0; pointer-events: none; animation: dkspin 60s linear infinite; }
 .dk-ring.r2 { width: 460px; height: 460px; margin: -230px 0 0 -230px; border-style: solid; border-color: rgba(13,27,20,.06); animation-direction: reverse; animation-duration: 45s; }
 @keyframes dkspin { to { transform: rotate(360deg); } }
+
+/* how a message moves: fit any screen */
+.flow2-stage { position: relative; overflow: hidden; }
+.flow2-fit { position: absolute; left: 50%; top: 50%; height: 360px; transform-origin: 50% 50%; display: flex; }
+.flow2-fit > * { flex: 1; max-height: 100%; }
+@media (min-width: 961px) {
+  .flow2 { padding: clamp(40px, 8vh, 110px) 0; }
+  .flow2-card { min-height: 0; height: min(600px, calc(100svh - 110px)); gap: clamp(8px, 1.6vh, 18px); padding: clamp(18px, 2.6vh, 26px) 28px clamp(18px, 2.8vh, 30px); }
+  .flow2-tag { margin-top: clamp(4px, 1.4vh, 18px); }
+  .flow2-card .flow2-stage { flex: 1; height: auto; min-height: 180px; }
+  .flow2-checks { padding: clamp(8px, 1.4vh, 16px) 22px; gap: clamp(4px, 0.9vh, 10px); }
+}
+@media (min-width: 961px) and (max-height: 820px) {
+  .flow2-left h2 { font-size: clamp(1.8rem, 5.2vh, 3rem); margin: 6px 0 8px; }
+  .flow2-sub { margin-bottom: 12px; }
+  .flow2-item { padding: 8px 12px; } .flow2-item.on { padding: 10px 12px 12px; }
+  .flow2-ico { width: 34px; height: 34px; } .flow2-txt { padding-top: 5px; }
+  .flow2-desc { font-size: 0.88rem; padding-top: 3px; }
+  .flow2-cta { margin-top: 14px; }
+  .flow2-checks span { font-size: 0.82rem; }
+}
+@media (max-width: 960px) { .flow2-card .flow2-stage { height: min(360px, 92vw); } }
