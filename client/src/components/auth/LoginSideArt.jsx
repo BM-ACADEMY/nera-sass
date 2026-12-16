@@ -9,12 +9,6 @@ const SCRIPT = [
   { from: 'ai', text: 'Booked ✅ See you at 5:30 PM, Priya.', time: '5:03 PM', wait: 400, type: 1300, toast: true },
 ];
 
-// Our own small line-icon doodles about leads and WhatsApp (chat, phone, calendar,
-// rupee, bell, megaphone, chart, ticks, bot, send...)
-// tiled over the green wave, the way a chat wallpaper sits behind messages.
-const DOODLE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(18 17) rotate(20) scale(0.62) translate(-12 -12)"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M7 10h10M7 13h6"/></g><g transform="translate(218 17) rotate(20) scale(0.62) translate(-12 -12)"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M7 10h10M7 13h6"/></g><g transform="translate(55 20) rotate(0) scale(0.78) translate(-12 -12)"><path d="M3 21h18"/><rect x="5" y="12" width="3" height="6"/><rect x="11" y="8" width="3" height="10"/><rect x="17" y="4" width="3" height="14"/></g><g transform="translate(95 20) rotate(-18) scale(0.62) translate(-12 -12)"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></g><g transform="translate(139 16) rotate(-18) scale(0.78) translate(-12 -12)"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></g><g transform="translate(179 23) rotate(-18) scale(0.62) translate(-12 -12)"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></g><g transform="translate(42 61) rotate(-18) scale(0.78) translate(-12 -12)"><rect x="5" y="8" width="14" height="11" rx="4"/><path d="M12 4v4"/><circle cx="12" cy="3" r="1"/><circle cx="9.5" cy="13" r="1"/><circle cx="14.5" cy="13" r="1"/></g><g transform="translate(81 55) rotate(-10) scale(0.62) translate(-12 -12)"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2 2 4-4"/></g><g transform="translate(121 56) rotate(8) scale(0.62) translate(-12 -12)"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></g><g transform="translate(160 61) rotate(14) scale(0.78) translate(-12 -12)"><path d="M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/></g><g transform="translate(196 61) rotate(20) scale(0.62) translate(-12 -12)"><path d="M7 4h10M7 8h10M7 4h3a4 4 0 0 1 0 8H7l8 8"/></g><g transform="translate(-4 61) rotate(20) scale(0.62) translate(-12 -12)"><path d="M7 4h10M7 8h10M7 4h3a4 4 0 0 1 0 8H7l8 8"/></g><g transform="translate(18 100) rotate(-18) scale(0.78) translate(-12 -12)"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></g><g transform="translate(55 97) rotate(20) scale(0.78) translate(-12 -12)"><path d="M3 11l18-8-8 18-2-8z"/></g><g transform="translate(99 98) rotate(14) scale(0.7) translate(-12 -12)"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></g><g transform="translate(138 97) rotate(-10) scale(0.78) translate(-12 -12)"><path d="M2 13l4 4 8-9M10 15l2 2 8-9"/></g><g transform="translate(183 96) rotate(0) scale(0.78) translate(-12 -12)"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g><g transform="translate(-17 96) rotate(0) scale(0.78) translate(-12 -12)"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g><g transform="translate(40 138) rotate(8) scale(0.7) translate(-12 -12)"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></g><g transform="translate(81 136) rotate(14) scale(0.7) translate(-12 -12)"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.4 6.6 19.4l1.3-6L3.4 9.3l6-.7z"/></g><g transform="translate(116 138) rotate(8) scale(0.7) translate(-12 -12)"><path d="M3 4h3l2 11h11l2-8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></g><g transform="translate(154 142) rotate(14) scale(0.78) translate(-12 -12)"><path d="M3 10v4h4l8 5V5L7 10z"/><path d="M18 9a4 4 0 0 1 0 6"/></g><g transform="translate(3 143) rotate(0) scale(0.78) translate(-12 -12)"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></g><g transform="translate(203 143) rotate(0) scale(0.78) translate(-12 -12)"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></g><g transform="translate(18 180) rotate(8) scale(0.62) translate(-12 -12)"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M7 10h10M7 13h6"/></g><g transform="translate(64 184) rotate(8) scale(0.78) translate(-12 -12)"><path d="M3 21h18"/><rect x="5" y="12" width="3" height="6"/><rect x="11" y="8" width="3" height="10"/><rect x="17" y="4" width="3" height="14"/></g><g transform="translate(102 176) rotate(20) scale(0.7) translate(-12 -12)"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></g><g transform="translate(142 185) rotate(8) scale(0.7) translate(-12 -12)"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></g><g transform="translate(183 184) rotate(0) scale(0.62) translate(-12 -12)"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></g><g transform="translate(-17 184) rotate(0) scale(0.62) translate(-12 -12)"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></g></svg>`)}")`;
-const WAVE_MASK = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 900" preserveAspectRatio="none"><path d="M295,0 C205,82 225,185 315,232 C175,305 155,450 245,548 C130,635 95,780 145,900 L640,900 L640,0 Z" fill="#000"/></svg>')}")`;
-
 const SPRING = 'cubic-bezier(0.34, 1.45, 0.64, 1)';
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const INK = '#0d1b14';
@@ -98,26 +92,22 @@ function LiveChat({ onToast, onTyping, reduced }) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       {/* Contact header */}
-      <div className="flex items-center gap-2.5 border-b border-black/5 bg-white px-4 py-2">
-        <div className="relative">
-          <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-black/5 bg-white">
-            <img src={logoMark} alt="" className="h-5 w-5 object-contain" />
-          </div>
-          <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#25d366]" />
-        </div>
-        <div className="leading-tight">
-          <div className="text-[12.5px] font-bold text-[#0d1b14]">Getnera</div>
-          <div key={typing || 'idle'} className="h-[14px] text-[10.5px] font-medium text-[#15803d]" style={{ animation: `gn-pop-l 300ms ${EASE_OUT} both` }}>
-            {typing === 'them' ? 'typing…' : typing === 'ai' ? 'Getnera AI is replying…' : 'online'}
+      <div className="mx-2 mt-2 flex items-center gap-2.5 rounded-xl bg-white px-3 py-2 shadow-[0_2px_8px_-4px_rgba(13,27,20,0.25)]">
+        <img src={logoMark} alt="" className="h-6 w-auto" />
+        <div className="flex-1 leading-tight">
+          <div className="text-[13px] font-bold text-[#0d1b14]">Getnera AI</div>
+          <div key={typing || 'idle'} className="flex h-[14px] items-center gap-1 text-[10.5px] font-medium text-slate-500" style={{ animation: `gn-pop-l 300ms ${EASE_OUT} both` }}>
+            <span className="h-1.5 w-1.5 rounded-full bg-[#25d366]" />
+            {typing === 'them' ? 'Priya is typing…' : typing === 'ai' ? 'typing…' : 'Online'}
           </div>
         </div>
+        <svg viewBox="0 0 4 16" className="h-3.5 w-1 text-slate-500" aria-hidden="true"><circle cx="2" cy="2" r="1.6" fill="currentColor" /><circle cx="2" cy="8" r="1.6" fill="currentColor" /><circle cx="2" cy="14" r="1.6" fill="currentColor" /></svg>
       </div>
 
       {/* Messages: newest at the bottom; each new row grows, so older ones glide up */}
       <div
         key={round}
         className="relative flex flex-1 flex-col justify-end overflow-hidden px-3 pt-2"
-        style={{ background: '#efeae2', backgroundImage: 'radial-gradient(rgba(13,27,20,0.05) 1px, transparent 1px)', backgroundSize: '14px 14px' }}
       >
         {SCRIPT.slice(0, shown).map((m, i) => (
           <Bubble key={i} from={m.from}>
@@ -143,10 +133,13 @@ function LiveChat({ onToast, onTyping, reduced }) {
       </div>
 
       {/* Composer */}
-      <div className="flex items-center gap-2 bg-[#f0f2f5] px-2.5 py-1.5">
-        <div className="flex h-7 flex-1 items-center rounded-full bg-white px-3 text-[11px] text-[#8696a0]">Message</div>
-        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#25d366]">
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2z" fill="#fff" /></svg>
+      <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-1">
+        <div className="flex h-8 flex-1 items-center gap-2 rounded-full border border-black/5 bg-white px-3 text-[11.5px] text-[#8696a0] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="#8696a0" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5c1.8 2 5.2 2 7 0" /><circle cx="9" cy="10" r=".6" fill="#8696a0" /><circle cx="15" cy="10" r=".6" fill="#8696a0" /></svg>
+          Message...
+        </div>
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#25b463] shadow-[0_6px_14px_-6px_rgba(37,180,99,0.9)]">
+          <svg viewBox="0 0 24 24" className="ml-0.5 h-4 w-4"><path d="M4 12l15-7-5 15-2.5-6z" fill="#fff" /></svg>
         </div>
       </div>
     </div>
@@ -170,7 +163,7 @@ function Eye({ cx, cy, look, closed }) {
 function Robot({ eye, talking, happy }) {
   const look = { x: eye.x * 0.55, y: eye.y * 0.55 };
   return (
-    <g transform="translate(244, 92)">
+    <g transform="translate(12, 22)">
       {/* Idle float for the head only; paws stay on the card */}
       <g style={{ animation: 'gn-float 3.4s ease-in-out infinite' }}>
         <g style={{ transformOrigin: '92px 120px', transform: `rotate(${eye.tilt}deg)`, transition: 'transform 220ms ease-out' }}>
@@ -181,13 +174,14 @@ function Robot({ eye, talking, happy }) {
           <circle cx="89" cy="14" r="2.6" fill="#fff" opacity="0.9" />
 
           {/* Ears */}
-          <rect x="14" y="80" width="22" height="44" rx="11" fill="url(#gn-hand)" stroke={INK} strokeWidth="4.5" />
-          <rect x="148" y="80" width="22" height="44" rx="11" fill="url(#gn-hand)" stroke={INK} strokeWidth="4.5" />
+          <rect x="12" y="78" width="24" height="48" rx="12" fill="url(#gn-ear)" stroke={INK} strokeWidth="3.5" />
+          <rect x="148" y="78" width="24" height="48" rx="12" fill="url(#gn-ear)" stroke={INK} strokeWidth="3.5" />
           <rect x="21" y="92" width="8" height="20" rx="4" fill="#3ddc84" opacity={talking ? 1 : 0.55} style={{ transition: 'opacity 200ms' }} />
           <rect x="155" y="92" width="8" height="20" rx="4" fill="#3ddc84" opacity={talking ? 1 : 0.55} style={{ transition: 'opacity 200ms' }} />
 
           {/* Head */}
-          <rect x="28" y="46" width="128" height="108" rx="44" fill="url(#gn-head)" stroke={INK} strokeWidth="4.5" />
+          <rect x="22" y="40" width="140" height="120" rx="50" fill="#25b463" opacity="0.35" filter="url(#gn-blur)" />
+          <rect x="28" y="46" width="128" height="108" rx="44" fill="url(#gn-head)" stroke="#2fbf6e" strokeWidth="4" />
           <path d="M54 58c16-7 44-8 66-4" fill="none" stroke="#fff" strokeOpacity="0.3" strokeWidth="5" strokeLinecap="round" />
 
           {/* Face plate */}
@@ -226,13 +220,19 @@ function Robot({ eye, talking, happy }) {
   );
 }
 
+const FEATURES = [
+  { title: 'Auto-Reply', text: '24/7 Customer Support', icon: <path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#25b463" /> },
+  { title: 'Book & Manage', text: 'Appointments', icon: <g fill="none" stroke="#25b463" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-4.5" /></g> },
+  { title: 'Capture & Convert', text: 'More Leads', icon: <g fill="#25b463"><rect x="4" y="13" width="4" height="8" rx="1" /><rect x="10" y="9" width="4" height="12" rx="1" /><rect x="16" y="4" width="4" height="17" rx="1" /></g> },
+];
+
 /**
- * Right-side art on the login screen: a green wave, a live WhatsApp chat and a
- * Getnera robot whose eyes follow the cursor and who covers them while the
- * password is typed.
+ * Right-side art on the login screen: a soft green backdrop, three feature
+ * chips, and a Getnera robot over a live WhatsApp chat. The robot's eyes follow
+ * the cursor and it talks while the AI replies.
  */
 export default function LoginSideArt() {
-  const svgRef = useRef(null);
+  const robotRef = useRef(null);
   const [eye, setEye] = useState({ x: 0, y: 0, tilt: 0 });
   const [toast, setToast] = useState(false);
   const [typing, setTyping] = useState(null);
@@ -245,12 +245,12 @@ export default function LoginSideArt() {
       return undefined;
     }
     const onMove = (e) => {
-      const el = svgRef.current;
+      const el = robotRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      // Eyes sit around (65%, 34%) of the 520x560 illustration
-      const cx = rect.left + rect.width * 0.65;
-      const cy = rect.top + rect.height * 0.34;
+      // Eyes sit around (52%, 60%) of the robot drawing
+      const cx = rect.left + rect.width * 0.52;
+      const cy = rect.top + rect.height * 0.6;
       const dx = e.clientX - cx;
       const dy = e.clientY - cy;
       const dist = Math.hypot(dx, dy) || 1;
@@ -269,108 +269,102 @@ export default function LoginSideArt() {
   const onTyping = useCallback((v) => setTyping(v), []);
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-y-0 right-0 hidden w-[44%] overflow-hidden lg:block xl:w-[46%]"
-    >
-      <style>{STYLES}</style>
+    <div aria-hidden="true" className="pointer-events-none fixed inset-y-0 right-0 hidden w-[56%] overflow-hidden lg:block">
+      <style>{STYLES}{`
+        @keyframes gn-chip-in { from { opacity: 0; transform: translateX(-18px) scale(.96); } to { opacity: 1; transform: none; } }
+        @keyframes gn-chip-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        @keyframes gn-draw { from { stroke-dashoffset: 260; } to { stroke-dashoffset: 0; } }
+        @keyframes gn-lines { 0%,100% { opacity: .5; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.05); } }
+        @keyframes gn-win-in { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: none; } }
+      `}</style>
 
-      <svg viewBox="0 0 640 900" preserveAspectRatio="none" className="h-full w-full">
-        <path d="M250,0 C165,90 190,195 275,245 C140,320 120,460 210,555 C95,645 60,785 110,900 L640,900 L640,0 Z" fill="#d7f5e3" />
-        <path d="M295,0 C205,82 225,185 315,232 C175,305 155,450 245,548 C130,635 95,780 145,900 L640,900 L640,0 Z" fill="#25b463" />
-      </svg>
-      {/* Doodle wallpaper, clipped to the green wave */}
-      <div
-        className="absolute inset-0"
-        style={{
-          backgroundImage: DOODLE,
-          backgroundSize: '200px 200px',
-          opacity: 0.18,
-          WebkitMaskImage: WAVE_MASK,
-          maskImage: WAVE_MASK,
-          WebkitMaskSize: '100% 100%',
-          maskSize: '100% 100%',
-        }}
-      />
-
-      <svg
-        ref={svgRef}
-        viewBox="0 0 520 560"
-        className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px]"
-      >
+      {/* Soft green backdrop: mint glow plus a deep green sweep from the top right */}
+      <svg viewBox="0 0 800 900" preserveAspectRatio="xMaxYMid slice" className="absolute inset-0 h-full w-full">
         <defs>
-          <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
-            <stop offset="0" stopColor="#3f5448" />
-            <stop offset="0.55" stopColor="#1e2e26" />
-            <stop offset="1" stopColor={INK} />
-          </linearGradient>
-          <linearGradient id="gn-visor" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset="1" stopColor="#e3f5ea" />
-          </linearGradient>
-          <filter id="gn-soft" x="-20%" y="-20%" width="140%" height="150%">
-            <feDropShadow dx="0" dy="18" stdDeviation="18" floodColor="#0d1b14" floodOpacity="0.22" />
-            <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#0d1b14" floodOpacity="0.12" />
-          </filter>
-          <linearGradient id="gn-mitt" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#e9faf0" />
-            <stop offset="1" stopColor="#b9ebcc" />
-          </linearGradient>
-          <linearGradient id="gn-hand" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset="1" stopColor="#dcf1e4" />
+          <radialGradient id="gn-bg-glow" cx="0.55" cy="0.55" r="0.6">
+            <stop offset="0" stopColor="#d9f7e5" />
+            <stop offset="1" stopColor="#fbfcfb" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="gn-bg-sweep" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#5fd68f" />
+            <stop offset="0.6" stopColor="#25b463" />
+            <stop offset="1" stopColor="#15803d" />
           </linearGradient>
         </defs>
-
-        {/* Sparkles */}
-        <g style={{ transformOrigin: '132px 137px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.2s ease-in-out infinite' }}>
-          <path d="M132 108c3 18 11 26 29 29-18 3-26 11-29 29-3-18-11-26-29-29 18-3 26-11 29-29z" fill="#ffffff" />
-        </g>
-        <g style={{ transformOrigin: '428px 91px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.8s ease-in-out 1.1s infinite' }}>
-          <path d="M428 72c2 12 7 17 19 19-12 2-17 7-19 19-2-12-7-17-19-19 12-2 17-7 19-19z" fill={INK} />
-        </g>
-
-        {/* "Lead booked" notification */}
-        <g
-          style={{
-            opacity: toast ? 1 : 0,
-            transform: toast ? 'translate(54px, 184px) scale(1)' : 'translate(40px, 204px) scale(0.7)',
-            transformOrigin: '92px 34px',
-            transition: `transform 560ms ${SPRING}, opacity 260ms ease`,
-          }}
-        >
-          <rect x="0" y="0" width="184" height="64" rx="16" fill="#ffffff" />
-          <circle cx="32" cy="32" r="14" fill="#25d366" />
-          <path
-            d="M26 32.5l4 4 8.5-8.5"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{ strokeDasharray: 20, strokeDashoffset: toast ? 0 : 20, transition: 'stroke-dashoffset 400ms ease-out 250ms' }}
-          />
-          <text x="56" y="28" fontSize="13" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
-          <text x="56" y="45" fontSize="11" fontWeight="600" fill="#15803d" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
-        </g>
-
-        {/* Chat window */}
-        <g transform="translate(154, 240)">
-          <rect x="0" y="0" width="390" height="350" rx="16" fill="#ffffff" filter="url(#gn-soft)" />
-          <path d="M0 16C0 7 7 0 16 0h358c9 0 16 7 16 16v40H0V16z" fill="#f6f6f6" />
-          <line x1="0" y1="56" x2="390" y2="56" stroke="#e3e3e3" strokeWidth="1" />
-          <rect x="0.5" y="0.5" width="389" height="349" rx="15.5" fill="none" stroke="#000" strokeOpacity="0.08" />
-          <circle cx="28" cy="29" r="6.5" fill="#ff5f57" stroke="#e0443e" strokeWidth="1" />
-          <circle cx="50" cy="29" r="6.5" fill="#febc2e" stroke="#dea123" strokeWidth="1" />
-          <circle cx="72" cy="29" r="6.5" fill="#28c840" stroke="#1aab29" strokeWidth="1" />
-          <text x="94" y="33" fontSize="12" fontWeight="600" fill="#4b4f52" fontFamily="Inter, system-ui, sans-serif">WhatsApp · Live AI</text>
-          <foreignObject x="0" y="57" width="360" height="263">
-            <LiveChat onToast={onToast} onTyping={onTyping} reduced={reducedMotion} />
-          </foreignObject>
-        </g>
-
-        <Robot eye={eye} talking={typing === 'ai'} happy={toast} />
+        <rect width="800" height="900" fill="url(#gn-bg-glow)" />
+        <path d="M330,0 C380,120 560,150 600,300 C640,450 560,560 640,700 C690,790 760,840 800,860 L800,0 Z" fill="url(#gn-bg-sweep)" opacity="0.92" />
+        <path d="M250,0 C300,140 500,170 540,320 C580,470 500,600 600,760 C650,840 720,880 800,900 L800,860 C760,840 690,790 640,700 C560,560 640,450 600,300 C560,150 380,120 330,0 Z" fill="#bdf0d2" opacity="0.6" />
       </svg>
+
+      <div className="absolute inset-0 flex items-center justify-center pt-8">
+        <div className="relative h-[520px] w-[640px] origin-center scale-[0.82] xl:scale-[0.92] 2xl:scale-100">
+          {/* Feature chips */}
+          <div className="absolute left-0 top-[200px] flex flex-col gap-3.5">
+            {FEATURES.map((f, i) => (
+              <div key={f.title} style={{ animation: `gn-chip-in 600ms ${SPRING} ${200 + i * 140}ms both` }}>
+                <div className="flex w-[228px] items-center gap-3 rounded-2xl border border-white bg-white/85 px-3.5 py-3 shadow-[0_14px_30px_-16px_rgba(13,27,20,0.35)] backdrop-blur" style={{ animation: `gn-chip-float 4s ease-in-out ${i * 0.7}s infinite` }}>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e3f8ec]">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5">{f.icon}</svg>
+                  </div>
+                  <div className="leading-tight">
+                    <div className="text-[13.5px] font-bold text-[#0d1b14]">{f.title}</div>
+                    <div className="mt-0.5 text-[11.5px] text-slate-500">{f.text}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Curved arrow from the chips to the robot */}
+          <svg viewBox="0 0 140 70" className="absolute left-[170px] top-[110px] w-[130px]" fill="none">
+            <path d="M6 50 C30 6 90 2 118 46" stroke="#15803d" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="260" style={{ animation: 'gn-draw 1.2s ease-out .4s both' }} />
+            <path d="M106 42 L119 48 L122 34" stroke="#15803d" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+
+          {/* Chat window */}
+          <div className="absolute right-0 top-[178px] h-[330px] w-[372px] overflow-hidden rounded-2xl border border-white bg-[#f4f7f5]/95 shadow-[0_30px_60px_-24px_rgba(13,27,20,0.4)] backdrop-blur" style={{ animation: `gn-win-in 700ms ${EASE_OUT} 100ms both` }}>
+            <div className="flex items-center gap-2 border-b border-black/5 px-3.5 py-2.5">
+              <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
+              <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
+              <span className="h-3 w-3 rounded-full bg-[#28c840]" />
+              <span className="ml-2 text-[12px] font-semibold text-[#4b4f52]">WhatsApp · Live AI</span>
+            </div>
+            <div className="h-[calc(100%-41px)]">
+              <LiveChat onToast={onToast} onTyping={onTyping} reduced={reducedMotion} />
+            </div>
+          </div>
+
+          {/* Robot peeking over the window */}
+          <svg ref={robotRef} viewBox="0 0 210 200" className="absolute right-[78px] top-[-38px] w-[244px] overflow-visible">
+            <defs>
+              <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
+                <stop offset="0" stopColor="#3f5448" />
+                <stop offset="0.55" stopColor="#1e2e26" />
+                <stop offset="1" stopColor={INK} />
+              </linearGradient>
+              <linearGradient id="gn-visor" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#ffffff" />
+                <stop offset="1" stopColor="#e3f5ea" />
+              </linearGradient>
+              <linearGradient id="gn-hand" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#ffffff" />
+                <stop offset="1" stopColor="#dcf1e4" />
+              </linearGradient>
+              <linearGradient id="gn-ear" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#5fe39a" />
+                <stop offset="1" stopColor="#1f9d55" />
+              </linearGradient>
+              <filter id="gn-blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10" /></filter>
+            </defs>
+            {/* Talk lines */}
+            <g style={{ transformOrigin: '190px 40px', animation: 'gn-lines 1.6s ease-in-out infinite', opacity: typing === 'ai' ? 1 : 0.85, transition: 'opacity 300ms' }}>
+              <path d="M176 24l9-15M189 38l15-9M187 53l16 1" stroke="#ffffff" strokeWidth="12" strokeLinecap="round" fill="none" />
+              <path d="M176 24l9-15M189 38l15-9M187 53l16 1" stroke="#16a34a" strokeWidth="7" strokeLinecap="round" fill="none" />
+            </g>
+            <Robot eye={eye} talking={typing === 'ai'} happy={toast} />
+          </svg>
+        </div>
+      </div>
     </div>
   );
 }

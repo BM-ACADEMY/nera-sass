@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { message } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
-import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, ArrowRight, KeyRound, Copy, Download, Info, Headphones } from 'lucide-react';
 import gnLogoMark from '../../assets/gn-logo-mark.png';
 import LoginSideArt from '../../components/auth/LoginSideArt.jsx';
 import { api } from '../../services/api.js';
@@ -40,7 +40,7 @@ const Spinner = () => (
 const PrimaryButton = ({ children, className, ...props }) => (
   <button
     {...props}
-    className={cn('flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#15803d] text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-wait aria-busy:opacity-100', className)}
+    className={cn('flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#25b463] to-[#15803d] shadow-[0_10px_24px_-10px_rgba(21,128,61,0.7)] hover:brightness-105 text-[15px] font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-wait aria-busy:opacity-100', className)}
   >
     {children}
   </button>
@@ -94,6 +94,7 @@ const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white pl-1
 export function LoginScreen({ login, completeSession, authLoading, initialNotice }) {
   const [values, setValues] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
   const [notice, setNotice] = useState(initialNotice || '');
   const [step, setStep] = useState('password'); // password | choose | verify | setup-choose | setup-email | setup-whatsapp-number | setup-whatsapp | setup-totp | codes
   const [busy, setBusy] = useState(false);
@@ -314,6 +315,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
 
   const heading = {
     password: ['Welcome back', 'Sign in to your Getnera workspace.'],
+    forgot: forgotSent ? ['Check your email', `If an account exists for ${values.email}, we have sent a link to set a new password.`] : ['Forgot password?', 'Enter your workspace email and we will send you a link to set a new password.'],
     choose: ['Verify it’s you', 'Choose how you want to get your sign-in code.'],
     verify: useRecovery
       ? ['Use a recovery code', 'Enter one of the recovery codes you saved when you set up two-step verification.']
@@ -344,23 +346,34 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
       <LoginSideArt />
 
       {/* Top-left Getnera brand mark */}
-      <header className="relative z-10 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16">
+      <header className="relative z-10 flex items-center justify-between px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16">
         <div className="inline-flex items-center gap-2.5">
-          <img src={gnLogoMark} alt="" className="h-7 w-auto sm:h-8" />
-          <span className="text-xl font-extrabold tracking-tight text-[#0d1b14]">Getnera</span>
+          <img src={gnLogoMark} alt="" className="h-8 w-auto sm:h-10" />
+          <div className="leading-tight">
+            <div className="text-xl font-extrabold tracking-tight text-[#0d1b14] sm:text-[22px]">Getnera</div>
+            <div className="text-[11.5px] font-medium text-slate-500">AI-Powered WhatsApp CRM</div>
+          </div>
         </div>
+        <a href="mailto:support@getnera.in" className="inline-flex items-center gap-2 rounded-full border border-[#0d1b14]/10 bg-white/90 px-3.5 py-2 text-[13px] font-semibold text-[#0d1b14] shadow-[0_6px_18px_-10px_rgba(13,27,20,0.35)] backdrop-blur transition hover:-translate-y-0.5">
+          <Headphones size={16} /> <span className="hidden sm:inline">Need Help?</span>
+        </a>
       </header>
 
       {/* Left-aligned login column */}
-      <main className="relative z-10 flex flex-1 items-center px-5 py-5 sm:px-10 sm:py-8 lg:w-[58%] lg:px-16">
+      <main className="relative z-10 flex flex-1 items-center px-5 py-5 sm:px-10 sm:py-8 lg:w-[44%] lg:px-12 xl:px-16">
         <div className="mx-auto w-full max-w-[440px]">
           {step === 'password' && (
-            <h1
-              className="mb-4 text-[32px] font-bold leading-tight tracking-tight text-[#0d1b14] sm:mb-6 sm:text-[44px] sm:leading-[1.1]"
-              style={{ fontFamily: "Georgia, Cambria, 'Times New Roman', serif" }}
-            >
-              Welcome back!
-            </h1>
+            <div className="mb-5 sm:mb-6">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#25b463]/20 bg-[#ecfdf3] px-3 py-1.5 text-[12.5px] font-semibold text-[#0d1b14] shadow-[0_4px_14px_-8px_rgba(37,180,99,0.6)] sm:mb-4">
+                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#25d366" /><path d="M12 5.5a6.5 6.5 0 0 0-5.6 9.8L5.5 18.5l3.3-.9A6.5 6.5 0 1 0 12 5.5z" fill="none" stroke="#fff" strokeWidth="1.4" /><path d="M9.6 9.2c.2-.4.4-.4.6-.4h.4c.1 0 .3 0 .4.3l.5 1.2c0 .1.1.3 0 .4l-.3.4c-.1.1-.2.2 0 .4.3.5.8 1.1 1.6 1.5.2.1.3.1.4 0l.5-.6c.1-.2.3-.1.4-.1l1.2.6c.2.1.3.1.3.3 0 .2 0 .8-.4 1.1-.3.3-.9.5-1.6.3-1.5-.4-3-1.7-3.7-3.1-.4-.8-.4-1.5-.3-1.8z" fill="#fff" /></svg>
+                WhatsApp <span className="text-[#25b463]">+</span> AI <span className="text-[#25b463]">+</span> CRM
+              </div>
+              <h1 className="m-0 text-[30px] font-extrabold leading-tight tracking-tight text-[#0d1b14] sm:text-[40px]">
+                Welcome back! <span className="gn-wave inline-block">👋</span>
+              </h1>
+              <p className="mt-2 hidden max-w-[400px] text-[15px] leading-relaxed text-slate-500 sm:block">Sign in to your Getnera workspace and manage your leads, conversations, and automations.</p>
+              <style>{'@keyframes gn-wave{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(16deg)}20%,40%{transform:rotate(-8deg)}} .gn-wave{transform-origin:70% 70%;animation:gn-wave 2.4s ease-in-out 0.6s infinite}'}</style>
+            </div>
           )}
 
           <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8">
@@ -401,10 +414,48 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                     </button>
                   </div>
                 </Field>
-                <PrimaryButton type="submit" disabled={authLoading} aria-busy={authLoading} className="mt-2">
-                  {authLoading ? <Spinner /> : 'Sign in'}
+                <div className="-mt-3 flex justify-end">
+                  <button type="button" onClick={() => { setForgotSent(false); setStep('forgot'); }} className="cursor-pointer text-[13px] font-semibold text-[#15803d] hover:underline">Forgot password?</button>
+                </div>
+                <PrimaryButton type="submit" disabled={authLoading} aria-busy={authLoading}>
+                  {authLoading ? <Spinner /> : <>Sign in <ArrowRight size={18} /></>}
                 </PrimaryButton>
               </form>
+            )}
+
+            {step === 'forgot' && (
+              forgotSent ? (
+                <div className="flex flex-col gap-4">
+                  <PrimaryButton type="button" onClick={() => setStep('password')}>Back to sign in</PrimaryButton>
+                </div>
+              ) : (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setBusy(true);
+                    try {
+                      await api.request('/api/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email: values.email.trim() }) });
+                      setForgotSent(true);
+                    } catch (err) {
+                      message.error(err?.message || 'Could not send the link. Try again.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="flex flex-col gap-5"
+                >
+                  <Field label="Email" htmlFor="forgot-email">
+                    <div className="relative">
+                      <Mail size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input id="forgot-email" type="email" autoComplete="email" required placeholder="you@company.com" value={values.email} onChange={(e) => setValues((v) => ({ ...v, email: e.target.value }))} className={inputClass} />
+                    </div>
+                  </Field>
+                  <PrimaryButton type="submit" disabled={busy} aria-busy={busy}>{busy ? <Spinner /> : 'Send reset link'}</PrimaryButton>
+                  <div className="flex justify-center">
+                    <LinkButton onClick={() => setStep('password')} className="text-slate-500"><ArrowLeft size={14} /> Back to sign in</LinkButton>
+                  </div>
+                </form>
+              )
             )}
 
             {step === 'choose' && (
@@ -549,8 +600,9 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-500 sm:mt-5 sm:justify-between sm:text-left">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-500 sm:mt-6 sm:justify-start sm:text-left">
             <span>© {YEAR} Afra Ventures Private Limited</span>
+            <span className="hidden text-slate-300 sm:inline">|</span>
             <div className="flex items-center gap-2">
               <Link to="/privacy-policy" className="hover:text-[#0d1b14]">Privacy</Link>
               <span>·</span>
