@@ -1,28 +1,110 @@
 import { useEffect, useRef, useState } from 'react';
 
-const CHAT_FRAMES = [
-  { showMsg1: true, showTyping: true, showMsg2: false, showMsg3: false, showToast: false },
-  { showMsg1: true, showTyping: false, showMsg2: true, showMsg3: false, showToast: false },
-  { showMsg1: true, showTyping: false, showMsg2: true, showMsg3: true, showToast: true },
-  { showMsg1: true, showTyping: false, showMsg2: true, showMsg3: true, showToast: true },
+// One looping WhatsApp conversation: who sends, what, and how long they "type" first.
+const SCRIPT = [
+  { from: 'them', text: 'Hi! Slot available today?', time: '5:02 PM', wait: 900, type: 1200 },
+  { from: 'ai', text: 'Yes! 5:30 PM is open today. Shall I book it for you?', time: '5:02 PM', wait: 500, type: 1500 },
+  { from: 'them', text: 'Yes, confirm 5:30 PM!', time: '5:03 PM', wait: 900, type: 1300 },
+  { from: 'ai', text: 'Booked ✅ See you at 5:30 PM, Priya.', time: '5:03 PM', wait: 400, type: 1300, toast: true },
 ];
+
+function Ticks({ read }) {
+  return (
+    <svg viewBox="0 0 16 11" className="ml-1 inline-block h-[10px] w-[15px] align-[-1px]">
+      <path d="M1 6l3 3 6-7M6 9l1 0.8 6-7" fill="none" stroke={read ? '#53bdeb' : '#8696a0'} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'stroke 300ms ease' }} />
+    </svg>
+  );
+}
+
+function LiveChat({ onToast, reduced }) {
+  const [shown, setShown] = useState(reduced ? SCRIPT.length : 0);
+  const [typing, setTyping] = useState(null); // 'them' | 'ai' | null
+  const [read, setRead] = useState(reduced ? SCRIPT.length : 0);
+
+  useEffect(() => {
+    if (reduced) { onToast(true); return undefined; }
+    let alive = true;
+    const timers = [];
+    const later = (ms, fn) => new Promise((res) => timers.push(setTimeout(() => { if (alive) { fn?.(); res(); } }, ms)));
+    (async () => {
+      while (alive) {
+        setShown(0); setRead(0); setTyping(null); onToast(false);
+        for (let i = 0; i < SCRIPT.length && alive; i += 1) {
+          const m = SCRIPT[i];
+          await later(m.wait);
+          setTyping(m.from);
+          await later(m.type);
+          setTyping(null);
+          setShown(i + 1);
+          if (m.from === 'them') await later(350, () => setRead(i + 1)); // AI reads it at once
+          else later(900, () => setRead(i + 1));
+          if (m.toast) later(500, () => onToast(true));
+        }
+        await later(4200);
+      }
+    })();
+    return () => { alive = false; timers.forEach(clearTimeout); };
+  }, [reduced, onToast]);
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-b-[24px]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {/* Contact header */}
+      <div className="flex items-center gap-2.5 border-b border-black/5 bg-white px-4 py-2">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#d7f5e3] text-[12px] font-bold text-[#0d1b14]">P</div>
+        <div className="leading-tight">
+          <div className="text-[12.5px] font-bold text-[#0d1b14]">Priya · Lead</div>
+          <div className="h-[14px] text-[10.5px] font-medium text-[#15803d]">
+            {typing === 'them' ? 'typing…' : typing === 'ai' ? 'Getnera AI is replying…' : 'online'}
+          </div>
+        </div>
+      </div>
+      {/* Messages: newest at the bottom, older ones scroll up */}
+      <div
+        className="relative flex flex-1 flex-col justify-end gap-1.5 overflow-hidden px-3 pb-3 pt-2"
+        style={{ background: '#efeae2', backgroundImage: 'radial-gradient(rgba(13,27,20,0.05) 1px, transparent 1px)', backgroundSize: '14px 14px' }}
+      >
+        {SCRIPT.slice(0, shown).map((m, i) => (
+          <div key={i} className={`gn-msg flex ${m.from === 'ai' ? 'justify-end' : 'justify-start'}`}>
+            <div
+              className={`relative max-w-[78%] rounded-lg px-2.5 pb-1 pt-1.5 text-[12px] leading-snug text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${m.from === 'ai' ? 'rounded-tr-none bg-[#d9fdd3]' : 'rounded-tl-none bg-white'}`}
+            >
+              {m.from === 'ai' && <div className="mb-0.5 text-[10px] font-bold text-[#15803d]">Getnera AI</div>}
+              <span>{m.text}</span>
+              <span className="float-right ml-2 mt-1 whitespace-nowrap text-[9.5px] text-[#667781]">
+                {m.time}{m.from === 'ai' && <Ticks read={read > i} />}
+              </span>
+            </div>
+          </div>
+        ))}
+        {typing && (
+          <div className={`gn-msg flex ${typing === 'ai' ? 'justify-end' : 'justify-start'}`}>
+            <div className={`flex items-center gap-1 rounded-lg px-3 py-2.5 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${typing === 'ai' ? 'rounded-tr-none bg-[#d9fdd3]' : 'rounded-tl-none bg-white'}`}>
+              {[0, 160, 320].map((d) => (
+                <span key={d} className="h-1.5 w-1.5 rounded-full bg-[#667781]" style={{ animation: `gn-typing-dot 1s infinite ${d}ms` }} />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Editorial right-side organic wave and interactive Getnera AI/WhatsApp mascot
  * for the login screen: eyes track the mouse cursor and the chat animates live.
  */
-export default function LoginSideArt() {
+export default function LoginSideArt({ coverEyes = false, peek = false }) {
   const svgRef = useRef(null);
   const [eye, setEye] = useState({ x: 0, y: 0, tilt: 0 });
   const [blink, setBlink] = useState(false);
-  const [frame, setFrame] = useState(0);
+  const [toast, setToast] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     if (mq?.matches) {
       setReducedMotion(true);
-      setFrame(2);
       return undefined;
     }
 
@@ -36,9 +118,9 @@ export default function LoginSideArt() {
       const dx = e.clientX - cx;
       const dy = e.clientY - cy;
       const dist = Math.hypot(dx, dy) || 1;
-      const strength = Math.min(1, dist / 220);
-      const maxX = 4.6;
-      const maxY = 3.4;
+      const strength = Math.min(1, dist / 260);
+      const maxX = 10;
+      const maxY = 7;
       setEye({
         x: (dx / dist) * maxX * strength,
         y: (dy / dist) * maxY * strength,
@@ -64,16 +146,6 @@ export default function LoginSideArt() {
     };
   }, [reducedMotion]);
 
-  // Live WhatsApp / AI chat sequence
-  useEffect(() => {
-    if (reducedMotion) return undefined;
-    const timer = setInterval(() => {
-      setFrame((prev) => (prev + 1) % CHAT_FRAMES.length);
-    }, 1500);
-    return () => clearInterval(timer);
-  }, [reducedMotion]);
-
-  const chat = CHAT_FRAMES[frame];
 
   return (
     <div
@@ -85,6 +157,11 @@ export default function LoginSideArt() {
           0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
           30% { transform: translateY(-3px); opacity: 1; }
         }
+        @keyframes gn-msg-in {
+          from { opacity: 0; transform: translateY(10px) scale(0.96); }
+          to { opacity: 1; transform: none; }
+        }
+        .gn-msg { animation: gn-msg-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: bottom; }
         @keyframes gn-sparkle-pulse {
           0%, 100% { transform: scale(1); opacity: 0.92; }
           50% { transform: scale(1.12); opacity: 1; }
@@ -141,8 +218,8 @@ export default function LoginSideArt() {
         {/* Floating WhatsApp-style confirmed notification bubble */}
         <g
           style={{
-            opacity: chat.showToast ? 1 : 0.35,
-            transform: chat.showToast ? 'translate(54px, 184px) scale(1)' : 'translate(54px, 194px) scale(0.96)',
+            opacity: toast ? 1 : 0,
+            transform: toast ? 'translate(54px, 184px) scale(1)' : 'translate(54px, 198px) scale(0.92)',
             transition: 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease',
           }}
         >
@@ -197,65 +274,9 @@ export default function LoginSideArt() {
           <text x="94" y="33" fontSize="12" fontWeight="700" fill="#0d1b14" fontFamily="Inter, system-ui, sans-serif">
             WhatsApp · Live AI
           </text>
-
-          {/* Message 1: Customer incoming message */}
-          <g
-            style={{
-              opacity: chat.showMsg1 ? 1 : 0,
-              transform: chat.showMsg1 ? 'translateY(0px)' : 'translateY(8px)',
-              transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease',
-            }}
-          >
-            <rect x="24" y="78" width="212" height="42" rx="14" fill="#f2fbf6" stroke="#0d1b14" strokeWidth="3.2" />
-            <text x="40" y="103" fontSize="13" fontWeight="600" fill="#0d1b14" fontFamily="Inter, system-ui, sans-serif">
-              Hi! Slot available today?
-            </text>
-          </g>
-
-          {/* Typing indicator (shown while AI is composing) */}
-          <g
-            style={{
-              opacity: chat.showTyping ? 1 : 0,
-              transform: chat.showTyping ? 'translateY(0px)' : 'translateY(6px)',
-              transition: 'transform 260ms ease, opacity 220ms ease',
-            }}
-          >
-            <rect x="218" y="134" width="76" height="36" rx="14" fill="#0d1b14" />
-            <circle cx="241" cy="152" r="4" fill="#3ddc84" style={{ animation: 'gn-typing-dot 1s infinite 0ms' }} />
-            <circle cx="256" cy="152" r="4" fill="#3ddc84" style={{ animation: 'gn-typing-dot 1s infinite 160ms' }} />
-            <circle cx="271" cy="152" r="4" fill="#3ddc84" style={{ animation: 'gn-typing-dot 1s infinite 320ms' }} />
-          </g>
-
-          {/* Message 2: AI auto-reply */}
-          <g
-            style={{
-              opacity: chat.showMsg2 ? 1 : 0,
-              transform: chat.showMsg2 ? 'translateY(0px)' : 'translateY(10px)',
-              transition: 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease',
-            }}
-          >
-            <rect x="74" y="134" width="224" height="54" rx="15" fill="#0d1b14" />
-            <text x="92" y="157" fontSize="12.5" fontWeight="600" fill="#ffffff" fontFamily="Inter, system-ui, sans-serif">
-              Yes! 5:30 PM is open today.
-            </text>
-            <text x="92" y="175" fontSize="11.5" fontWeight="600" fill="#3ddc84" fontFamily="Inter, system-ui, sans-serif">
-              Shall I book it for you?
-            </text>
-          </g>
-
-          {/* Message 3: Customer confirmation */}
-          <g
-            style={{
-              opacity: chat.showMsg3 ? 1 : 0,
-              transform: chat.showMsg3 ? 'translateY(0px)' : 'translateY(10px)',
-              transition: 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease',
-            }}
-          >
-            <rect x="24" y="202" width="194" height="44" rx="14" fill="#d7f5e3" stroke="#0d1b14" strokeWidth="3.2" />
-            <text x="40" y="229" fontSize="13" fontWeight="700" fill="#0d1b14" fontFamily="Inter, system-ui, sans-serif">
-              Yes, confirm 5:30 PM!
-            </text>
-          </g>
+          <foreignObject x="2.5" y="58" width="385" height="262">
+            <LiveChat onToast={setToast} reduced={reducedMotion} />
+          </foreignObject>
         </g>
 
         {/* Friendly Getnera AI Bot Mascot peeking over the top of the card */}
@@ -294,7 +315,7 @@ export default function LoginSideArt() {
             <g
               style={{
                 transformOrigin: '92px 92px',
-                transform: blink ? 'scaleY(0.12)' : 'scaleY(1)',
+                transform: blink || (coverEyes && !peek) ? 'scaleY(0.12)' : 'scaleY(1)',
                 transition: 'transform 80ms ease-in-out',
               }}
             >
@@ -305,9 +326,12 @@ export default function LoginSideArt() {
                 }}
               >
                 <circle cx="74" cy="92" r="9" fill="#0d1b14" />
-                <circle cx="77" cy="89" r="3" fill="#ffffff" />
                 <circle cx="110" cy="92" r="9" fill="#0d1b14" />
-                <circle cx="113" cy="89" r="3" fill="#ffffff" />
+                {/* Catch-lights drift a little further, so the eyes read as round */}
+                <g style={{ transform: `translate(${eye.x * 0.3}px, ${eye.y * 0.3}px)`, transition: 'transform 75ms ease-out' }}>
+                  <circle cx="77" cy="89" r="3" fill="#ffffff" />
+                  <circle cx="113" cy="89" r="3" fill="#ffffff" />
+                </g>
               </g>
             </g>
 
@@ -322,8 +346,27 @@ export default function LoginSideArt() {
           </g>
 
           {/* Paws resting on the top edge of the workspace frame */}
-          <ellipse cx="46" cy="148" rx="18" ry="12" fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" />
-          <ellipse cx="138" cy="148" rx="18" ry="12" fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" />
+          {/* Paws rest on the card; on the password field they rise to cover the eyes */}
+          <g
+            style={{
+              transform: coverEyes ? `translate(${peek ? 4 : 30}px, ${peek ? -30 : -56}px) rotate(${peek ? -8 : -14}deg)` : 'none',
+              transformOrigin: '46px 148px',
+              transition: 'transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1)',
+            }}
+          >
+            <ellipse cx="46" cy="148" rx={coverEyes ? 21 : 18} ry={coverEyes ? 17 : 12} fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" style={{ transition: 'rx 300ms, ry 300ms' }} />
+            {coverEyes && <g style={{ opacity: 1 }}><line x1="39" y1="136" x2="39" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /><line x1="46" y1="136" x2="46" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /><line x1="53" y1="136" x2="53" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /></g>}
+          </g>
+          <g
+            style={{
+              transform: coverEyes ? 'translate(-30px, -56px) rotate(14deg)' : 'none',
+              transformOrigin: '138px 148px',
+              transition: 'transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1) 40ms',
+            }}
+          >
+            <ellipse cx="138" cy="148" rx={coverEyes ? 21 : 18} ry={coverEyes ? 17 : 12} fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" style={{ transition: 'rx 300ms, ry 300ms' }} />
+            {coverEyes && <g style={{ opacity: 1 }}><line x1="131" y1="136" x2="131" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /><line x1="138" y1="136" x2="138" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /><line x1="145" y1="136" x2="145" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /></g>}
+          </g>
         </g>
       </svg>
     </div>
