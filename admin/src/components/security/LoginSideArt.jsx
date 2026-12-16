@@ -341,11 +341,11 @@ export default function LoginSideArt() {
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <path
-          d="M149 425 C 120 428 96 422 84 412 C 66 396 46 388 40 400 C 34 414 62 418 70 402 C 80 380 30 320 22 222"
-          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round"
+          d="M150 426 C 118 446 76 444 62 420 C 50 398 74 384 86 400 C 98 418 74 440 54 424 C 28 402 18 330 22 226"
+          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round"
           style={{ strokeDasharray: 1, strokeDashoffset: toast ? 0 : 1, opacity: toast ? 1 : 0, transition: 'stroke-dashoffset 700ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M13 234 L22 220 L31 233" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: toast ? 1 : 0, transition: 'opacity 200ms ease 650ms' }} />
+        <path d="M12 240 L22 224 L33 238" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: toast ? 1 : 0, transition: 'opacity 200ms ease 650ms' }} />
 
         <g
           style={{
@@ -364,11 +364,11 @@ export default function LoginSideArt() {
         </g>
 
         <path
-          d="M227 228 C 255 215 262 160 254 122 C 248 96 226 92 230 108 C 234 124 266 112 262 84 C 258 50 232 0 190 -10"
-          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round"
+          d="M226 230 C 262 206 268 150 250 116 C 236 92 210 100 218 120 C 226 140 258 130 258 100 C 258 50 226 -6 190 -10"
+          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round"
           style={{ strokeDasharray: 1, strokeDashoffset: saved ? 0 : 1, opacity: saved ? 1 : 0, transition: 'stroke-dashoffset 800ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M201 -19 L188 -10 L201 -1" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: saved ? 1 : 0, transition: 'opacity 200ms ease 750ms' }} />
+        <path d="M200 -22 L188 -10 L203 -3" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: saved ? 1 : 0, transition: 'opacity 200ms ease 750ms' }} />
 
         <g
           style={{
