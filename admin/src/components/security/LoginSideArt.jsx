@@ -309,8 +309,8 @@ export default function LoginSideArt() {
         className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px] overflow-visible"
       >
         <defs>
-          <marker id="gn-ah" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="18" markerHeight="18" markerUnits="userSpaceOnUse" orient="auto">
-            <path d="M2 2 L9.5 6 L2 10 Q3.6 6 2 2 Z" fill="#ffffff" stroke="#ffffff" strokeWidth="1" strokeLinejoin="round" />
+          <marker id="gn-ah" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="18" markerHeight="18" markerUnits="userSpaceOnUse" orient="auto">
+            <path d="M3 2.5 L9 6 L3 9.5" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </marker>
           <filter id="gn-arrow-shadow" x="-30%" y="-30%" width="160%" height="160%">
             <feDropShadow dx="0" dy="1" stdDeviation="1.6" floodColor="#0d1b14" floodOpacity="0.6" />
@@ -347,16 +347,16 @@ export default function LoginSideArt() {
         </g>
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
-        <g filter="url(#gn-arrow-shadow)" style={{ opacity: toast ? 1 : 0, transition: 'opacity 300ms ease' }}>
+        <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="136" cy="430" r="4.5" fill="#ffffff" />
-          <path d="M136 430 C 76 424 42 350 42 240" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="5 6" style={{ animation: toast ? 'gn-flow 900ms linear infinite' : 'none' }} />
+          <path d="M136 430 C 76 424 42 350 42 240" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
           <path d="M136 430 C 76 424 42 350 42 240" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
           style={{
-            opacity: toast ? 1 : 0,
-            transform: toast ? 'translate(-78px, 150px) scale(1)' : 'translate(-68px, 168px) scale(0.8)',
+            opacity: 1,
+            transform: 'translate(-78px, 150px) scale(1)',
             transformOrigin: '100px 31px',
             transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
           }}
@@ -364,21 +364,21 @@ export default function LoginSideArt() {
           <rect x="0" y="0" width="200" height="62" rx="16" fill="#ffffff" />
           <circle cx="32" cy="31" r="15" fill="#22c55e" />
           <path d="M25.5 31.5l4.5 4.5 8.5-9" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
-            style={{ strokeDasharray: 22, strokeDashoffset: toast ? 0 : 22, transition: 'stroke-dashoffset 420ms ease-out 450ms' }} />
+            style={{ strokeDasharray: 22, strokeDashoffset: 0, transition: 'stroke-dashoffset 420ms ease-out 450ms' }} />
           <text x="58" y="27" fontSize="14" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
           <text x="58" y="45" fontSize="12" fontWeight="600" fill="#16a34a" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
         </g>
 
-        <g filter="url(#gn-arrow-shadow)" style={{ opacity: saved ? 1 : 0, transition: 'opacity 300ms ease' }}>
+        <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="214" cy="200" r="4.5" fill="#ffffff" />
-          <path d="M214 200 C 244 128 236 34 198 -2" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="5 6" style={{ animation: saved ? 'gn-flow 900ms linear infinite' : 'none' }} />
+          <path d="M214 200 C 244 128 236 34 198 -2" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
           <path d="M214 200 C 244 128 236 34 198 -2" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
           style={{
-            opacity: saved ? 1 : 0,
-            transform: saved ? 'translate(-86px, -41px) scale(1)' : 'translate(-76px, -23px) scale(0.8)',
+            opacity: 1,
+            transform: 'translate(-86px, -41px) scale(1)',
             transformOrigin: '130px 31px',
             transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
           }}
