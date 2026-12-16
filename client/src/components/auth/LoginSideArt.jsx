@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import logoMark from '../../assets/gn-logo-mark.png';
+import logoMark from '../../assets/gn-logo-mark-straight.png';
 
 // One looping WhatsApp conversation: who sends, what, and how long they "type" first.
 const SCRIPT = [
