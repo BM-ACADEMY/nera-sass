@@ -1,314 +1,118 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence, useInView, useReducedMotion } from 'framer-motion'
+import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion'
 import { IconBell, IconBook, IconLink, IconTag, IconLayers, IconTeam } from '../components/Icons'
 
+function useTick(n, ms) {
+  const [t, setT] = useState(0)
+  useEffect(() => { const id = setInterval(() => setT((x) => (x + 1) % n), ms); return () => clearInterval(id) }, [n, ms])
+  return t
+}
+function useCount(to, run, ms = 1400) {
+  const [v, setV] = useState(0)
+  useEffect(() => {
+    if (!run) { setV(0); return }
+    let raf; const t0 = performance.now()
+    const f = (now) => { const p = Math.min(1, (now - t0) / ms); setV(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) raf = requestAnimationFrame(f) }
+    raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf)
+  }, [to, run, ms])
+  return v
+}
 const ease = [0.22, 1, 0.36, 1]
+const Win = ({ title, right, children }) => (
+  <div className="mw"><div className="mw-top"><span className="mw-dots"><i className="r" /><i className="y" /><i className="g" /></span><b>{title}</b>{right}</div><div className="mw-body">{children}</div></div>
+)
+const Tick = ({ s }) => (
+  <svg className={`mw-tick s${s}`} viewBox="0 0 18 12" width="16" height="11"><path d="M1 6.5l3 3L10 2" /><path d="M7 9.5L14 2" /></svg>
+)
 
-function useCountUp(target, active, duration = 1100, decimals = 0) {
-  const [val, setVal] = useState(0)
-  useEffect(() => {
-    if (!active) return
-    let raf = 0
-    const start = performance.now()
-    const tick = (now) => {
-      const p = Math.min(1, (now - start) / duration)
-      const eased = 1 - Math.pow(1 - p, 3)
-      setVal(Number((target * eased).toFixed(decimals)))
-      if (p < 1) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [target, active, duration, decimals])
-  return val
+/* campaign: real recipient rows, ticks turn sent → delivered → read */
+const PEOPLE = [['PS', 'Priya S', '#f97316'], ['RK', 'Ravi K', '#3b82f6'], ['AM', 'Anitha M', '#a855f7']]
+function Camp() {
+  const t = useTick(10, 600)
+  const sent = Math.min(1240, t * 155)
+  return (<Win title="Diwali offer · Hot leads" right={<em className="mw-live">● {t < 8 ? 'Sending' : 'Done'}</em>}>
+    {PEOPLE.map(([a, n, c], i) => { const s = Math.max(0, Math.min(3, t - i * 2)); return (
+      <div key={a} className="mw-row"><i style={{ background: c }}>{a}</i><span>{n}</span><small>{['Queued', 'Sent', 'Delivered', 'Read'][s]}</small>{s > 0 && <Tick s={s} />}</div>) })}
+    <div className="mw-foot"><span><b>{sent.toLocaleString('en-IN')}</b> sent</span><span><b>{Math.round(sent * 0.86).toLocaleString('en-IN')}</b> read</span></div>
+  </Win>)
 }
 
-function CampaignMini({ active }) {
-  const reduce = useReducedMotion()
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    if (!active || reduce) return
-    const id = setInterval(() => setTick((t) => (t + 1) % 3), 2600)
-    return () => clearInterval(id)
-  }, [active, reduce])
-
-  const sentTarget = 1240 + tick * 6
-  const repliedTarget = 212 + tick * 2
-  const sent = useCountUp(sentTarget, active, 900)
-  const readPct = useCountUp(86, active, 1000)
-  const replied = useCountUp(repliedTarget, active, 1100)
-
-  return (
-    <div className="mm mm-camp">
-      <div className="mm-camp-top">
-        <span className="mm-live"><i />LIVE</span>
-        <span className="mm-camp-pct">{readPct}% read</span>
-      </div>
-      <div className="mm-bar">
-        <motion.i
-          initial={{ scaleX: 0 }}
-          animate={active ? { scaleX: 0.86 + tick * 0.02 } : { scaleX: 0 }}
-          transition={{ duration: 1.1, ease }}
-        />
-        {!reduce && active && (
-          <motion.span
-            className="mm-bar-sheen"
-            animate={{ x: ['-40%', '140%'] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.8 }}
-          />
-        )}
-      </div>
-      <div className="mm-camp-stats">
-        <span><b>{sent.toLocaleString('en-IN')}</b> sent</span>
-        <span><b>{readPct}%</b> read</span>
-        <span><b>{replied}</b> replied</span>
+/* calendar: Google Calendar week view, event drops into Saturday 11 AM */
+const DAYS = [['WED', 11], ['THU', 12], ['FRI', 13], ['SAT', 14], ['SUN', 15]]
+function Cal() {
+  const t = useTick(6, 1100)
+  return (<Win title="Reminders" right={<span className="gc-nav"><u>Today</u>‹ › <b>December 2026</b></span>}>
+    <div className="gc">
+      <div className="gc-head"><span />{DAYS.map(([d, n]) => <div key={n} className={n === 14 ? 'now' : ''}><small>{d}</small><b>{n}</b></div>)}</div>
+      <div className="gc-grid">
+        <div className="gc-hrs"><small>10 AM</small><small>11 AM</small><small>12 PM</small></div>
+        {DAYS.map(([, n]) => (<div key={n} className="gc-col">
+          {n === 12 && <span className="gc-ev grey" style={{ top: 2 }}>Team call<small>10 – 10:30am</small></span>}
+          {n === 15 && <span className="gc-ev green" style={{ top: 50 }}>Review<small>12pm</small></span>}
+          {n === 14 && <AnimatePresence>{t >= 1 && <motion.span key="e" className="gc-ev" style={{ top: 26 }} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 360, damping: 22 }}>Call Priya<small>11am</small></motion.span>}</AnimatePresence>}
+        </div>))}
+        <i className="gc-line" />
       </div>
     </div>
-  )
+  </Win>)
 }
 
-function CalendarMini({ active }) {
-  const reduce = useReducedMotion()
-  const [step, setStep] = useState(0)
-  useEffect(() => {
-    if (!active || reduce) { setStep(2); return }
-    setStep(0)
-    const cycle = () => {
-      setStep(0)
-      const t1 = setTimeout(() => setStep(1), 1100)
-      const t2 = setTimeout(() => setStep(2), 2200)
-      return [t1, t2]
-    }
-    let timers = cycle()
-    const loop = setInterval(() => { timers = cycle() }, 5200)
-    return () => { timers.forEach(clearTimeout); clearInterval(loop) }
-  }, [active, reduce])
+/* AI brain: real file uploads with progress */
+const FILES = [['Price list.pdf', 'PDF', '#ef4444'], ['Services.docx', 'DOC', '#2563eb'], ['FAQ.txt', 'TXT', '#64748b']]
+function Brain() {
+  const t = useTick(9, 700)
+  return (<Win title="AI Brain · Knowledge" right={<small className="mw-sub">{Math.min(3, Math.floor(t / 2))}/3 files</small>}>
+    {FILES.map(([n, k, c], i) => { const p = Math.max(0, Math.min(1, (t - i * 2) / 2)); return (
+      <div key={n} className="mw-row mw-file"><i style={{ background: c }}>{k}</i><span>{n}<em><motion.u animate={{ width: `${p * 100}%` }} transition={{ duration: 0.7, ease: 'linear' }} /></em></span><small>{p >= 1 ? 'Learned' : p > 0 ? 'Reading…' : 'Waiting'}</small></div>) })}
+  </Win>)
+}
 
-  return (
-    <div className="mm mm-cal">
-      <motion.span
-        className="mm-date"
-        animate={step >= 1 ? { scale: [0.92, 1.06, 1], rotate: [0, -3, 0] } : { scale: 1 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 18 }}
-      >
-        <small>SAT</small>
-        <b>14</b>
-      </motion.span>
-      <div className="mm-cal-info">
-        <b>11:00 AM · Site visit</b>
-        <AnimatePresence mode="wait">
-          {step === 0 && (
-            <motion.small key="s0" className="mm-cal-muted" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.25 }}>
-              Due date set…
-            </motion.small>
-          )}
-          {step === 1 && (
-            <motion.small key="s1" className="mm-cal-muted" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.25 }}>
-              Assigning follow-up…
-            </motion.small>
-          )}
-          {step >= 2 && (
-            <motion.small key="s2" className="mm-cal-ok" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.28 }}>
-              <svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
-                <motion.path
-                  d="M2.5 7.5 L5.5 10.5 L11.5 4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.4, ease }}
-                />
-              </svg>
-              Assigned to Priya
-            </motion.small>
-          )}
-        </AnimatePresence>
+/* leads: real logos, rows slide in, stage pill */
+const FB = () => <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="12" fill="#1877f2" /><path d="M13.3 19v-6h2l.3-2.4h-2.3V9.2c0-.7.2-1.2 1.2-1.2h1.2V5.9c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.7h-2V13h2v6z" fill="#fff" /></svg>
+const IG = () => <svg viewBox="0 0 24 24" width="14" height="14"><defs><linearGradient id="igg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#feda75" /><stop offset=".4" stopColor="#d62976" /><stop offset="1" stopColor="#4f5bd5" /></linearGradient></defs><rect width="24" height="24" rx="7" fill="url(#igg)" /><rect x="6" y="6" width="12" height="12" rx="4" fill="none" stroke="#fff" strokeWidth="1.8" /><circle cx="12" cy="12" r="2.8" fill="none" stroke="#fff" strokeWidth="1.8" /><circle cx="16.2" cy="7.8" r="1" fill="#fff" /></svg>
+const CSV = () => <svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 2h8l5 5v15H6z" fill="#21a366" /><path d="M14 2v5h5" fill="#107c41" /><text x="12.5" y="17" fontSize="5.5" fontWeight="800" fill="#fff" textAnchor="middle" fontFamily="sans-serif">CSV</text></svg>
+const SRCI = { fb: FB, ig: IG, csv: CSV }
+const LEADS = [['Meena R', '98421 xxxxx', 'fb', 'New'], ['Arjun P', '90030 xxxxx', 'ig', 'New'], ['Divya S', '97890 xxxxx', 'csv', 'Contacted'], ['Hari K', '99620 xxxxx', 'fb', 'New'], ['Lakshmi N', '81480 xxxxx', 'ig', 'Hot'], ['Vijay T', '94440 xxxxx', 'csv', 'New']]
+function Src() {
+  const t = useTick(600, 1800)
+  const rows = [0, 1, 2, 3].map((k) => ({ id: t - k, l: LEADS[((t - k) % 6 + 6) % 6] }))
+  return (<Win title="Leads" right={<small className="mw-sub">{128 + t} leads</small>}>
+    <div className="ld-head"><span>Name</span><span>Source</span><span>Stage</span></div>
+    <div className="ld-win"><motion.div key={t} className="ld-list" initial={{ y: -40 }} animate={{ y: 0 }} transition={{ duration: 0.6, ease }}>
+      {rows.map(({ id, l: [n, ph, c, st] }, k) => { const I = SRCI[c]; return (
+        <div key={id} className={`ld-row ${k === 0 ? 'fresh' : ''}`}><span><b>{n}</b><small>{ph}</small></span><span><I /></span><span><em className={`ld-st ${st}`}>{st}</em></span></div>) })}
+    </motion.div></div>
+  </Win>)
+}
+
+/* team: follow-up tasks get checked off */
+const TASKS = [['AR', 'Arun', 'Call Priya back', '10:30', '#0d9488'], ['KA', 'Kavya', 'Send price list to Ravi', '12:00', '#3b82f6'], ['SA', 'Sam', 'Visit follow-up', '4:00', '#f97316']]
+function Team() {
+  const t = useTick(6, 1000)
+  return (<Win title="Follow-ups · Today" right={<small className="mw-sub">{3 - Math.min(3, t)} due</small>}>
+    {TASKS.map(([a, w, x, h, c], i) => { const d = i < t; return (
+      <div key={a} className={`mw-row mw-task ${d ? 'done' : ''}`}><b className="mw-chk">{d && <motion.svg initial={{ pathLength: 0 }} viewBox="0 0 12 12" width="10" height="10"><motion.path d="M2 6.5l2.5 2.5L10 3" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.3 }} /></motion.svg>}</b><span>{x}</span><i style={{ background: c }}>{a}</i><small>{h}</small></div>) })}
+  </Win>)
+}
+
+/* reports: bar chart with axis, grid and a tooltip on the latest day */
+const REV = [32, 48, 41, 60, 54, 72, 88]
+const DL = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+function Rep() {
+  const t = useTick(4, 1600); const run = t !== 0
+  return (<Win title="Reports · Revenue" right={<small className="mw-sub">This week</small>}>
+    <div className="rp">
+      <div className="rp-y"><small>₹90k</small><small>₹45k</small><small>0</small></div>
+      <div className="rp-plot">
+        <i className="rp-g" style={{ top: 0 }} /><i className="rp-g" style={{ top: '50%' }} /><i className="rp-g" style={{ bottom: 0 }} />
+        {REV.map((v, k) => (<div key={k} className="rp-c"><motion.i className={k === 6 ? 'last' : ''} animate={{ height: run ? `${v}%` : '0%' }} transition={{ delay: run ? k * 0.08 : 0, duration: 0.6, ease }} />
+          {k === 6 && t >= 2 && <motion.span className="rp-tip" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>₹79,200</motion.span>}</div>))}
       </div>
+      <span /><div className="rp-x">{DL.map((d) => <small key={d}>{d}</small>)}</div>
     </div>
-  )
+  </Win>)
 }
-
-function BrainMini({ active }) {
-  const reduce = useReducedMotion()
-  const tags = ['Services', 'Prices', 'Policies']
-  const [idx, setIdx] = useState(0)
-  useEffect(() => {
-    if (!active || reduce) return
-    const id = setInterval(() => setIdx((i) => (i + 1) % tags.length), 1400)
-    return () => clearInterval(id)
-  }, [active, reduce, tags.length])
-
-  return (
-    <div className="mm mm-brain">
-      <div className="mm-brain-tags">
-        {tags.map((t, i) => (
-          <motion.span
-            key={t}
-            className={idx === i ? 'is-active' : ''}
-            animate={idx === i && !reduce ? { y: -2, scale: 1.04 } : { y: 0, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-          >
-            {t}
-          </motion.span>
-        ))}
-      </div>
-      <motion.em
-        key={idx}
-        initial={reduce ? false : { opacity: 0.7, x: -3 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.35, ease }}
-      >
-        ✦ {42 + idx} answers learned
-      </motion.em>
-    </div>
-  )
-}
-
-function LeadsMini({ active }) {
-  const reduce = useReducedMotion()
-  const [pulse, setPulse] = useState(0)
-  useEffect(() => {
-    if (!active || reduce) return
-    const id = setInterval(() => setPulse((p) => (p + 1) % 3), 1500)
-    return () => clearInterval(id)
-  }, [active, reduce])
-
-  const sources = [
-    ['fb', 'Facebook'],
-    ['ig', 'Instagram'],
-    ['csv', 'CSV'],
-  ]
-
-  return (
-    <div className="mm mm-src">
-      <div className="mm-src-pills">
-        {sources.map(([cls, label], i) => (
-          <motion.span
-            key={cls}
-            className={cls}
-            animate={pulse === i && !reduce ? { scale: [1, 1.08, 1], y: [0, -2, 0] } : { scale: 1, y: 0 }}
-            transition={{ duration: 0.45, ease }}
-          >
-            {label}
-          </motion.span>
-        ))}
-      </div>
-      <div className="mm-src-track" aria-hidden="true">
-        <i className="mm-src-line" />
-        {!reduce && active && (
-          <motion.b
-            key={pulse}
-            className="mm-src-dot"
-            initial={{ left: '0%', opacity: 0, scale: 0.6 }}
-            animate={{ left: '85%', opacity: [0, 1, 1, 0], scale: [0.6, 1.1, 1, 0.7] }}
-            transition={{ duration: 1.1, ease }}
-          />
-        )}
-      </div>
-      <motion.b
-        className="mm-src-dest"
-        key={pulse}
-        animate={!reduce ? { scale: [1, 1.1, 1] } : undefined}
-        transition={{ duration: 0.35, delay: 0.85 }}
-      >
-        Leads <em>+{pulse + 1}</em>
-      </motion.b>
-    </div>
-  )
-}
-
-function TeamMini({ active }) {
-  const reduce = useReducedMotion()
-  const [step, setStep] = useState(0)
-  const owners = [
-    ['Ar', 'Arun · 3 follow-ups due'],
-    ['Ka', 'Kavya · 2 replies waiting'],
-    ['Sa', 'Sam · 1 visit confirmed'],
-  ]
-
-  useEffect(() => {
-    if (!active || reduce) return
-    const id = setInterval(() => setStep((s) => (s + 1) % owners.length), 2400)
-    return () => clearInterval(id)
-  }, [active, reduce, owners.length])
-
-  return (
-    <div className="mm mm-team">
-      <div className="mm-team-avs">
-        {owners.map(([abbr], i) => (
-          <motion.i
-            key={abbr}
-            className={step === i ? 'on' : ''}
-            initial={{ opacity: 0, scale: 0.6, x: -8 }}
-            animate={active ? { opacity: 1, scale: step === i && !reduce ? 1.1 : 1, x: 0 } : { opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 20, delay: i * 0.08 }}
-          >
-            {abbr}
-          </motion.i>
-        ))}
-      </div>
-      <AnimatePresence mode="wait">
-        <motion.span
-          key={step}
-          initial={reduce ? false : { opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -5 }}
-          transition={{ duration: 0.25, ease }}
-        >
-          {owners[step][1]}
-        </motion.span>
-      </AnimatePresence>
-    </div>
-  )
-}
-
-function ReportsMini({ active }) {
-  const reduce = useReducedMotion()
-  const bars = [40, 64, 52, 80, 70, 96]
-  const rev = useCountUp(2.4, active, 1100, 1)
-
-  return (
-    <div className="mm mm-rep">
-      <div className="mm-rep-bars">
-        {bars.map((h, k) => (
-          <motion.i
-            key={k}
-            style={{ height: `${h}%` }}
-            initial={{ scaleY: 0.1 }}
-            animate={
-              active
-                ? reduce
-                  ? { scaleY: 1 }
-                  : { scaleY: [0.15, 1, 0.92, 1] }
-                : { scaleY: 0.1 }
-            }
-            transition={{
-              duration: 1.8,
-              delay: k * 0.09,
-              ease,
-              repeat: active && !reduce ? Infinity : 0,
-              repeatDelay: 2.2,
-            }}
-          />
-        ))}
-      </div>
-      <div className="mm-rep-meta">
-        <span>₹{rev.toFixed(1)}L this month</span>
-        <motion.em
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={active ? { opacity: 1, scale: 1 } : { opacity: 0 }}
-          transition={{ delay: 0.5, type: 'spring', stiffness: 360, damping: 18 }}
-        >
-          +18% ↑
-        </motion.em>
-      </div>
-    </div>
-  )
-}
-
-const MINI = [CampaignMini, CalendarMini, BrainMini, LeadsMini, TeamMini, ReportsMini]
+const MINI = [Camp, Cal, Brain, Src, Team, Rep]
 
 const ITEMS = [
   { icon: IconBell, title: 'Bulk campaigns', text: 'Send an approved template to a filtered list, like every hot lead, and watch sent, delivered, read and replied counts live.' },
@@ -319,50 +123,37 @@ const ITEMS = [
   { icon: IconLayers, title: 'Reports', text: 'See how many leads came in, how many became customers and the revenue they brought, day by day.' },
 ]
 
-function spotlight(e) {
-  const r = e.currentTarget.getBoundingClientRect()
-  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
-  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)
+function StackCard({ it: { icon: Icon, title, text }, i, p }) {
+  const n = ITEMS.length; const Mini = MINI[i]
+  const start = i / n
+  const scale = useTransform(p, [start, 1], [1, 1 - (n - 1 - i) * 0.035])
+  const dim = useTransform(p, [start, start + 1 / n, 1], [0, 0.04, 0.04 + (n - 1 - i) * 0.03])
+  return (
+    <motion.article className={`more-card ms-card mc-${i}`} style={{ '--i': i, scale }}>
+      <div className="ms-copy">
+        <span className="ms-num">0{i + 1} / 0{n}</span>
+        <span className="more-ico"><Icon width={22} height={22} /></span>
+        <h3>{title}</h3>
+        <p>{text}</p>
+      </div>
+      <div className="ms-demo"><Mini /></div>
+      {i < n - 1 && <motion.i className="ms-shade" style={{ opacity: dim }} />}
+    </motion.article>
+  )
 }
 
 export default function MoreFeatures() {
-  const gridRef = useRef(null)
-  const inView = useInView(gridRef, { once: false, amount: 0.2 })
-
+  const stackRef = useRef(null)
+  const { scrollYProgress } = useScroll({ target: stackRef, offset: ['start 110px', 'end end'] })
   return (
     <section className="more">
       <div className="wrap">
-        <motion.div
-          className="section-head more-head"
-          initial={{ opacity: 0, y: 26 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.5 }}
-          transition={{ duration: 0.7, ease }}
-        >
+        <div className="section-head more-head">
           <p className="eyebrow"><span className="dot" /> And there is more</p>
           <h2>One place for every WhatsApp customer, <em>from first message to repeat order</em>.</h2>
-        </motion.div>
-        <div ref={gridRef} className="more-grid">
-          {ITEMS.map(({ icon: Icon, title, text }, i) => {
-            const Mini = MINI[i]
-            return (
-              <motion.article
-                key={title}
-                className={`more-card mc-${i}`}
-                onPointerMove={spotlight}
-                initial={{ opacity: 0, y: 36 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.25 }}
-                transition={{ delay: (i % 3) * 0.09, duration: 0.65, ease }}
-                whileHover={{ y: -6 }}
-              >
-                <span className="more-ico"><Icon width={20} height={20} /></span>
-                <h3>{title}</h3>
-                <p>{text}</p>
-                <Mini active={inView} />
-              </motion.article>
-            )
-          })}
+        </div>
+        <div className="more-grid more-stack" ref={stackRef}>
+          {ITEMS.map((it, i) => <StackCard key={it.title} it={it} i={i} p={scrollYProgress} />)}
         </div>
       </div>
     </section>
