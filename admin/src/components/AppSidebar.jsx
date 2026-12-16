@@ -46,14 +46,14 @@ const AppSidebar = ({
 
   return (
     <Sidebar collapsible="icon" className="getnera-sidebar">
-      <SidebarHeader className="items-center px-1.5 py-3">
+      <SidebarHeader className="border-b border-sidebar-border/70 px-2 py-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="getnera-brand hover:bg-transparent active:bg-transparent">
               <img src={getneraLogo} alt="Getnera" className="aspect-square size-9 shrink-0 rounded-xl object-cover" />
               <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
-                <span className="truncate text-[15px] font-extrabold">Getnera Admin</span>
-                <span className="truncate text-[11px] text-slate-400">
+                <span className="truncate text-[15px] font-bold tracking-tight text-white">Getnera Admin</span>
+                <span className="truncate text-[11px] text-[#9ad5d4]">
                   {workspaceCount} workspace{workspaceCount === 1 ? '' : 's'} · {userCount} users
                 </span>
               </div>
@@ -62,12 +62,14 @@ const AppSidebar = ({
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="no-scrollbar gap-0.5 py-2">
         {sections.filter((section) => section.items.length).map((section) => (
-          <SidebarGroup key={section.label} className="getnera-nav-group">
-            <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">{section.label}</SidebarGroupLabel>
+          <SidebarGroup key={section.label} className="getnera-nav-group px-2.5 py-1.5">
+            <SidebarGroupLabel className="h-6 px-2 text-[11px] font-semibold tracking-wider uppercase text-[#80d0cf]/80 group-data-[collapsible=icon]:hidden">
+              {section.label}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-0.5">
                 {section.items.map(({ key, icon: Icon, label, badge, whatsapp }) => (
                   <SidebarMenuItem key={key}>
                     <SidebarMenuButton
@@ -82,7 +84,7 @@ const AppSidebar = ({
                       <span className="getnera-nav-label">{label}</span>
                     </SidebarMenuButton>
                     {badge > 0 && (
-                      <SidebarMenuBadge className={`rounded-full ${whatsapp ? 'bg-[#25D366]' : 'bg-blue-600'} text-white peer-data-[active=true]/menu-button:text-white`}>
+                      <SidebarMenuBadge className={`top-1/2 -translate-y-1/2 right-2 rounded-full ${whatsapp ? 'bg-[#25D366]' : 'bg-blue-600'} text-white peer-data-[active=true]/menu-button:text-white`}>
                         {badge > 99 ? '99+' : badge}
                       </SidebarMenuBadge>
                     )}
@@ -94,7 +96,7 @@ const AppSidebar = ({
         ))}
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border/70 p-2">
         <SidebarMenu className="getnera-account-menu">
           <SidebarMenuItem>
             <DropdownMenu>

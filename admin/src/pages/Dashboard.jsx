@@ -5,12 +5,14 @@ import {
   FiX,
   FiPlus,
   FiUsers,
+  FiUserPlus,
   FiSmartphone,
   FiActivity,
   FiBarChart2,
-  FiFileText
+  FiFileText,
+  FiGrid,
+  FiCpu
 } from 'react-icons/fi';
-import { MdOutlineSpaceDashboard } from 'react-icons/md';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import CreateTenantModal from '../components/CreateTenantModal';
 import WorkspaceDetail from '../components/workspaces/WorkspaceDetail';
@@ -218,7 +220,7 @@ const Dashboard = () => {
   // Sidebar sections; account settings open from the profile menu.
   const canViewUsage = Boolean(permissions['platform.openrouter.view']);
   const menuSections = [
-    { label: 'Customers', items: [{ key: 'tenants', icon: MdOutlineSpaceDashboard, label: 'Workspaces' }] },
+    { label: 'Customers', items: [{ key: 'tenants', icon: FiGrid, label: 'Workspaces' }] },
     {
       label: 'WhatsApp',
       items: [
@@ -227,12 +229,12 @@ const Dashboard = () => {
         ...(canInbox ? [{ key: 'inbox', label: 'WhatsApp Chat', whatsapp: true, badge: inboxUnread }] : []),
       ],
     },
-    ...(canViewUsage ? [{ label: 'Usages', items: [{ key: 'usages', icon: FiActivity, label: 'OpenRouter' }] }] : []),
+    ...(canViewUsage ? [{ label: 'Usages', items: [{ key: 'usages', icon: FiCpu, label: 'OpenRouter' }] }] : []),
     {
       label: 'Insights',
       items: [
         { key: 'founder-reports', icon: FiBarChart2, label: 'Founder Reports' },
-        { key: 'waitlist', icon: FiUsers, label: 'Waitlist' },
+        { key: 'waitlist', icon: FiUserPlus, label: 'Waitlist' },
         { key: 'workflows', icon: FiActivity, label: 'Workflow Logs' },
       ],
     },

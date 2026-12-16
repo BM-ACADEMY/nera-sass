@@ -107,10 +107,67 @@
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Compact teal navigation rail, based on the supplied sidebar reference. */
+/* Compact teal navigation rail & clean expanded sidebar. */
 .getnera-sidebar [data-slot="sidebar-inner"] {
   border-color: #155759;
 }
+.getnera-sidebar [data-sidebar="content"] {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.getnera-sidebar [data-sidebar="content"]::-webkit-scrollbar {
+  display: none;
+}
+
+/* Expanded sidebar items */
+.getnera-nav-item {
+  height: 2.25rem;
+  padding: 0 0.625rem;
+  gap: 0.625rem;
+  border-radius: 0.5rem;
+  color: #e6f6f6;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.getnera-nav-item:hover,
+.getnera-nav-item[data-state="open"] {
+  background: #155f61;
+  color: #ffffff;
+}
+.getnera-nav-item[data-active="true"] {
+  background: #f7ffff;
+  color: #064b4d;
+  font-weight: 600;
+}
+.getnera-nav-icon {
+  display: flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: inherit;
+}
+.getnera-nav-icon > svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  stroke-width: 1.9;
+}
+.getnera-nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.getnera-nav-item[data-active="true"] .getnera-nav-label {
+  font-weight: 600;
+}
+
+/* Collapsed icon-rail mode */
 .getnera-sidebar[data-collapsible="icon"] [data-sidebar="header"] {
   padding-bottom: 0.35rem;
 }
@@ -137,26 +194,15 @@
   border-radius: 0.35rem;
   color: #f7ffff;
 }
-.getnera-sidebar[data-collapsible="icon"] .getnera-nav-item:hover,
-.getnera-sidebar[data-collapsible="icon"] .getnera-nav-item[data-state="open"] {
-  background: #155f61;
-  color: #ffffff;
-}
 .getnera-sidebar[data-collapsible="icon"] .getnera-nav-item[data-active="true"] {
   background: transparent;
   color: #ffffff;
 }
-.getnera-nav-icon {
-  display: flex;
+.getnera-sidebar[data-collapsible="icon"] .getnera-nav-icon {
   width: 2.5rem;
   height: 2.5rem;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  color: inherit;
 }
-.getnera-nav-icon > svg {
+.getnera-sidebar[data-collapsible="icon"] .getnera-nav-icon > svg {
   width: 1.35rem;
   height: 1.35rem;
   stroke-width: 2;
@@ -165,10 +211,9 @@
   background: #f7ffff;
   color: #064b4d;
 }
-.getnera-nav-label {
-  display: block;
+.getnera-sidebar[data-collapsible="icon"] .getnera-nav-label {
+  flex: 0 0 auto;
   max-width: 100%;
-  overflow: hidden;
   font-size: 0.6rem;
   font-weight: 600;
   line-height: 0.7rem;
@@ -181,6 +226,7 @@
 .getnera-sidebar[data-collapsible="icon"] [data-sidebar="menu-badge"] {
   top: 0.15rem;
   right: 0.05rem;
+  transform: none;
   height: 1rem;
   min-width: 1rem;
   padding: 0 0.2rem;
