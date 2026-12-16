@@ -2092,3 +2092,7 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 .dk-stage .dk-demo .mw { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .dk-stage .dk-demo .mw-body { flex: 1; height: auto; min-height: 150px; }
 .dk-stage .gc-col { background: repeating-linear-gradient(180deg, transparent 0 31px, #ececec 31px 32px); }
+.mw-prog { margin-top: auto; height: 5px; border-radius: 5px; background: #eef2f0; overflow: hidden; } .mw-prog i { display: block; height: 100%; background: #22c55e; border-radius: 5px; }
+.mw-prog + .mw-foot { margin-top: 6px; } .mw-pct { margin-left: auto; font-weight: 700; color: #16a34a; }
+.mw-rows { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 3px; } .mw-rows + .mw-prog { margin-top: 6px; flex: none; } .mw-foot { flex: none; }
+.mw-rows { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent); }

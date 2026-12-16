@@ -26,14 +26,14 @@ const Tick = ({ s }) => (
 )
 
 /* campaign: real recipient rows, ticks turn sent → delivered → read */
-const PEOPLE = [['PS', 'Priya S', '#f97316'], ['RK', 'Ravi K', '#3b82f6'], ['AM', 'Anitha M', '#a855f7']]
+const PEOPLE = [['PS', 'Priya S', '#f97316'], ['RK', 'Ravi K', '#3b82f6'], ['AM', 'Anitha M', '#a855f7'], ['KV', 'Karthik V', '#0d9488'], ['SN', 'Sneha N', '#ec4899'], ['MJ', 'Mohan J', '#eab308']]
 function Camp() {
-  const t = useTick(10, 600)
-  const sent = Math.min(1240, t * 155)
-  return (<Win title="Diwali offer · Hot leads" right={<em className="mw-live">● {t < 8 ? 'Sending' : 'Done'}</em>}>
-    {PEOPLE.map(([a, n, c], i) => { const s = Math.max(0, Math.min(3, t - i * 2)); return (
-      <div key={a} className="mw-row"><i style={{ background: c }}>{a}</i><span>{n}</span><small>{['Queued', 'Sent', 'Delivered', 'Read'][s]}</small>{s > 0 && <Tick s={s} />}</div>) })}
-    <div className="mw-foot"><span><b>{sent.toLocaleString('en-IN')}</b> sent</span><span><b>{Math.round(sent * 0.86).toLocaleString('en-IN')}</b> read</span></div>
+  const t = useTick(16, 550)
+  const sent = Math.min(1240, t * 100)
+  return (<Win title="Diwali offer · Hot leads" right={<em className="mw-live">● {t < 14 ? 'Sending' : 'Done'}</em>}>
+    <div className="mw-rows">{PEOPLE.map(([a, n, c], i) => { const s = Math.max(0, Math.min(3, t - i * 2)); return (
+      <div key={a} className="mw-row"><i style={{ background: c }}>{a}</i><span>{n}</span><small>{['Queued', 'Sent', 'Delivered', 'Read'][s]}</small>{s > 0 && <Tick s={s} />}</div>) })}</div>
+    <div className="mw-prog"><motion.i animate={{ width: `${sent / 12.4}%` }} transition={{ duration: 0.5 }} /></div><div className="mw-foot"><span><b>{sent.toLocaleString('en-IN')}</b> sent</span><span><b>{Math.round(sent * 0.86).toLocaleString('en-IN')}</b> read</span><span className="mw-pct">{Math.round(sent / 12.4)}%</span></div>
   </Win>)
 }
 
