@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { message } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
-import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info, Loader2 } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info } from 'lucide-react';
 import gnLogoMark from '../../assets/gn-logo-mark.png';
 import LoginSideArt from '../../components/auth/LoginSideArt.jsx';
 import { api } from '../../services/api.js';
@@ -27,12 +27,20 @@ const useCountdown = () => {
   return [left, setLeft];
 };
 
-const Spinner = () => <Loader2 size={16} className="animate-spin" />;
+// Three white dots that hop one after another, like a chat typing indicator.
+const Spinner = () => (
+  <span role="status" aria-label="Loading" className="inline-flex items-center gap-[5px]">
+    <style>{'@keyframes gn-btn-dot{0%,80%,100%{transform:translateY(0);opacity:.55}40%{transform:translateY(-5px);opacity:1}}'}</style>
+    {[0, 150, 300].map((d) => (
+      <span key={d} className="h-[7px] w-[7px] rounded-full bg-white" style={{ animation: `gn-btn-dot 900ms ease-in-out ${d}ms infinite` }} />
+    ))}
+  </span>
+);
 
 const PrimaryButton = ({ children, className, ...props }) => (
   <button
     {...props}
-    className={cn('flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#15803d] text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50', className)}
+    className={cn('flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#15803d] text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-wait aria-busy:opacity-100', className)}
   >
     {children}
   </button>
@@ -393,8 +401,8 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                     </button>
                   </div>
                 </Field>
-                <PrimaryButton type="submit" disabled={authLoading} className="mt-2">
-                  {authLoading ? <><Spinner /> Signing in…</> : 'Sign in'}
+                <PrimaryButton type="submit" disabled={authLoading} aria-busy={authLoading} className="mt-2">
+                  {authLoading ? <Spinner /> : 'Sign in'}
                 </PrimaryButton>
               </form>
             )}
@@ -430,7 +438,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                   </div>
                 )}
                 <PrimaryButton type="submit" disabled={busy || (useRecovery ? !code.trim() : code.length !== 6)}>
-                  {busy ? <><Spinner /> Checking…</> : 'Verify and sign in'}
+                  {busy ? <Spinner /> : 'Verify and sign in'}
                 </PrimaryButton>
                 <div className="flex flex-col items-center gap-2">
                   {(method === 'email' || method === 'whatsapp') && !useRecovery && resend(method, 'login')}
@@ -463,7 +471,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
               <form onSubmit={(e) => { e.preventDefault(); confirmSetup(); }} className="flex flex-col gap-5">
                 <OtpInput value={code} onChange={setCode} onComplete={confirmSetup} invalid={invalid} disabled={busy} />
                 <PrimaryButton type="submit" disabled={busy || code.length !== 6}>
-                  {busy ? <><Spinner /> Checking…</> : 'Turn on and sign in'}
+                  {busy ? <Spinner /> : 'Turn on and sign in'}
                 </PrimaryButton>
                 <div className="flex flex-col items-center gap-2">
                   {resend('email', 'setup')}
@@ -478,7 +486,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                   <input id="wa-phone" type="tel" autoComplete="tel" autoFocus placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} className={cn(inputClass, 'pl-3')} />
                 </Field>
                 <PrimaryButton type="submit" disabled={busy || phone.replace(/\D/g, '').length < 10}>
-                  {busy ? <><Spinner /> Sending…</> : 'Send code'}
+                  {busy ? <Spinner /> : 'Send code'}
                 </PrimaryButton>
                 <div className="flex justify-center">
                   <LinkButton onClick={() => { setStep('setup-choose'); setCode(''); }} className="text-slate-600">Choose another method</LinkButton>
@@ -491,7 +499,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 <OtpInput value={code} onChange={setCode} onComplete={confirmSetup} invalid={invalid} disabled={busy} />
                 <CodeTimer left={waSetupLeft} sent={Boolean(waSetupDeadline)} />
                 <PrimaryButton type="submit" disabled={busy || code.length !== 6}>
-                  {busy ? <><Spinner /> Checking…</> : 'Turn on and sign in'}
+                  {busy ? <Spinner /> : 'Turn on and sign in'}
                 </PrimaryButton>
                 <div className="flex flex-col items-center gap-2">
                   {resend('whatsapp', 'setup')}
@@ -518,7 +526,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 </div>
                 <OtpInput value={code} onChange={setCode} onComplete={confirmSetup} invalid={invalid} disabled={busy} autoFocus={false} />
                 <PrimaryButton type="submit" disabled={busy || code.length !== 6}>
-                  {busy ? <><Spinner /> Checking…</> : 'Turn on and sign in'}
+                  {busy ? <Spinner /> : 'Turn on and sign in'}
                 </PrimaryButton>
                 <div className="flex justify-center">
                   <LinkButton onClick={() => { setStep('setup-choose'); setCode(''); }} className="text-slate-600">Choose another method</LinkButton>
