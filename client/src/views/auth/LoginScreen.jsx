@@ -332,30 +332,30 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
   );
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
+    <div className="relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
       <LoginSideArt />
 
       {/* Top-left Getnera brand mark */}
-      <header className="relative z-10 px-6 pt-7 sm:px-10 lg:px-16">
+      <header className="relative z-10 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16">
         <div className="inline-flex items-center gap-2.5">
-          <img src={gnLogoMark} alt="" className="h-8 w-auto" />
+          <img src={gnLogoMark} alt="" className="h-7 w-auto sm:h-8" />
           <span className="text-xl font-extrabold tracking-tight text-[#0d1b14]">Getnera</span>
         </div>
       </header>
 
       {/* Left-aligned login column */}
-      <main className="relative z-10 flex flex-1 items-center px-6 py-8 sm:px-10 lg:w-[58%] lg:px-16">
+      <main className="relative z-10 flex flex-1 items-center px-5 py-5 sm:px-10 sm:py-8 lg:w-[58%] lg:px-16">
         <div className="mx-auto w-full max-w-[440px]">
           {step === 'password' && (
             <h1
-              className="mb-6 text-4xl font-bold tracking-tight text-[#0d1b14] sm:text-[44px] sm:leading-[1.1]"
+              className="mb-4 text-[32px] font-bold leading-tight tracking-tight text-[#0d1b14] sm:mb-6 sm:text-[44px] sm:leading-[1.1]"
               style={{ fontFamily: "Georgia, Cambria, 'Times New Roman', serif" }}
             >
               Welcome back!
             </h1>
           )}
 
-          <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-6 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8">
+          <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8">
             {art && <div className="mb-3 flex justify-center">{art}</div>}
             {step === 'password' ? (
               <>
@@ -541,7 +541,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-500 sm:mt-5 sm:justify-between sm:text-left">
             <span>© {YEAR} Afra Ventures Private Limited</span>
             <div className="flex items-center gap-2">
               <Link to="/privacy-policy" className="hover:text-[#0d1b14]">Privacy</Link>
