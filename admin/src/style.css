@@ -22,14 +22,14 @@
   --border: #e2e8f0;
   --input: #e2e8f0;
   --ring: #2563eb;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #1e293b;
-  --sidebar-primary: #2563eb;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f5f9;
-  --sidebar-accent-foreground: #1e293b;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #2563eb;
+  --sidebar: #064b4d;
+  --sidebar-foreground: #f7ffff;
+  --sidebar-primary: #f7ffff;
+  --sidebar-primary-foreground: #064b4d;
+  --sidebar-accent: #155f61;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #155759;
+  --sidebar-ring: #80d0cf;
 
   /* legacy aliases used by older rules below */
   --bg-color: var(--background);
@@ -106,3 +106,95 @@
 .wa-slide-in { animation: wa-slide-in 180ms ease-out both; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Compact teal navigation rail, based on the supplied sidebar reference. */
+.getnera-sidebar [data-slot="sidebar-inner"] {
+  border-color: #155759;
+}
+.getnera-sidebar[data-collapsible="icon"] [data-sidebar="header"] {
+  padding-bottom: 0.35rem;
+}
+.getnera-sidebar[data-collapsible="icon"] .getnera-brand {
+  width: 100% !important;
+  height: 3.25rem !important;
+  justify-content: center;
+  padding: 0 !important;
+}
+.getnera-sidebar[data-collapsible="icon"] .getnera-nav-group {
+  padding: 0.2rem 0.35rem;
+}
+.getnera-sidebar[data-collapsible="icon"] [data-sidebar="menu"] {
+  gap: 0.1rem;
+}
+.getnera-sidebar[data-collapsible="icon"] .getnera-nav-item {
+  width: 100% !important;
+  height: 4rem !important;
+  min-height: 4rem;
+  padding: 0.2rem 0.05rem !important;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.08rem;
+  border-radius: 0.35rem;
+  color: #f7ffff;
+}
+.getnera-sidebar[data-collapsible="icon"] .getnera-nav-item:hover,
+.getnera-sidebar[data-collapsible="icon"] .getnera-nav-item[data-state="open"] {
+  background: #155f61;
+  color: #ffffff;
+}
+.getnera-sidebar[data-collapsible="icon"] .getnera-nav-item[data-active="true"] {
+  background: transparent;
+  color: #ffffff;
+}
+.getnera-nav-icon {
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: inherit;
+}
+.getnera-nav-icon > svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  stroke-width: 2;
+}
+.getnera-sidebar[data-collapsible="icon"] .getnera-nav-item[data-active="true"] .getnera-nav-icon {
+  background: #f7ffff;
+  color: #064b4d;
+}
+.getnera-nav-label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.6rem;
+  font-weight: 600;
+  line-height: 0.7rem;
+  text-align: center;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.getnera-sidebar[data-collapsible="icon"] [data-sidebar="menu-badge"] {
+  top: 0.15rem;
+  right: 0.05rem;
+  height: 1rem;
+  min-width: 1rem;
+  padding: 0 0.2rem;
+  font-size: 0.6rem;
+}
+.getnera-sidebar[data-collapsible="icon"] .getnera-account-menu {
+  align-items: center;
+}
+.getnera-sidebar[data-collapsible="icon"] .getnera-account-button {
+  width: 100% !important;
+  height: 3rem !important;
+  justify-content: center;
+  padding: 0 !important;
+}
+.getnera-sidebar[data-collapsible="icon"] .getnera-account-button > svg {
+  display: none;
+}
