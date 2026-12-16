@@ -352,8 +352,8 @@ export default function LoginSideArt() {
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="140" cy="378" r="4.5" fill="#ffffff" />
-          <path d="M140 378 C 116 382 86 372 76 350 C 68 330 90 318 94 334 C 98 350 70 352 62 330 C 52 300 42 262 40 222" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" pathLength="1" strokeDasharray="1" style={reducedMotion ? undefined : { animation: 'gn-draw 4s ease-in-out infinite' }} />
-          <path d="M140 378 C 116 382 86 372 76 350 C 68 330 90 318 94 334 C 98 350 70 352 62 330 C 52 300 42 262 40 222" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={reducedMotion ? undefined : { animation: 'gn-tip 4s ease-in-out infinite' }} />
+          <path d="M140 378 C 112 380 92 352 84 334 A 13 13 0 0 1 107.8 323.4 A 13 13 0 0 1 84 334 C 71.8 306.6 42 270 40 222" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" pathLength="1" strokeDasharray="1" style={reducedMotion ? undefined : { animation: 'gn-draw 4s ease-in-out infinite' }} />
+          <path d="M140 378 C 112 380 92 352 84 334 A 13 13 0 0 1 107.8 323.4 A 13 13 0 0 1 84 334 C 71.8 306.6 42 270 40 222" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={reducedMotion ? undefined : { animation: 'gn-tip 4s ease-in-out infinite' }} />
         </g>
 
         <g
@@ -361,6 +361,7 @@ export default function LoginSideArt() {
             opacity: 1,
             transform: 'translate(-78px, 150px) scale(1)',
             transformOrigin: '100px 31px',
+            animation: reducedMotion ? 'none' : 'gn-tip 4s ease-in-out infinite',
             transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
           }}
         >
@@ -374,8 +375,8 @@ export default function LoginSideArt() {
 
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="186" cy="232" r="4.5" fill="#ffffff" />
-          <path d="M187 232 C 192 200 188 160 172 136 C 162 120 140 114 141 130 C 142 146 164 140 162 116 C 160 84 144 52 132 28" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" pathLength="1" strokeDasharray="1" style={reducedMotion ? undefined : { animation: 'gn-draw 4s ease-in-out 1.2s infinite both' }} />
-          <path d="M187 232 C 192 200 188 160 172 136 C 162 120 140 114 141 130 C 142 146 164 140 162 116 C 160 84 144 52 132 28" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={reducedMotion ? undefined : { animation: 'gn-tip 4s ease-in-out 1.2s infinite both' }} />
+          <path d="M187 232 C 190 205 182 182 170 168 A 13 13 0 0 1 189.8 151.1 A 13 13 0 0 1 170 168 C 150.5 145.2 136 70 132 28" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" pathLength="1" strokeDasharray="1" style={reducedMotion ? undefined : { animation: 'gn-draw 4s ease-in-out 1.2s infinite both' }} />
+          <path d="M187 232 C 190 205 182 182 170 168 A 13 13 0 0 1 189.8 151.1 A 13 13 0 0 1 170 168 C 150.5 145.2 136 70 132 28" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={reducedMotion ? undefined : { animation: 'gn-tip 4s ease-in-out 1.2s infinite both' }} />
         </g>
 
         <g
@@ -383,6 +384,7 @@ export default function LoginSideArt() {
             opacity: 1,
             transform: 'translate(-86px, -41px) scale(1)',
             transformOrigin: '130px 31px',
+            animation: reducedMotion ? 'none' : 'gn-tip 4s ease-in-out 1.2s infinite both',
             transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
           }}
         >
