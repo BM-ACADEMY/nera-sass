@@ -50,7 +50,7 @@ const AppSidebar = ({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="getnera-brand hover:bg-transparent active:bg-transparent">
-              <img src={getneraLogo} alt="Getnera" className="aspect-square size-9 shrink-0 rounded-xl object-cover" />
+              <img src={getneraLogo} alt="Getnera" className="size-9 shrink-0 rounded-lg object-contain" />
               <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate text-[15px] font-bold tracking-tight text-white">Getnera Admin</span>
                 <span className="truncate text-[11px] text-[#9ad5d4]">

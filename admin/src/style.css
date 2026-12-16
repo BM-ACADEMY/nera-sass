@@ -169,33 +169,53 @@
 
 /* Collapsed icon-rail mode (3.5rem / 56px rail) */
 .getnera-sidebar[data-collapsible="icon"] [data-sidebar="header"] {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  padding: 0.625rem 0.625rem;
+  justify-content: center;
+  padding: 0.75rem 0 !important;
+}
+.getnera-sidebar[data-collapsible="icon"] [data-sidebar="footer"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.625rem 0 !important;
+}
+.getnera-sidebar[data-collapsible="icon"] [data-sidebar="menu"] {
+  align-items: center !important;
+  gap: 0.25rem;
+}
+.getnera-sidebar[data-collapsible="icon"] [data-sidebar="menu-item"] {
+  display: flex !important;
+  justify-content: center !important;
+  width: 100% !important;
 }
 .getnera-sidebar[data-collapsible="icon"] .getnera-brand {
   width: 2.25rem !important;
   height: 2.25rem !important;
-  justify-content: center;
+  justify-content: center !important;
+  align-items: center !important;
   padding: 0 !important;
+  gap: 0 !important;
+  margin: 0 auto !important;
 }
 .getnera-sidebar[data-collapsible="icon"] .getnera-brand img {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 0.5rem;
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
 }
 .getnera-sidebar[data-collapsible="icon"] .getnera-nav-group {
-  padding: 0.25rem 0.625rem;
-}
-.getnera-sidebar[data-collapsible="icon"] [data-sidebar="menu"] {
-  align-items: center;
-  gap: 0.25rem;
+  padding: 0.25rem 0 !important;
 }
 .getnera-sidebar[data-collapsible="icon"] .getnera-nav-item {
   width: 2.25rem !important;
   height: 2.25rem !important;
   min-height: 2.25rem;
   padding: 0 !important;
-  justify-content: center;
+  gap: 0 !important;
+  margin: 0 auto !important;
+  justify-content: center !important;
+  align-items: center !important;
   border-radius: 0.5rem;
   color: #e6f6f6;
 }
@@ -204,8 +224,9 @@
   color: #064b4d;
 }
 .getnera-sidebar[data-collapsible="icon"] .getnera-nav-icon {
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0 !important;
 }
 .getnera-sidebar[data-collapsible="icon"] .getnera-nav-icon > svg {
   width: 1.15rem;
@@ -218,13 +239,16 @@
   display: none;
 }
 .getnera-sidebar[data-collapsible="icon"] .getnera-account-menu {
-  align-items: center;
+  align-items: center !important;
 }
 .getnera-sidebar[data-collapsible="icon"] .getnera-account-button {
   width: 2.25rem !important;
   height: 2.25rem !important;
-  justify-content: center;
+  justify-content: center !important;
+  align-items: center !important;
   padding: 0 !important;
+  gap: 0 !important;
+  margin: 0 auto !important;
 }
 .getnera-sidebar[data-collapsible="icon"] .getnera-account-button > svg {
   display: none;
