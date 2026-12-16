@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { message } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
 import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info } from 'lucide-react';
-import gnLogoMark from '../../assets/gn-logo-mark-straight.png';
+import gnLogoMark from '../../assets/gn-logo-mark.png';
 import LoginSideArt from '../../components/auth/LoginSideArt.jsx';
 import { api } from '../../services/api.js';
 import { mfaErrorKind, NOTICES } from '../../services/session.js';
