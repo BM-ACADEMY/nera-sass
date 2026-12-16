@@ -2050,3 +2050,34 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 .ld-row:not(.fresh) { background: transparent; }
 .ld-row.fresh { animation: ldfresh 1.8s ease-out; }
 @keyframes ldfresh { 0%, 40% { background: #eaf3ff; } 100% { background: transparent; } }
+
+/* more features: card deck */
+.more.dk { padding: 0; height: 520vh; position: relative; }
+.dk-pin { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; overflow: hidden; }
+.dk-grid { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 64px; align-items: center; width: 100%; }
+.dk-side h2 { font-size: clamp(1.9rem, 3.2vw, 2.7rem); line-height: 1.1; letter-spacing: -0.03em; margin: 12px 0 28px; }
+.dk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; border-left: 2px solid var(--line); }
+.dk-list li { position: relative; display: flex; gap: 14px; align-items: baseline; padding: 10px 16px; margin-left: -2px; border-left: 2px solid transparent; cursor: pointer; color: var(--muted); font-weight: 600; transition: color .3s, border-color .3s; }
+.dk-list li i { font-style: normal; font-family: var(--mono); font-size: 0.72rem; }
+.dk-list li.past { color: color-mix(in srgb, var(--ink) 55%, transparent); }
+.dk-list li.on { color: var(--ink); border-color: var(--accent); }
+.dk-list li.on i { color: var(--accent); }
+.dk-stage { position: relative; height: 520px; }
+.dk-card { position: absolute; inset: 0 60px 60px 0; display: flex; flex-direction: column; padding: 30px; border-radius: 26px; background: #fff; border: 1px solid var(--line); box-shadow: 0 40px 80px -50px rgba(13,27,20,.45); transform-origin: 50% 100%; }
+.dk-card:not(.on) { pointer-events: none; }
+.dk-top { display: flex; align-items: center; justify-content: space-between; }
+.dk-top .ms-num { margin: 0; }
+.dk-card h3 { margin: 18px 0 6px; font-size: 1.45rem; letter-spacing: -0.02em; }
+.dk-card p { margin: 0; color: var(--muted); line-height: 1.55; }
+.dk-demo { margin-top: auto; padding: 18px; border-radius: 18px; background: #f5f6f4; }
+.dk-demo .mw { margin-top: 0; font-size: 0.84rem; }
+.dk-demo .mw-body { height: 170px; padding: 10px 14px; gap: 6px; }
+.dk-demo .mw-body:has(.gc) { padding: 0; }
+.dk-mobile { display: none; }
+@media (max-width: 900px) {
+  .more.dk { height: auto; padding: 60px 0 80px; }
+  .dk-pin { position: static; height: auto; }
+  .dk-grid { grid-template-columns: 1fr; } .dk-list, .dk-stage { display: none; }
+  .dk-mobile { display: flex; flex-direction: column; gap: 18px; }
+  .dk-mobile .dk-card { position: relative; inset: auto; padding: 22px; } .dk-mobile .dk-demo { margin-top: 18px; padding: 10px; }
+}

@@ -123,39 +123,48 @@ const ITEMS = [
   { icon: IconLayers, title: 'Reports', text: 'See how many leads came in, how many became customers and the revenue they brought, day by day.' },
 ]
 
-function StackCard({ it: { icon: Icon, title, text }, i, p }) {
-  const n = ITEMS.length; const Mini = MINI[i]
-  const start = i / n
-  const scale = useTransform(p, [start, 1], [1, 1 - (n - 1 - i) * 0.035])
-  const dim = useTransform(p, [start, start + 1 / n, 1], [0, 0.04, 0.04 + (n - 1 - i) * 0.03])
+function pose(d) {
+  if (d < 0) return { x: -40, y: -140, rotate: -10, scale: 0.9, opacity: 0 }
+  if (d === 0) return { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }
+  return { x: d * 34, y: d * 26, rotate: d * 3.5, scale: 1 - d * 0.06, opacity: d < 3 ? 1 - d * 0.22 : 0 }
+}
+
+function DeckCard({ it: { icon: Icon, title, text }, i, active }) {
+  const Mini = MINI[i]; const d = i - active
   return (
-    <motion.article className={`more-card ms-card mc-${i}`} style={{ '--i': i, scale }}>
-      <div className="ms-copy">
-        <span className="ms-num">0{i + 1} / 0{n}</span>
-        <span className="more-ico"><Icon width={22} height={22} /></span>
-        <h3>{title}</h3>
-        <p>{text}</p>
-      </div>
-      <div className="ms-demo"><Mini /></div>
-      {i < n - 1 && <motion.i className="ms-shade" style={{ opacity: dim }} />}
+    <motion.article className={`dk-card mc-${i} ${d === 0 ? 'on' : ''}`} style={{ zIndex: 20 - Math.abs(d) }}
+      initial={false} animate={pose(d)} transition={{ type: 'spring', stiffness: 170, damping: 24 }}>
+      <div className="dk-top"><span className="more-ico"><Icon width={20} height={20} /></span><span className="ms-num">0{i + 1} / 0{ITEMS.length}</span></div>
+      <h3>{title}</h3>
+      <p>{text}</p>
+      <div className="dk-demo">{Math.abs(d) <= 1 && <Mini />}</div>
     </motion.article>
   )
 }
 
 export default function MoreFeatures() {
-  const stackRef = useRef(null)
-  const { scrollYProgress } = useScroll({ target: stackRef, offset: ['start 110px', 'end end'] })
+  const ref = useRef(null)
+  const [active, setActive] = useState(0)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
+  useEffect(() => scrollYProgress.on('change', (v) => setActive(Math.min(ITEMS.length - 1, Math.floor(v * ITEMS.length * 0.999)))), [scrollYProgress])
+  const go = (i) => { const el = ref.current; if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY; const h = el.offsetHeight - window.innerHeight; window.scrollTo({ top: top + h * (i + 0.5) / ITEMS.length, behavior: 'smooth' }) }
   return (
-    <section className="more">
-      <div className="wrap">
-        <div className="section-head more-head">
-          <p className="eyebrow"><span className="dot" /> And there is more</p>
-          <h2>One place for every WhatsApp customer, <em>from first message to repeat order</em>.</h2>
-        </div>
-        <div className="more-grid more-stack" ref={stackRef}>
-          {ITEMS.map((it, i) => <StackCard key={it.title} it={it} i={i} p={scrollYProgress} />)}
+    <section className="more dk" ref={ref}>
+      <div className="dk-pin">
+        <div className="wrap dk-grid">
+          <div className="dk-side">
+            <p className="eyebrow"><span className="dot" /> And there is more</p>
+            <h2>One place for every WhatsApp customer, <em>from first message to repeat order</em>.</h2>
+            <ol className="dk-list">{ITEMS.map((it, i) => (
+              <li key={it.title} className={i === active ? 'on' : i < active ? 'past' : ''} onClick={() => go(i)}>
+                <i>0{i + 1}</i><span>{it.title}</span>
+              </li>))}</ol>
+          </div>
+          <div className="dk-stage">{ITEMS.map((it, i) => <DeckCard key={it.title} it={it} i={i} active={active} />)}</div>
         </div>
       </div>
+      <div className="dk-mobile wrap">{ITEMS.map(({ icon: Icon, title, text }, i) => { const Mini = MINI[i]; return (
+        <article key={title} className={`dk-card mc-${i} on`}><div className="dk-top"><span className="more-ico"><Icon width={20} height={20} /></span><span className="ms-num">0{i + 1} / 06</span></div><h3>{title}</h3><p>{text}</p><div className="dk-demo"><Mini /></div></article>) })}</div>
     </section>
   )
 }
