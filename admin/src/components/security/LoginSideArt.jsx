@@ -29,6 +29,7 @@ const STYLES = `
   @keyframes gn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
   @keyframes gn-glow { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.35); } }
   @keyframes gn-talk { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+  @keyframes gn-flow { to { stroke-dashoffset: -18; } }
   @keyframes gn-sparkle { 0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; } 50% { transform: scale(1.18) rotate(12deg); opacity: 1; } }
   .gn-row { display: grid; animation: gn-row-in 420ms ${EASE_OUT} both; }
   .gn-row > div { min-height: 0; }
@@ -308,9 +309,12 @@ export default function LoginSideArt() {
         className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px] overflow-visible"
       >
         <defs>
-          <marker id="gn-ah" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto">
-            <path d="M1.5 1.5 L9.5 6 L1.5 10.5" fill="none" stroke="#0d1b14" strokeOpacity="0.85" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          <marker id="gn-ah" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
+            <path d="M2 2 L9.5 6 L2 10 Q3.6 6 2 2 Z" fill="#ffffff" stroke="#ffffff" strokeWidth="1" strokeLinejoin="round" />
           </marker>
+          <filter id="gn-arrow-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="1" stdDeviation="1.2" floodColor="#0d1b14" floodOpacity="0.45" />
+          </filter>
           <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
             <stop offset="0" stopColor="#3f5448" />
             <stop offset="0.55" stopColor="#1e2e26" />
@@ -343,12 +347,11 @@ export default function LoginSideArt() {
         </g>
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
-        <path
-          d="M136 428 C 112 434 94 426 90 412 C 86 396 106 392 110 406 C 114 422 88 428 74 412 C 58 394 46 320 42 236"
-          pathLength="1" fill="none" stroke="#0d1b14" strokeOpacity="0.85" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
-          style={{ strokeDasharray: 1, strokeDashoffset: toast ? 0 : 1, opacity: toast ? 1 : 0, transition: 'stroke-dashoffset 750ms ease-out, opacity 200ms ease' }}
-        />
-        <path d="M136 428 C 112 434 94 426 90 412 C 86 396 106 392 110 406 C 114 422 88 428 74 412 C 58 394 46 320 42 236" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={{ opacity: toast ? 1 : 0, transition: `opacity 160ms ease ${toast ? 670 : 0}ms` }} />
+        <g filter="url(#gn-arrow-shadow)" style={{ opacity: toast ? 1 : 0, transition: 'opacity 300ms ease' }}>
+          <circle cx="136" cy="430" r="3.5" fill="#ffffff" />
+          <path d="M136 430 C 76 424 42 350 42 240" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="2 7" style={{ animation: toast ? 'gn-flow 900ms linear infinite' : 'none' }} />
+          <path d="M136 430 C 76 424 42 350 42 240" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+        </g>
 
         <g
           style={{
@@ -366,12 +369,11 @@ export default function LoginSideArt() {
           <text x="58" y="45" fontSize="12" fontWeight="600" fill="#16a34a" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
         </g>
 
-        <path
-          d="M212 198 C 234 178 240 150 232 128 C 226 110 208 112 212 126 C 216 142 240 134 238 112 C 234 64 222 14 196 -4"
-          pathLength="1" fill="none" stroke="#0d1b14" strokeOpacity="0.85" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
-          style={{ strokeDasharray: 1, strokeDashoffset: saved ? 0 : 1, opacity: saved ? 1 : 0, transition: 'stroke-dashoffset 850ms ease-out, opacity 200ms ease' }}
-        />
-        <path d="M212 198 C 234 178 240 150 232 128 C 226 110 208 112 212 126 C 216 142 240 134 238 112 C 234 64 222 14 196 -4" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={{ opacity: saved ? 1 : 0, transition: `opacity 160ms ease ${saved ? 770 : 0}ms` }} />
+        <g filter="url(#gn-arrow-shadow)" style={{ opacity: saved ? 1 : 0, transition: 'opacity 300ms ease' }}>
+          <circle cx="214" cy="200" r="3.5" fill="#ffffff" />
+          <path d="M214 200 C 244 128 236 34 198 -2" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="2 7" style={{ animation: saved ? 'gn-flow 900ms linear infinite' : 'none' }} />
+          <path d="M214 200 C 244 128 236 34 198 -2" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+        </g>
 
         <g
           style={{
