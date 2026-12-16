@@ -30,6 +30,8 @@ const STYLES = `
   @keyframes gn-glow { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.35); } }
   @keyframes gn-talk { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
   @keyframes gn-flow { to { stroke-dashoffset: -22; } }
+  @keyframes gn-draw { 0% { stroke-dashoffset: 1; opacity: 1; } 55% { stroke-dashoffset: 0; opacity: 1; } 90% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes gn-tip { 0%, 50% { opacity: 0; } 58%, 90% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes gn-sparkle { 0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; } 50% { transform: scale(1.18) rotate(12deg); opacity: 1; } }
   .gn-row { display: grid; animation: gn-row-in 420ms ${EASE_OUT} both; }
   .gn-row > div { min-height: 0; }
@@ -350,8 +352,8 @@ export default function LoginSideArt() {
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="140" cy="378" r="4.5" fill="#ffffff" />
-          <path d="M140 378 C 116 382 86 372 76 350 C 68 330 90 318 94 334 C 98 350 70 352 62 330 C 52 300 42 262 40 222" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M140 378 C 116 382 86 372 76 350 C 68 330 90 318 94 334 C 98 350 70 352 62 330 C 52 300 42 262 40 222" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <path d="M140 378 C 116 382 86 372 76 350 C 68 330 90 318 94 334 C 98 350 70 352 62 330 C 52 300 42 262 40 222" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" pathLength="1" strokeDasharray="1" style={reducedMotion ? undefined : { animation: 'gn-draw 4s ease-in-out infinite' }} />
+          <path d="M140 378 C 116 382 86 372 76 350 C 68 330 90 318 94 334 C 98 350 70 352 62 330 C 52 300 42 262 40 222" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={reducedMotion ? undefined : { animation: 'gn-tip 4s ease-in-out infinite' }} />
         </g>
 
         <g
@@ -372,8 +374,8 @@ export default function LoginSideArt() {
 
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="186" cy="232" r="4.5" fill="#ffffff" />
-          <path d="M187 232 C 192 200 188 160 172 136 C 162 120 140 114 141 130 C 142 146 164 140 162 116 C 160 84 144 52 132 28" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M187 232 C 192 200 188 160 172 136 C 162 120 140 114 141 130 C 142 146 164 140 162 116 C 160 84 144 52 132 28" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <path d="M187 232 C 192 200 188 160 172 136 C 162 120 140 114 141 130 C 142 146 164 140 162 116 C 160 84 144 52 132 28" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" pathLength="1" strokeDasharray="1" style={reducedMotion ? undefined : { animation: 'gn-draw 4s ease-in-out 1.2s infinite both' }} />
+          <path d="M187 232 C 192 200 188 160 172 136 C 162 120 140 114 141 130 C 142 146 164 140 162 116 C 160 84 144 52 132 28" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={reducedMotion ? undefined : { animation: 'gn-tip 4s ease-in-out 1.2s infinite both' }} />
         </g>
 
         <g
