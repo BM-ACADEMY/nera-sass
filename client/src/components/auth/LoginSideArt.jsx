@@ -308,6 +308,9 @@ export default function LoginSideArt() {
         className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px] overflow-visible"
       >
         <defs>
+          <marker id="gn-ah" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto">
+            <path d="M1.5 1.5 L9.5 6 L1.5 10.5" fill="none" stroke="#0d1b14" strokeOpacity="0.85" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          </marker>
           <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
             <stop offset="0" stopColor="#3f5448" />
             <stop offset="0.55" stopColor="#1e2e26" />
@@ -341,11 +344,11 @@ export default function LoginSideArt() {
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <path
-          d="M150 426 C 118 446 76 444 62 420 C 50 398 74 384 86 400 C 98 418 74 440 54 424 C 28 402 18 330 22 226"
-          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round"
-          style={{ strokeDasharray: 1, strokeDashoffset: toast ? 0 : 1, opacity: toast ? 1 : 0, transition: 'stroke-dashoffset 700ms ease-out, opacity 200ms ease' }}
+          d="M150 426 C 120 442 92 440 80 428 C 64 412 70 392 86 396 C 102 400 98 424 78 430 C 50 438 24 400 20 330 C 18 290 20 260 22 230"
+          pathLength="1" fill="none" stroke="#0d1b14" strokeOpacity="0.85" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
+          style={{ strokeDasharray: 1, strokeDashoffset: toast ? 0 : 1, opacity: toast ? 1 : 0, transition: 'stroke-dashoffset 750ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M12 240 L22 224 L33 238" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: toast ? 1 : 0, transition: 'opacity 200ms ease 650ms' }} />
+        <path d="M150 426 C 120 442 92 440 80 428 C 64 412 70 392 86 396 C 102 400 98 424 78 430 C 50 438 24 400 20 330 C 18 290 20 260 22 230" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={{ opacity: toast ? 1 : 0, transition: `opacity 160ms ease ${toast ? 670 : 0}ms` }} />
 
         <g
           style={{
@@ -364,11 +367,11 @@ export default function LoginSideArt() {
         </g>
 
         <path
-          d="M226 230 C 262 206 268 150 250 116 C 236 92 210 100 218 120 C 226 140 258 130 258 100 C 258 50 226 -6 190 -10"
-          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round"
-          style={{ strokeDasharray: 1, strokeDashoffset: saved ? 0 : 1, opacity: saved ? 1 : 0, transition: 'stroke-dashoffset 800ms ease-out, opacity 200ms ease' }}
+          d="M226 230 C 250 214 262 180 258 150 C 254 124 232 116 222 128 C 212 142 230 160 246 146 C 262 130 262 80 250 50 C 238 18 214 -6 194 -10"
+          pathLength="1" fill="none" stroke="#0d1b14" strokeOpacity="0.85" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
+          style={{ strokeDasharray: 1, strokeDashoffset: saved ? 0 : 1, opacity: saved ? 1 : 0, transition: 'stroke-dashoffset 850ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M200 -22 L188 -10 L203 -3" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: saved ? 1 : 0, transition: 'opacity 200ms ease 750ms' }} />
+        <path d="M226 230 C 250 214 262 180 258 150 C 254 124 232 116 222 128 C 212 142 230 160 246 146 C 262 130 262 80 250 50 C 238 18 214 -6 194 -10" fill="none" stroke="none" markerEnd="url(#gn-ah)" style={{ opacity: saved ? 1 : 0, transition: `opacity 160ms ease ${saved ? 770 : 0}ms` }} />
 
         <g
           style={{
