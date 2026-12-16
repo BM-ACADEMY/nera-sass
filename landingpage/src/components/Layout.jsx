@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { motion, useScroll, useSpring } from 'framer-motion'
 import { startSmoothScroll, scrollToTarget } from '../lib/smooth'
 import { ScrollTrigger } from '../lib/gsap'
+import { captureUtmParams, initPixel } from '../lib/tracking'
 import Nav from './Nav'
 import Footer from './Footer'
 
@@ -10,6 +11,8 @@ export default function Layout({ links, children }) {
   const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.3 })
 
   useEffect(() => {
+    captureUtmParams()
+    initPixel()
     const stop = startSmoothScroll()
 
     // In-page anchors go through Lenis so they glide instead of jumping.

@@ -12,8 +12,19 @@ const router = express.Router();
 const limit = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many sign-ups from this connection. Please try again later.' });
 
 const SOURCES = ['google', 'instagram', 'facebook', 'whatsapp', 'friend', 'event', 'other'];
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'];
 const OPT_IN_TEXT = 'I agree that Getnera (Afra Ventures) may contact me on WhatsApp, phone and email about Getnera.';
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
+
+function cleanUtm(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out = {};
+  for (const k of UTM_KEYS) {
+    const v = clean(raw[k], 120);
+    if (v) out[k] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 function validate(body = {}) {
   const errors = {};
@@ -31,7 +42,10 @@ function validate(body = {}) {
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.email = 'Please check the email address.';
   if (!SOURCES.includes(source)) errors.source = 'Please tell us how you heard about Getnera.';
   if (body.opt_in !== true) errors.opt_in = 'Please tick the box so we can contact you.';
-  return { errors, value: { name, business, phone, email, source, source_detail: sourceDetail } };
+  const utm = cleanUtm(body.utm);
+  const value = { name, business, phone, email, source, source_detail: sourceDetail };
+  if (utm) value.utm = utm;
+  return { errors, value };
 }
 
 router.post('/', limit, express.json({ limit: '10kb' }), async (req, res) => {

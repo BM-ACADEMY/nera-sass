@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Layout from '../components/Layout'
 import { IconArrow } from '../components/Icons'
+import { getUtmParams, trackCustomEvent, trackEvent } from '../lib/tracking'
 
 // #518: a visitor gets one real WhatsApp code on their own phone and types it
 // back. One code per number per day, opt-in required, rate limited by the API.
@@ -38,9 +39,10 @@ export default function OtpDemo() {
     setError('')
     if (!optIn) return setError('Please tick the box to get the code.')
     setBusy(true)
-    const r = await post('send', { phone, opt_in: optIn, website: hp })
+    const r = await post('send', { phone, opt_in: optIn, website: hp, utm: getUtmParams() })
     setBusy(false)
     if (!r.ok) return setError(r.error || 'Could not send the code. Please try again.')
+    trackCustomEvent('OTPDemoSent', { content_name: 'getnera_otp_demo_request' })
     setSentTo(r.sent_to || phone)
     setStep('code')
   }
@@ -52,6 +54,7 @@ export default function OtpDemo() {
     const r = await post('verify', { phone, code })
     setBusy(false)
     if (!r.ok) return setError(r.error || 'Could not check the code. Please try again.')
+    trackEvent('CompleteRegistration', { content_name: 'getnera_otp_demo_verified' })
     setStep('done')
   }
 

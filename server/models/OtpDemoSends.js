@@ -14,6 +14,7 @@ module.exports = defineModel('otp_demo_sends', {
   attempts: { type: Number, default: 0 },
   verified_at: { type: Date },
   wa_message_id: { type: String },
+  utm: { type: Object },
   opt_in: { type: Boolean },
   opt_in_text: { type: String },
   opt_in_at: { type: Date },
