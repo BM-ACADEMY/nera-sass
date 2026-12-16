@@ -349,9 +349,9 @@ export default function LoginSideArt() {
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
-          <circle cx="136" cy="430" r="4.5" fill="#ffffff" />
-          <path d="M136 430 C 104 432 72 414 60 384 C 50 356 76 344 82 362 C 88 382 52 386 40 356 C 28 326 22 270 22 224" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M136 430 C 104 432 72 414 60 384 C 50 356 76 344 82 362 C 88 382 52 386 40 356 C 28 326 22 270 22 224" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <circle cx="140" cy="378" r="4.5" fill="#ffffff" />
+          <path d="M140 378 C 116 382 86 372 76 350 C 68 330 90 318 94 334 C 98 350 70 352 62 330 C 52 300 42 262 40 222" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M140 378 C 116 382 86 372 76 350 C 68 330 90 318 94 334 C 98 350 70 352 62 330 C 52 300 42 262 40 222" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
@@ -372,8 +372,8 @@ export default function LoginSideArt() {
 
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="186" cy="232" r="4.5" fill="#ffffff" />
-          <path d="M186 232 C 190 204 196 172 186 150 C 176 128 152 134 160 152 C 168 170 194 150 188 112 C 182 74 152 44 124 30" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M186 232 C 190 204 196 172 186 150 C 176 128 152 134 160 152 C 168 170 194 150 188 112 C 182 74 152 44 124 30" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <path d="M187 232 C 192 200 188 160 172 136 C 162 120 140 114 141 130 C 142 146 164 140 162 116 C 160 84 144 52 132 28" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M187 232 C 192 200 188 160 172 136 C 162 120 140 114 141 130 C 142 146 164 140 162 116 C 160 84 144 52 132 28" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
