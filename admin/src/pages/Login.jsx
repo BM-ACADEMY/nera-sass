@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { FiMail, FiShield, FiCopy, FiArrowLeft, FiChevronRight, FiKey, FiCheckCircle, FiDownload } from 'react-icons/fi';
-import getneraLogo from '@/assets/getnera-logo.png';
+import { FiMail, FiCopy, FiArrowLeft, FiChevronRight, FiKey, FiDownload } from 'react-icons/fi';
+import gnLogoMark from '@/assets/gn-logo-mark.png';
+import LoginSideArt from '@/components/security/LoginSideArt';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import axiosClient from '../api/axiosClient';
@@ -17,6 +18,16 @@ import { MethodTile } from '@/components/security/MfaBrandIcons';
 import { cn } from '@/lib/utils';
 
 const YEAR = new Date().getFullYear();
+
+// Three white dots that hop one after another, like a chat typing indicator.
+const GnDots = () => (
+  <span role="status" aria-label="Loading" className="inline-flex items-center gap-[5px]">
+    <style>{'@keyframes gn-btn-dot{0%,80%,100%{transform:translateY(0);opacity:.55}40%{transform:translateY(-5px);opacity:1}}'}</style>
+    {[0, 150, 300].map((d) => (
+      <span key={d} className="h-[7px] w-[7px] rounded-full bg-white" style={{ animation: `gn-btn-dot 900ms ease-in-out ${d}ms infinite` }} />
+    ))}
+  </span>
+);
 
 // Counts down the seconds until another email code may be requested.
 const useCountdown = () => {
@@ -289,49 +300,39 @@ const Login = () => {
   );
 
   return (
-    <div className="flex min-h-screen w-full bg-slate-50">
-      {/* Brand panel (large screens) */}
-      <aside className="relative hidden w-[44%] max-w-[620px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0b1b4d] via-[#14307a] to-[#1d4ed8] p-10 text-white lg:flex">
-        <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-white/10 blur-2xl" />
-        <div className="pointer-events-none absolute -bottom-32 -left-20 size-96 rounded-full bg-sky-400/20 blur-3xl" />
-        <div className="relative flex items-center gap-3">
-          <img src={getneraLogo} alt="" className="size-10 rounded-xl object-cover shadow-lg" />
-          <div>
-            <div className="text-lg font-extrabold tracking-tight">Getnera</div>
-            <div className="text-xs text-blue-200">Admin panel</div>
-          </div>
-        </div>
-        <div className="relative">
-          <div className="mx-auto mb-8 w-fit rounded-3xl bg-white/95 p-6 shadow-2xl shadow-blue-950/40">
-            <ShieldArt className="h-44 w-auto" />
-          </div>
-          <h2 className="text-3xl leading-tight font-extrabold">Run every workspace from one secure place.</h2>
-          <p className="mt-3 max-w-md text-sm text-blue-100">Workspaces, WhatsApp numbers, customers and the platform inbox, protected by two-step verification.</p>
-          <ul className="mt-6 flex flex-col gap-2.5 text-sm text-blue-50">
-            {['Two-step sign-in by authenticator app, email or WhatsApp', 'Every admin action recorded in the audit log', 'Live updates across the team'].map((t) => (
-              <li key={t} className="flex items-center gap-2.5"><FiCheckCircle className="shrink-0 text-emerald-300" /> {t}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="relative text-xs text-blue-200">© {YEAR} Afra Ventures Private Limited</div>
-      </aside>
+    <div className="relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
+      <LoginSideArt />
 
-      {/* Form */}
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-8">
-        <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-          <img src={getneraLogo} alt="" className="size-9 rounded-xl object-cover" />
-          <span className="text-lg font-extrabold">Getnera <span className="font-medium text-slate-400">Admin</span></span>
+      {/* Top-left Getnera brand mark */}
+      <header className="relative z-10 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16">
+        <div className="inline-flex items-center gap-2.5">
+          <img src={gnLogoMark} alt="" className="h-7 w-auto sm:h-8" />
+          <span className="text-xl font-extrabold tracking-tight text-[#0d1b14]">Getnera <span className="font-medium text-slate-400">Admin</span></span>
         </div>
+      </header>
 
-        <div className="w-full max-w-[430px] rounded-3xl border border-slate-200/80 bg-white p-7 shadow-xl shadow-slate-200/60 sm:p-9">
-          {art && <div className="mb-4 flex justify-center">{art}</div>}
+      <main className="relative z-10 flex flex-1 items-center px-5 py-5 sm:px-10 sm:py-8 lg:w-[58%] lg:px-16">
+        <div className="mx-auto w-full max-w-[440px]">
           {step === 'password' && (
-            <span className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><FiShield size={22} /></span>
+            <div className="mb-5 sm:mb-6">
+              <h1 className="m-0 text-[32px] font-extrabold leading-tight tracking-tight text-[#0d1b14] sm:text-[44px]">
+                Welcome back! <span className="gn-wave inline-block">👋</span>
+              </h1>
+              <p className="mt-2 hidden max-w-[400px] text-[15px] leading-relaxed text-slate-500 sm:block">Sign in to the Getnera admin panel to manage workspaces, numbers and customers.</p>
+              <style>{'@keyframes gn-wave{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(16deg)}20%,40%{transform:rotate(-8deg)}} .gn-wave{transform-origin:70% 70%;animation:gn-wave 2.4s ease-in-out .6s infinite} @media (prefers-reduced-motion: reduce){.gn-wave{animation:none}}'}</style>
+            </div>
           )}
-          <h1 className={cn('text-2xl font-extrabold tracking-tight text-slate-900', art && 'text-center')}>{heading[0]}</h1>
-          <p className={cn('mt-1.5 text-sm text-slate-500', art && 'text-center')}>{heading[1]}</p>
 
-          <div className="mt-7">
+        <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8">
+          {art && <div className="mb-4 flex justify-center">{art}</div>}
+          {step === 'password' ? (
+            <h2 className="m-0 text-xl font-bold tracking-tight text-[#0d1b14]">Sign in to Getnera Admin</h2>
+          ) : (
+            <h1 className={cn('text-2xl font-extrabold tracking-tight text-slate-900', art && 'text-center')}>{heading[0]}</h1>
+          )}
+          <p className={cn('mt-1.5 text-sm text-slate-500', art && 'text-center')}>{step === 'password' ? 'Enter your admin email and password.' : heading[1]}</p>
+
+          <div className="mt-6">
             {step === 'password' && (
               <form onSubmit={onSubmit} className="flex flex-col gap-5">
                 <div className="flex flex-col gap-2">
@@ -345,8 +346,8 @@ const Login = () => {
                   <Label htmlFor="password">Password</Label>
                   <PasswordInput id="password" name="password" autoComplete="current-password" required placeholder="Enter your password" value={values.password} onChange={handleChange} className="h-11" />
                 </div>
-                <Button type="submit" size="lg" disabled={loading} className="mt-2 h-11 w-full font-semibold">
-                  {loading ? <><Spinner /> Signing in…</> : 'Sign in'}
+                <Button type="submit" size="lg" disabled={loading} aria-busy={loading} className="mt-2 h-11 w-full rounded-xl bg-[#15803d] text-[15px] font-semibold text-white hover:bg-[#166534] aria-busy:opacity-100">
+                  {loading ? <GnDots /> : 'Sign in'}
                 </Button>
               </form>
             )}
@@ -487,9 +488,10 @@ const Login = () => {
           </div>
         </div>
 
-        <p className="mt-8 text-center text-xs text-slate-400">
+        <p className="mt-4 text-center text-xs text-slate-500 sm:mt-5 sm:text-left">
           Getnera Admin · © {YEAR} Afra Ventures Private Limited
         </p>
+        </div>
       </main>
     </div>
   );
