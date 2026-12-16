@@ -2143,3 +2143,4 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
   .how2 { padding-bottom: 24px; }
 }
 @media (max-width: 900px) { .dk-pin { padding: 0; } }
+@media (max-width: 700px) { .flow2-stack { padding-bottom: 44px; } .flow2-cta { margin-top: 8px; } }

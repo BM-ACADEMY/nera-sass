@@ -218,7 +218,7 @@ export default function IntegrationFlow() {
             <div key={`ghost-${g}`} className="flow2-list flow2-ghost" aria-hidden="true">
               {STEPS.map((st, i) => (
                 <div key={st.label} className={`flow2-item ${i === g ? 'on' : ''}`}>
-                  <span className="flow2-ico" />
+                  <span className="flow2-ico" /><em className="flow2-num">0{i + 1}</em>
                   <span className="flow2-txt"><b>{st.title}</b>{i === g && <span className="flow2-desc">{st.text}</span>}</span>
                 </div>
               ))}
