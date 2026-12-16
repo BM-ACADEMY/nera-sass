@@ -341,16 +341,16 @@ export default function LoginSideArt() {
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <path
-          d="M169 506 C 140 500 112 480 106 460 C 100 438 126 432 124 450 C 122 468 94 468 82 442 C 62 400 46 340 48 288"
-          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"
+          d="M149 425 C 120 428 96 422 84 412 C 66 396 46 388 40 400 C 34 414 62 418 70 402 C 80 380 30 320 22 222"
+          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round"
           style={{ strokeDasharray: 1, strokeDashoffset: toast ? 0 : 1, opacity: toast ? 1 : 0, transition: 'stroke-dashoffset 700ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M38 300 L48 286 L58 300" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: toast ? 1 : 0, transition: 'opacity 200ms ease 650ms' }} />
+        <path d="M13 234 L22 220 L31 233" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: toast ? 1 : 0, transition: 'opacity 200ms ease 650ms' }} />
 
         <g
           style={{
             opacity: toast ? 1 : 0,
-            transform: toast ? 'translate(-40px, 196px) scale(1)' : 'translate(-30px, 214px) scale(0.8)',
+            transform: toast ? 'translate(-78px, 150px) scale(1)' : 'translate(-68px, 168px) scale(0.8)',
             transformOrigin: '100px 31px',
             transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
           }}
@@ -364,16 +364,16 @@ export default function LoginSideArt() {
         </g>
 
         <path
-          d="M150 194 C 190 170 238 130 234 96 C 230 70 204 72 210 90 C 216 108 246 96 240 70 C 232 30 190 0 70 -40"
-          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"
+          d="M227 228 C 255 215 262 160 254 122 C 248 96 226 92 230 108 C 234 124 266 112 262 84 C 258 50 232 0 190 -10"
+          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round"
           style={{ strokeDasharray: 1, strokeDashoffset: saved ? 0 : 1, opacity: saved ? 1 : 0, transition: 'stroke-dashoffset 800ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M86 -48 L70 -40 L82 -26" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: saved ? 1 : 0, transition: 'opacity 200ms ease 750ms' }} />
+        <path d="M201 -19 L188 -10 L201 -1" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: saved ? 1 : 0, transition: 'opacity 200ms ease 750ms' }} />
 
         <g
           style={{
             opacity: saved ? 1 : 0,
-            transform: saved ? 'translate(-130px, -118px) scale(1)' : 'translate(-120px, -100px) scale(0.8)',
+            transform: saved ? 'translate(-86px, -41px) scale(1)' : 'translate(-76px, -23px) scale(0.8)',
             transformOrigin: '130px 31px',
             transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
           }}
