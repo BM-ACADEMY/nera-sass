@@ -153,15 +153,19 @@ function Hand({ side, up, at, rest, delay = 0 }) {
       style={{
         transform: up ? at : rest,
         opacity: up ? 1 : 0,
-        transition: `transform 480ms ${SPRING} ${delay}ms, opacity 200ms ease ${delay}ms`,
+        transition: `transform 520ms ${SPRING} ${delay}ms, opacity 180ms ease ${delay}ms`,
       }}
     >
-      <ellipse cx={17 * t} cy="6" rx="7" ry="11" transform={`rotate(${-35 * t} ${17 * t} 6)`} fill="url(#gn-hand)" stroke={INK} strokeWidth="3.5" />
-      {[-15, -5, 5, 15].map((x, i) => (
-        <rect key={x} x={x - 5} y={-26 + Math.abs(i - 1.5) * 3} width="10" height="26" rx="5" fill="url(#gn-hand)" stroke={INK} strokeWidth="3.5" />
-      ))}
-      <rect x="-21" y="-10" width="42" height="32" rx="15" fill="url(#gn-hand)" stroke={INK} strokeWidth="3.5" />
-      <rect x="-17.5" y="-12" width="35" height="8" fill="url(#gn-hand)" />
+      <g transform="scale(1.12)">
+        {/* Thumb on the outer side */}
+        <ellipse cx={-17 * t} cy="10" rx="7" ry="10.5" transform={`rotate(${-28 * t} ${-17 * t} 10)`} fill="url(#gn-mitt)" stroke={INK} strokeWidth="3.2" />
+        {/* Rounded mitten palm */}
+        <path d="M-18 -6 C-18 -22 -9 -27 0 -27 C9 -27 18 -22 18 -6 L18 8 C18 20 10 24 0 24 C-10 24 -18 20 -18 8 Z" fill="url(#gn-mitt)" stroke={INK} strokeWidth="3.2" strokeLinejoin="round" />
+        {/* Finger grooves */}
+        <path d="M-6 -26 C-6.5 -20 -6.5 -15 -6 -11 M6 -26 C6.5 -20 6.5 -15 6 -11" fill="none" stroke={INK} strokeWidth="2.6" strokeLinecap="round" />
+        {/* Paw pad */}
+        <ellipse cx="0" cy="9" rx="7.5" ry="5.5" fill="#8fd9ad" />
+      </g>
     </g>
   );
 }
@@ -239,8 +243,8 @@ function Robot({ eye, blink, coverEyes, peek, talking, happy }) {
       </g>
 
       {/* On the password field the hands come up and cover the eyes */}
-      <Hand side="left" up={coverEyes} at={peek ? 'translate(64px,128px) rotate(-20deg)' : 'translate(72px,104px) rotate(-10deg)'} rest="translate(46px,180px) scale(0.6)" />
-      <Hand side="right" up={coverEyes} at="translate(112px,104px) rotate(10deg)" rest="translate(138px,180px) scale(0.6)" delay={50} />
+      <Hand side="left" up={coverEyes} at={peek ? 'translate(62px,130px) rotate(-24deg)' : 'translate(73px,100px) rotate(-6deg)'} rest="translate(46px,180px) scale(0.6)" />
+      <Hand side="right" up={coverEyes} at="translate(111px,100px) rotate(6deg)" rest="translate(138px,180px) scale(0.6)" delay={50} />
     </g>
   );
 }
@@ -329,6 +333,10 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
           <linearGradient id="gn-visor" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#ffffff" />
             <stop offset="1" stopColor="#e3f5ea" />
+          </linearGradient>
+          <linearGradient id="gn-mitt" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#e9faf0" />
+            <stop offset="1" stopColor="#b9ebcc" />
           </linearGradient>
           <linearGradient id="gn-hand" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#ffffff" />
