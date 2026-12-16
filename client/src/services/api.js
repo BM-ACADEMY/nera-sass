@@ -3,7 +3,7 @@
  * Base URL from environment: VITE_API_URL
  */
 
-import { isInvalidMfaCode, NOTICE_KEY, NOTICES, USER_KEY, USER_UPDATED_EVENT, PASSWORD_CHANGE_REQUIRED } from './session.js';
+import { isInvalidMfaCode, sessionEndedFor, NOTICE_KEY, NOTICES, USER_KEY, USER_UPDATED_EVENT, PASSWORD_CHANGE_REQUIRED } from './session.js';
 import { toApiError } from '../utils/friendlyError.js';
 import { collectClientHints } from './sessionFormat.js';
 import { clearWizard } from '../utils/twoStepWizard.js';
@@ -85,8 +85,12 @@ class LeadOSAPI {
       ...options.headers,
     };
 
-    if (this.token) {
-      headers.Authorization = `Bearer ${this.token}`;
+    // Another tab may have signed in since this tab loaded: use the newest token.
+    const stored = localStorage.getItem('leados_token');
+    if (stored && stored !== this.token) this.token = stored;
+    const sentToken = this.token;
+    if (sentToken) {
+      headers.Authorization = `Bearer ${sentToken}`;
     }
 
     const response = await safeFetch(`${API_URL}${endpoint}`, {
@@ -102,7 +106,11 @@ class LeadOSAPI {
       data = null;
     }
 
-    if (response.status === 401 && !(allowInvalidMfaCode && isInvalidMfaCode(401, data))) {
+    const storedNow = localStorage.getItem('leados_token');
+    if (response.status === 401 && !(allowInvalidMfaCode && isInvalidMfaCode(401, data)) && !sessionEndedFor(sentToken, storedNow)) {
+      // An old token failed but another tab has signed in since: keep the new session.
+      this.token = storedNow;
+    } else if (response.status === 401 && !(allowInvalidMfaCode && isInvalidMfaCode(401, data))) {
       this.clearToken();
       localStorage.removeItem(USER_KEY);
       if (window.location.pathname !== '/login') {
