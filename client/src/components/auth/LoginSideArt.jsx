@@ -269,7 +269,7 @@ export default function LoginSideArt() {
   // The calendar card follows the booked card a moment later
   useEffect(() => {
     if (!toast) { setSaved(false); return undefined; }
-    const id = setTimeout(() => setSaved(true), reducedMotion ? 0 : 1100);
+    const id = setTimeout(() => setSaved(true), reducedMotion ? 0 : 1300);
     return () => clearTimeout(id);
   }, [toast, reducedMotion]);
 
@@ -341,11 +341,11 @@ export default function LoginSideArt() {
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <path
-          d="M150 500 C 70 498 30 420 66 270"
-          fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeDasharray="6 7"
-          style={{ opacity: toast ? 0.9 : 0, transition: 'opacity 300ms ease' }}
+          d="M169 506 C 140 500 112 480 106 460 C 100 438 126 432 124 450 C 122 468 94 468 82 442 C 62 400 46 340 48 288"
+          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"
+          style={{ strokeDasharray: 1, strokeDashoffset: toast ? 0 : 1, opacity: toast ? 1 : 0, transition: 'stroke-dashoffset 700ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M56 282 L66 268 L76 282" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: toast ? 0.9 : 0, transition: 'opacity 300ms ease 200ms' }} />
+        <path d="M38 300 L48 286 L58 300" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: toast ? 1 : 0, transition: 'opacity 200ms ease 650ms' }} />
 
         <g
           style={{
@@ -364,11 +364,11 @@ export default function LoginSideArt() {
         </g>
 
         <path
-          d="M20 190 C -50 130 30 40 -6 -46"
-          fill="none" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeDasharray="6 7"
-          style={{ opacity: saved ? 0.9 : 0, transition: 'opacity 300ms ease' }}
+          d="M150 194 C 190 170 238 130 234 96 C 230 70 204 72 210 90 C 216 108 246 96 240 70 C 232 30 190 0 70 -40"
+          pathLength="1" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"
+          style={{ strokeDasharray: 1, strokeDashoffset: saved ? 0 : 1, opacity: saved ? 1 : 0, transition: 'stroke-dashoffset 800ms ease-out, opacity 200ms ease' }}
         />
-        <path d="M-17 -35 L-6 -48 L4 -34" fill="none" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: saved ? 0.9 : 0, transition: 'opacity 300ms ease 200ms' }} />
+        <path d="M86 -48 L70 -40 L82 -26" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: saved ? 1 : 0, transition: 'opacity 200ms ease 750ms' }} />
 
         <g
           style={{
