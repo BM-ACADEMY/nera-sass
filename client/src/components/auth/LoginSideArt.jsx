@@ -170,7 +170,7 @@ function Hand({ side, up, at, rest, delay = 0 }) {
   );
 }
 
-// One eye: dark oval, pupil drift toward the cursor, two catch-lights, own blink.
+// One eye: dark oval, pupil drift toward the cursor, two catch-lights; closes only behind the hands.
 function Eye({ cx, cy, look, closed }) {
   return (
     <g style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: closed ? 'scaleY(0.1)' : 'scaleY(1)', transition: 'transform 90ms ease-in-out' }}>
@@ -184,9 +184,9 @@ function Eye({ cx, cy, look, closed }) {
   );
 }
 
-function Robot({ eye, blink, coverEyes, peek, talking, happy }) {
+function Robot({ eye, coverEyes, peek, talking, happy }) {
   const look = { x: eye.x * 0.55, y: eye.y * 0.55 };
-  const closed = blink || (coverEyes && !peek);
+  const closed = coverEyes && !peek;
   return (
     <g transform="translate(244, 92)">
       {/* Idle float for the head only; paws stay on the card */}
@@ -257,7 +257,6 @@ function Robot({ eye, blink, coverEyes, peek, talking, happy }) {
 export default function LoginSideArt({ coverEyes = false, peek = false }) {
   const svgRef = useRef(null);
   const [eye, setEye] = useState({ x: 0, y: 0, tilt: 0 });
-  const [blink, setBlink] = useState(false);
   const [toast, setToast] = useState(false);
   const [typing, setTyping] = useState(null);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -289,21 +288,6 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
     return () => window.removeEventListener('mousemove', onMove);
   }, []);
 
-  // Natural blink, now and then a double blink
-  useEffect(() => {
-    if (reducedMotion) return undefined;
-    const timers = [];
-    const once = (at) => {
-      timers.push(setTimeout(() => setBlink(true), at));
-      timers.push(setTimeout(() => setBlink(false), at + 130));
-    };
-    const interval = setInterval(() => {
-      once(0);
-      if (Math.random() < 0.3) once(260);
-    }, 3800);
-    return () => { clearInterval(interval); timers.forEach(clearTimeout); };
-  }, [reducedMotion]);
-
   const onToast = useCallback((v) => setToast(v), []);
   const onTyping = useCallback((v) => setTyping(v), []);
 
@@ -322,7 +306,7 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
       <svg
         ref={svgRef}
         viewBox="0 0 520 560"
-        className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px] drop-shadow-[0_24px_48px_rgba(13,27,20,0.18)]"
+        className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px]"
       >
         <defs>
           <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
@@ -334,6 +318,10 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
             <stop offset="0" stopColor="#ffffff" />
             <stop offset="1" stopColor="#e3f5ea" />
           </linearGradient>
+          <filter id="gn-soft" x="-20%" y="-20%" width="140%" height="150%">
+            <feDropShadow dx="0" dy="18" stdDeviation="18" floodColor="#0d1b14" floodOpacity="0.22" />
+            <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#0d1b14" floodOpacity="0.12" />
+          </filter>
           <linearGradient id="gn-mitt" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#e9faf0" />
             <stop offset="1" stopColor="#b9ebcc" />
@@ -361,36 +349,37 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
             transition: `transform 560ms ${SPRING}, opacity 260ms ease`,
           }}
         >
-          <rect x="0" y="0" width="184" height="68" rx="18" fill="#ffffff" stroke={INK} strokeWidth="4.5" />
-          <circle cx="32" cy="34" r="14" fill="#d7f5e3" stroke={INK} strokeWidth="3" />
+          <rect x="0" y="0" width="184" height="64" rx="16" fill="#ffffff" filter="url(#gn-soft)" />
+          <circle cx="32" cy="32" r="14" fill="#25d366" />
           <path
-            d="M26 34.5l4 4 8.5-8.5"
+            d="M26 32.5l4 4 8.5-8.5"
             fill="none"
-            stroke={INK}
+            stroke="#ffffff"
             strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
             style={{ strokeDasharray: 20, strokeDashoffset: toast ? 0 : 20, transition: 'stroke-dashoffset 400ms ease-out 250ms' }}
           />
-          <text x="56" y="30" fontSize="13" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
-          <text x="56" y="47" fontSize="11" fontWeight="600" fill="#15803d" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
+          <text x="56" y="28" fontSize="13" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
+          <text x="56" y="45" fontSize="11" fontWeight="600" fill="#15803d" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
         </g>
 
         {/* Chat window */}
         <g transform="translate(154, 240)">
-          <rect x="0" y="0" width="390" height="350" rx="28" fill="#ffffff" stroke={INK} strokeWidth="5" />
-          <path d="M2.5 28C2.5 14 14 2.5 28 2.5h334c14 0 25.5 11.5 25.5 25.5v28H2.5V28z" fill="#f2fbf6" />
-          <line x1="0" y1="56" x2="390" y2="56" stroke={INK} strokeWidth="4" />
+          <rect x="0" y="0" width="390" height="350" rx="16" fill="#ffffff" filter="url(#gn-soft)" />
+          <path d="M0 16C0 7 7 0 16 0h358c9 0 16 7 16 16v40H0V16z" fill="#f6f6f6" />
+          <line x1="0" y1="56" x2="390" y2="56" stroke="#e3e3e3" strokeWidth="1" />
+          <rect x="0.5" y="0.5" width="389" height="349" rx="15.5" fill="none" stroke="#000" strokeOpacity="0.08" />
           <circle cx="28" cy="29" r="6.5" fill="#ff5f57" stroke="#e0443e" strokeWidth="1" />
           <circle cx="50" cy="29" r="6.5" fill="#febc2e" stroke="#dea123" strokeWidth="1" />
           <circle cx="72" cy="29" r="6.5" fill="#28c840" stroke="#1aab29" strokeWidth="1" />
-          <text x="94" y="33" fontSize="12" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">WhatsApp · Live AI</text>
-          <foreignObject x="2.5" y="58" width="358" height="262">
+          <text x="94" y="33" fontSize="12" fontWeight="600" fill="#4b4f52" fontFamily="Inter, system-ui, sans-serif">WhatsApp · Live AI</text>
+          <foreignObject x="0" y="57" width="360" height="263">
             <LiveChat onToast={onToast} onTyping={onTyping} reduced={reducedMotion} />
           </foreignObject>
         </g>
 
-        <Robot eye={eye} blink={blink} coverEyes={coverEyes} peek={peek} talking={typing === 'ai' && !coverEyes} happy={toast} />
+        <Robot eye={eye} coverEyes={coverEyes} peek={peek} talking={typing === 'ai' && !coverEyes} happy={toast} />
       </svg>
     </div>
   );
