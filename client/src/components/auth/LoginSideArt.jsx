@@ -340,8 +340,8 @@ export default function LoginSideArt() {
         </defs>
 
         {/* Sparkles */}
-        <g style={{ transformOrigin: '126px 284px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.2s ease-in-out infinite' }}>
-          <path d="M126 259c2.6 15.5 9.5 22.4 25 25-15.5 2.6-22.4 9.5-25 25-2.6-15.5-9.5-22.4-25-25 15.5-2.6 22.4-9.5 25-25z" fill="#ffffff" />
+        <g style={{ transformOrigin: '40px 500px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.2s ease-in-out infinite' }}>
+          <path d="M40 475c2.6 15.5 9.5 22.4 25 25-15.5 2.6-22.4 9.5-25 25-2.6-15.5-9.5-22.4-25-25 15.5-2.6 22.4-9.5 25-25z" fill="#ffffff" />
         </g>
         <g style={{ transformOrigin: '428px 91px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.8s ease-in-out 1.1s infinite' }}>
           <path d="M428 72c2 12 7 17 19 19-12 2-17 7-19 19-2-12-7-17-19-19 12-2 17-7 19-19z" fill={INK} />
