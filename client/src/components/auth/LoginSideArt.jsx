@@ -349,8 +349,8 @@ export default function LoginSideArt() {
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="136" cy="430" r="4.5" fill="#ffffff" />
-          <path d="M136 430 C 76 424 42 350 42 240" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M136 430 C 76 424 42 350 42 240" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <path d="M136 430 C 40 440 110 300 42 240" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M136 430 C 40 440 110 300 42 240" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
@@ -371,8 +371,8 @@ export default function LoginSideArt() {
 
         <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
           <circle cx="214" cy="200" r="4.5" fill="#ffffff" />
-          <path d="M214 200 C 244 128 236 34 198 -2" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M214 200 C 244 128 236 34 198 -2" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
+          <path d="M214 200 C 170 150 270 60 198 -2" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M214 200 C 170 150 270 60 198 -2" fill="none" stroke="none" markerEnd="url(#gn-ah)" />
         </g>
 
         <g
