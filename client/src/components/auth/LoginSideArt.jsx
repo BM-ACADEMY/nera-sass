@@ -16,6 +16,28 @@ function Ticks({ read }) {
   );
 }
 
+// A cartoon mitten: four fingers up, thumb on the inner side, palm drawn last so
+// the finger outlines tuck under it.
+function Hand({ side, up, at, rest, delay = 0 }) {
+  const t = side === 'left' ? 1 : -1;
+  return (
+    <g
+      style={{
+        transform: up ? at : rest,
+        opacity: up ? 1 : 0,
+        transition: `transform 460ms cubic-bezier(0.34, 1.35, 0.64, 1) ${delay}ms, opacity 220ms ease ${delay}ms`,
+      }}
+    >
+      <ellipse cx={17 * t} cy="6" rx="7" ry="11" transform={`rotate(${-35 * t} ${17 * t} 6)`} fill="url(#gn-hand)" stroke="#0d1b14" strokeWidth="3.5" />
+      {[-15, -5, 5, 15].map((x, i) => (
+        <rect key={x} x={x - 5} y={-26 + Math.abs(i - 1.5) * 3} width="10" height="26" rx="5" fill="url(#gn-hand)" stroke="#0d1b14" strokeWidth="3.5" />
+      ))}
+      <rect x="-21" y="-10" width="42" height="32" rx="15" fill="url(#gn-hand)" stroke="#0d1b14" strokeWidth="3.5" />
+      <rect x="-17.5" y="-12" width="35" height="8" fill="url(#gn-hand)" />
+    </g>
+  );
+}
+
 function LiveChat({ onToast, reduced }) {
   const [shown, setShown] = useState(reduced ? SCRIPT.length : 0);
   const [typing, setTyping] = useState(null); // 'them' | 'ai' | null
@@ -191,6 +213,22 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
         viewBox="0 0 520 560"
         className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px] drop-shadow-[0_24px_48px_rgba(13,27,20,0.18)]"
       >
+        <defs>
+          <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0" stopColor="#3a4d43" />
+            <stop offset="0.55" stopColor="#1c2b23" />
+            <stop offset="1" stopColor="#0d1b14" />
+          </linearGradient>
+          <linearGradient id="gn-visor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="1" stopColor="#e6f6ec" />
+          </linearGradient>
+          <linearGradient id="gn-hand" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="1" stopColor="#dff3e7" />
+          </linearGradient>
+        </defs>
+
         {/* Floating AI Sparkles */}
         <g
           style={{
@@ -268,9 +306,9 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
             fill="#f2fbf6"
           />
           <line x1="0" y1="56" x2="390" y2="56" stroke="#0d1b14" strokeWidth="4" />
-          <circle cx="28" cy="29" r="6" fill="#0d1b14" />
-          <circle cx="50" cy="29" r="6" fill="#25b463" />
-          <circle cx="72" cy="29" r="6" fill="#d7f5e3" stroke="#0d1b14" strokeWidth="2.5" />
+          <circle cx="28" cy="29" r="6.5" fill="#ff5f57" stroke="#e0443e" strokeWidth="1" />
+          <circle cx="50" cy="29" r="6.5" fill="#febc2e" stroke="#dea123" strokeWidth="1" />
+          <circle cx="72" cy="29" r="6.5" fill="#28c840" stroke="#1aab29" strokeWidth="1" />
           <text x="94" y="33" fontSize="12" fontWeight="700" fill="#0d1b14" fontFamily="Inter, system-ui, sans-serif">
             WhatsApp · Live AI
           </text>
@@ -304,12 +342,14 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
               width="124"
               height="102"
               rx="40"
-              fill="#0d1b14"
+              fill="url(#gn-head)"
               stroke="#0d1b14"
               strokeWidth="4.5"
             />
+            {/* Soft gloss on the head */}
+            <path d="M52 58c14-7 40-9 62-6" fill="none" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="5" strokeLinecap="round" />
             {/* Visor */}
-            <rect x="46" y="68" width="92" height="52" rx="22" fill="#ffffff" />
+            <rect x="46" y="68" width="92" height="52" rx="22" fill="url(#gn-visor)" stroke="#0d1b14" strokeOpacity="0.5" strokeWidth="1.5" />
 
             {/* Cursor-tracking eyes with natural blink */}
             <g
@@ -345,28 +385,14 @@ export default function LoginSideArt({ coverEyes = false, peek = false }) {
             />
           </g>
 
-          {/* Paws resting on the top edge of the workspace frame */}
-          {/* Paws rest on the card; on the password field they rise to cover the eyes */}
-          <g
-            style={{
-              transform: coverEyes ? `translate(${peek ? 4 : 30}px, ${peek ? -30 : -56}px) rotate(${peek ? -8 : -14}deg)` : 'none',
-              transformOrigin: '46px 148px',
-              transition: 'transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1)',
-            }}
-          >
-            <ellipse cx="46" cy="148" rx={coverEyes ? 21 : 18} ry={coverEyes ? 17 : 12} fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" style={{ transition: 'rx 300ms, ry 300ms' }} />
-            {coverEyes && <g style={{ opacity: 1 }}><line x1="39" y1="136" x2="39" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /><line x1="46" y1="136" x2="46" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /><line x1="53" y1="136" x2="53" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /></g>}
+          {/* Paws rest on the card edge */}
+          <g style={{ opacity: coverEyes ? 0 : 1, transition: 'opacity 200ms ease' }}>
+            <ellipse cx="46" cy="148" rx="18" ry="12" fill="url(#gn-hand)" stroke="#0d1b14" strokeWidth="4.5" />
+            <ellipse cx="138" cy="148" rx="18" ry="12" fill="url(#gn-hand)" stroke="#0d1b14" strokeWidth="4.5" />
           </g>
-          <g
-            style={{
-              transform: coverEyes ? 'translate(-30px, -56px) rotate(14deg)' : 'none',
-              transformOrigin: '138px 148px',
-              transition: 'transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1) 40ms',
-            }}
-          >
-            <ellipse cx="138" cy="148" rx={coverEyes ? 21 : 18} ry={coverEyes ? 17 : 12} fill="#ffffff" stroke="#0d1b14" strokeWidth="4.5" style={{ transition: 'rx 300ms, ry 300ms' }} />
-            {coverEyes && <g style={{ opacity: 1 }}><line x1="131" y1="136" x2="131" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /><line x1="138" y1="136" x2="138" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /><line x1="145" y1="136" x2="145" y2="144" stroke="#0d1b14" strokeWidth="3" strokeLinecap="round" /></g>}
-          </g>
+          {/* On the password field the hands come up and cover the eyes */}
+          <Hand side="left" up={coverEyes} at={peek ? 'translate(66px,124px) rotate(-18deg)' : 'translate(72px,100px) rotate(-10deg)'} rest="translate(46px,176px) rotate(0deg) scale(0.6)" />
+          <Hand side="right" up={coverEyes} at="translate(112px,100px) rotate(10deg)" rest="translate(138px,176px) rotate(0deg) scale(0.6)" delay={50} />
         </g>
       </svg>
     </div>
