@@ -1,6 +1,6 @@
 # Getnera roadmap
 
-Updated 2026-11-25. Tick a box when done. Dates are targets.
+Updated 2026-12-14. Tick a box when done. Dates are targets.
 
 Getnera is the WhatsApp inbox, CRM and AI reply product. Pilots are free: each
 customer brings their own WhatsApp Business account and pays Meta directly.
@@ -35,6 +35,15 @@ Prices confirmed by Kamar (14 Nov): Desk ₹799, WhatsApp ₹1999, Complete ₹3
 ### Meta App Review
 - Owner: Aakash · Priority: High
 - [ ] Check the status of the submission (30 Oct); keep the reviewer workspace working
+
+### Messaging API (OTP add-on): OTP template cannot be created from the panel
+- Owner: Aakash · Priority: High · Found: 2026-12-14 on staging (ES Test workspace)
+- Problem: a workspace connected through Embedded Signup (new Getnera API app) cannot create an OTP (Authentication) template in Templates. Meta answers "This WhatsApp Business account does not have permission to create message template" (code 10, subcode 2388185). Reading and syncing templates works; only creating is blocked.
+- Cause: the new Getnera API app's App Review (submitted 8 Dec) is not approved yet, so its tokens cannot manage templates on a customer-owned WABA.
+- For now: create the OTP template in WhatsApp Manager (Authentication → One-time passcode → Copy code, 5-minute expiry), then refresh Templates in the panel.
+- [ ] Show a clear message in Templates instead of Meta's error: the connection is waiting for Meta approval, create the template in WhatsApp Manager for now
+- [ ] After App Review approval: create `es_login_otp` from the panel on staging and check it reaches APPROVED
+- [ ] Then test OTP send and verify through the API with a test key and a live key
 
 ### Old token clean-up (call with Kamar)
 - Owner: Aakash + Kamar · Due: when Kamar sets the time · Priority: High
@@ -150,3 +159,4 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - 2026-11-21: updated with the production and staging deploys of 21 Nov; old draft items kept above with their owners and dates.
 - 2026-11-23: added "AI Brain for every kind of business, with booking" and "Show when customers report or block the WhatsApp number".
 - 2026-11-25: added "Team page in the customer app (missing)", found while setting up BM Academy & BM TechX.
+- 2026-12-14: added "Messaging API (OTP add-on): OTP template cannot be created from the panel", found while testing the OTP add-on on staging.

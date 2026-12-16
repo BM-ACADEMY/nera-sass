@@ -11,6 +11,8 @@ module.exports = defineModel('messaging_api_otps', {
   // sending | pending | verified | failed | expired | superseded
   status: { type: String, default: 'sending' },
   attempts: { type: Number, default: 0 },
+  // Made with a test key: nothing was sent. Test and live rows never verify each other.
+  test: { type: Boolean, default: false },
   expires_at: { type: Date },
   sent_at: { type: Date, default: Date.now },
   verified_at: { type: Date, default: null },

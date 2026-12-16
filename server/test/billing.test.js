@@ -968,4 +968,134 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     await assert.rejects(() => WalletLedger.find({}), (err) => err.name === 'TenantContextError');
     await assert.rejects(() => Subscriptions.find({}), (err) => err.name === 'TenantContextError');
   });
+  // ── Free trial (#526) ────────────────────────────────────
+  const DAY = 24 * 60 * 60 * 1000;
+  const startTrial = (staff, id, body = { note: 'Demo call trial' }) => request(app).post(`/api/admin/tenants/${id}/billing/trial`).set(bearer(staff)).send(body);
+  const fakeAiReplies = (tenantId, ws, n) => runAsTenant(tenantId, () => Messages.insertMany(Array.from({ length: n }, () => ({ conversation_id: ws.conversation.id, direction: 'outbound', is_ai: true, content: 'ai', msg_type: 'text', sent_at: new Date() }))));
+
+  await t.test('T1. Staff starts a 7-day Complete trial once: note required, audited, second time refused, permission needed', async () => {
+    const ws = await workspace(1);
+    const staff = await founder();
+    assert.strictEqual((await startTrial(staff, 1, {})).status, 400, 'a note is required');
+    const ops = await createUser({ tenant_id: null, is_platform_staff: true, staff_role: 'ops', email: 'ops@nera.test', name: 'Ops' });
+    assert.strictEqual((await startTrial(ops, 1)).status, 403);
+    assert.strictEqual((await startTrial(ws.owner, 1)).status, 403);
+    const before = Date.now();
+    const res = await startTrial(staff, 1);
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    const sub = res.body.subscription;
+    assert.strictEqual(sub.plan_code, 'complete');
+    assert.strictEqual(sub.trial, true);
+    assert.strictEqual(sub.ai_reply_cap, 50);
+    assert.strictEqual(sub.days_left, 7);
+    await runAsTenant(1, async () => {
+      assert.equal(await billing.subscriptions.extendDays({ days: 1 }), null);
+      await assert.rejects(billing.orders.buyExtra({ kind: 'seat' }), { code: 'TRIAL_EXTRAS_DISABLED' });
+    });
+    const length = new Date(sub.current_period_end) - new Date(sub.current_period_start);
+    assert.strictEqual(length, 7 * DAY, 'exactly 7 days');
+    assert.ok(new Date(sub.current_period_start).getTime() >= before);
+    assert.ok((await tenantOf(1)).trial_used_at, 'durable marker on the tenant');
+    assert.ok(await sys(() => AuditEvents.exists({ event: 'SUBSCRIPTION_TRIAL_STARTED', tenant_id: 1 })));
+    const again = await startTrial(staff, 1);
+    assert.strictEqual(again.status, 409);
+    assert.strictEqual(again.body.code, 'TRIAL_ALREADY_USED');
+    // Still refused after the trial row is gone (marker lives on the tenant).
+    await runAsTenant(1, () => Subscriptions.deleteMany({}));
+    assert.strictEqual((await startTrial(staff, 1)).body.code, 'TRIAL_ALREADY_USED');
+    const summary = await request(app).get('/api/billing/summary').set(bearer(ws.owner));
+    assert.strictEqual(summary.body.subscription, null);
+    const view = await request(app).get('/api/admin/tenants/1/billing').set(bearer(staff));
+    assert.ok(view.body.trial_used_at);
+  });
+
+  await t.test('T2. A workspace with a live paid plan cannot start a trial', async () => {
+    const { owner } = await workspace(1);
+    await subscribe(owner, 'desk');
+    const staff = await founder();
+    const res = await startTrial(staff, 1);
+    assert.strictEqual(res.status, 409);
+    assert.strictEqual(res.body.code, 'PLAN_ALREADY_ACTIVE');
+    assert.strictEqual((await tenantOf(1)).trial_used_at ?? null, null, 'a refused trial does not use up the trial');
+  });
+
+  await t.test('T3. Trial AI replies stop at 50 with a clear reason and the wallet is never charged', async () => {
+    const ws = await aiWorkspace(1);
+    await topUp(ws.owner, 1, 500);
+    const staff = await founder();
+    assert.strictEqual((await startTrial(staff, 1)).status, 200);
+    await fakeAiReplies(1, ws, 49);
+    const fiftieth = await aiReply(1, ws, 'hi');
+    assert.strictEqual(fiftieth.body.sent, true, JSON.stringify(fiftieth.body));
+    const summary = await request(app).get('/api/billing/summary').set(bearer(ws.owner));
+    assert.strictEqual(summary.body.ai.trial, true);
+    assert.strictEqual(summary.body.ai.allowance, 50);
+    assert.strictEqual(summary.body.ai.used, 50);
+    assert.strictEqual(summary.body.ai.allowed, false);
+    assert.match(summary.body.ai.reason, /free trial includes 50 AI replies/);
+    const fiftyFirst = await aiReply(1, ws, 'hello again');
+    assert.strictEqual(fiftyFirst.body.sent, false, '51st reply refused');
+    // The AI Brain path uses the same gate.
+    const gate = await runAsTenant(1, () => billing.aiAllowance.check({ id: 1 }));
+    assert.strictEqual(gate.allowed, false);
+    assert.strictEqual(gate.code, 'TRIAL_CAP_REACHED');
+    assert.strictEqual(gate.charge_paise, 0);
+    assert.strictEqual(await balance(1), 50000, 'the wallet was never charged');
+    assert.ok(!(await ledgerRows(1)).some((r) => r.reason === 'ai_overage'));
+  });
+
+  await t.test('Concurrent trial replies share the final slot and failed sends release it', async () => {
+    const ws = await aiWorkspace(1);
+    assert.strictEqual((await startTrial(await founder(), 1)).status, 200);
+    await fakeAiReplies(1, ws, 49);
+    await runAsTenant(1, async () => {
+      const gate = await billing.aiAllowance.check({ id: 1 });
+      const send = billing.aiAllowance.sendWithTrialLimit;
+      await assert.rejects(send(gate, async () => { throw new Error('offline'); }), /offline/);
+      const results = await Promise.allSettled([send(gate, async () => 1), send(gate, async () => 2)]);
+      assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+      assert.equal(results.find(r => r.status === 'rejected').reason.code, 'TRIAL_CAP_REACHED');
+    });
+  });
+
+  await t.test('T4. The trial ends by itself after 7 days and the workspace is back to no plan', async () => {
+    const ws = await aiWorkspace(1);
+    const staff = await founder();
+    assert.strictEqual((await startTrial(staff, 1)).status, 200);
+    const sub = await runAsTenant(1, () => Subscriptions.findOne({}).lean());
+    assert.strictEqual((await billing.orders.expireLapsed(new Date(sub.current_period_end.getTime() - 1000))).expired, 0, 'still running on day 7');
+    const result = await billing.orders.expireLapsed(new Date(sub.current_period_start.getTime() + 7 * DAY));
+    assert.strictEqual(result.expired, 1);
+    assert.strictEqual((await runAsTenant(1, () => Subscriptions.findOne({}).lean())).status, 'expired');
+    delete process.env.BILLING_REQUIRE_PLAN;
+    assert.equal((await runAsTenant(1, () => billing.aiAllowance.check({ ai_reply_quota_month: 500 }))).code, 'TRIAL_ENDED');
+    assert.strictEqual((await aiReply(1, ws, 'hi')).body.sent, false, 'an ended trial is no plan');
+    delete process.env.BILLING_REQUIRE_PLAN;
+  });
+
+  await t.test('T5. Paying for a plan during the trial replaces it: trial off, normal allowance, period from payment', async () => {
+    const ws = await aiWorkspace(1);
+    const staff = await founder();
+    assert.strictEqual((await startTrial(staff, 1)).status, 200);
+    await fakeAiReplies(1, ws, 50);
+    // A cheaper plan is not a downgrade from a trial, and nothing is credited.
+    const order = await request(app).post('/api/billing/orders').set(bearer(ws.owner)).send({ purpose: 'subscription', plan_code: 'desk' });
+    assert.strictEqual(order.status, 201, JSON.stringify(order.body));
+    assert.ok(!order.body.order.upgrade);
+    const before = Date.now();
+    const paid = await subscribe(ws.owner, 'complete');
+    const sub = paid.body.subscription;
+    assert.strictEqual(sub.trial, false);
+    assert.strictEqual(sub.ai_reply_cap, null);
+    assert.ok(new Date(sub.current_period_start).getTime() >= before, 'period starts from the payment');
+    assert.ok(new Date(sub.current_period_end) > new Date(Date.now() + 27 * DAY), 'a full month, not trial end + a month or less');
+    assert.ok(new Date(sub.current_period_end) < new Date(Date.now() + 32 * DAY));
+    const summary = await request(app).get('/api/billing/summary').set(bearer(ws.owner));
+    assert.strictEqual(summary.body.ai.trial, false);
+    assert.notStrictEqual(summary.body.ai.allowance, 50);
+    assert.strictEqual(summary.body.ai.allowed, true);
+    assert.strictEqual((await aiReply(1, ws, 'hi')).body.sent, true);
+    // A trial cannot be started again after paying.
+    assert.strictEqual((await startTrial(staff, 1)).body.code, 'TRIAL_ALREADY_USED');
+  });
 });

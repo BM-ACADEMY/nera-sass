@@ -1,61 +1,141 @@
-import { motion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { IconInbox, IconSpark, IconTag, IconBell } from '../components/Icons'
 
 const ease = [0.22, 1, 0.36, 1]
+const spring = { type: 'spring', stiffness: 260, damping: 28 }
 
+// Steps a counter while the element is on screen; pauses off screen.
+function useLoop(steps, ms) {
+  const ref = useRef(null)
+  const [step, setStep] = useState(0)
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { threshold: 0.35 })
+    if (ref.current) io.observe(ref.current)
+    return () => io.disconnect()
+  }, [])
+  useEffect(() => {
+    if (!on) return
+    const t = setTimeout(() => setStep((x) => (x + 1) % steps), Array.isArray(ms) ? ms[step] : ms)
+    return () => clearTimeout(t)
+  }, [on, step])
+  return [ref, step]
+}
+
+const PEOPLE = [
+  { i: 'RK', n: 'Rahul K', m: 'Price for 2BHK?', o: 'Arun', c: '#f97316' },
+  { i: 'MS', n: 'Meena S', m: 'Can I come at 5?', o: 'Divya', c: '#3b82f6' },
+  { i: 'JT', n: 'Joseph T', m: 'Thanks, received ✅', o: 'Arun', c: '#14b8a6' },
+  { i: 'FA', n: 'Fathima A', m: 'Is the sofa in stock?', o: 'Kavya', c: '#a855f7' },
+]
+
+// New chats land on top and the list slides down, like a real inbox.
 function InboxVisual() {
-  const rows = [
-    ['RK', 'Rahul K', 'Price for 2BHK?', 'Arun'],
-    ['MS', 'Meena S', 'Can I come at 5?', 'Divya'],
-    ['JT', 'Joseph T', 'Thanks, received ✅', 'Arun'],
-  ]
+  const [ref, s] = useLoop(4, 2200)
+  const order = [0, 1, 2, 3].map((k) => PEOPLE[(s + 4 - k) % 4]).slice(0, 3)
   return (
-    <div className="fv fv-inbox">
-      {rows.map(([i, n, m, o], k) => (
-        <motion.div key={n} className="fv-row" initial={{ opacity: 0, x: -16 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: 0.3 + k * 0.12, ease }}>
-          <span className="avatar sm">{i}</span>
-          <span className="fv-row-text"><strong>{n}</strong><small>{m}</small></span>
-          <span className="fv-owner">{o}</span>
-        </motion.div>
-      ))}
+    <div className="fv fv2 fv-inbox" ref={ref}>
+      <div className="fv-bar2"><b>Inbox</b><span className="fv-live"><i /> 3 agents online</span></div>
+      <div className="fv-list">
+        <AnimatePresence initial={false}>
+          {order.map((p, k) => (
+            <motion.div key={p.n} layout className={`fv-row ${k === 0 ? 'new' : ''}`} initial={{ opacity: 0, y: -24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={spring}>
+              <span className="avatar sm" style={{ background: p.c }}>{p.i}</span>
+              <span className="fv-row-text"><strong>{p.n}</strong><small>{p.m}</small></span>
+              {k === 0 ? <span className="fv-unread">1</span> : <span className="fv-owner">{p.o}</span>}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }
 
+const ANSWER = 'Yes! Free delivery in Salem on orders above ₹500 🚚'
+
+// Question in, AI drafts the answer word by word, agent taps send.
 function AIVisual() {
+  const [ref, s] = useLoop(5, [900, 1400, 1300, 900, 2400])
+  const words = ANSWER.split(' ')
   return (
-    <div className="fv fv-ai">
-      <div className="fv-q">Do you deliver to Saram?</div>
-      <motion.div className="fv-suggest" initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.45, ease }}>
-        <span className="bubble-ai"><IconSpark width={11} height={11} /> Suggested from FAQs</span>
-        Yes! Free delivery in Saram on orders above ₹500.
-      </motion.div>
+    <div className="fv fv2 fv-ai" ref={ref}>
+      <motion.div className="fv-q" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ease }}>Do you deliver to Salem?</motion.div>
+      <AnimatePresence mode="wait">
+        {s >= 1 && s <= 3 && (
+          <motion.div key="draft" className="fv-suggest" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8, scale: 0.97 }} transition={{ duration: 0.4, ease }}>
+            <span className="bubble-ai"><IconSpark width={11} height={11} /> {s === 1 ? 'Drafting from your FAQs…' : 'Suggested from FAQs'}</span>
+            <span className="fv-words">{words.map((w, k) => (
+              <motion.span key={k} initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} transition={{ delay: k * 0.07, duration: 0.3 }}>{w} </motion.span>
+            ))}</span>
+            <motion.span className={`fv-send ${s === 3 ? 'press' : ''}`} initial={{ opacity: 0 }} animate={{ opacity: s >= 2 ? 1 : 0 }}>Send ➤</motion.span>
+          </motion.div>
+        )}
+        {s === 4 && (
+          <motion.div key="sent" className="fv-sent" initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={spring}>
+            {ANSWER}<small>10:42 <b>✓✓</b></small>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
+const COLS = ['New', 'Contacted', 'Follow-up', 'Won']
+
+// One lead card walks across the board; column counts follow.
 function LeadVisual() {
-  const stages = [['New', 4], ['Contacted', 3], ['Follow-up', 2], ['Won', 1]]
+  const [ref, s] = useLoop(5, [1100, 1100, 1100, 1800, 600])
+  const at = Math.min(s, 3)
+  const base = [3, 2, 2, 1]
   return (
-    <div className="fv fv-leads">
-      {stages.map(([s, n], k) => (
-        <div key={s} className="fv-stage">
-          <small>{s}</small>
-          <motion.div className="fv-bar" initial={{ scaleY: 0 }} whileInView={{ scaleY: 1 }} viewport={{ once: true }} transition={{ delay: 0.3 + k * 0.1, duration: 0.7, ease }} style={{ height: `${n * 14 + 10}px` }} />
+    <div className="fv fv2 fv-board" ref={ref}>
+      {COLS.map((c, k) => (
+        <div key={c} className={`fv-col ${k === at && s < 4 ? 'hot' : ''} ${k === 3 ? 'won' : ''}`}>
+          <small>{c}<b>{base[k] + (k === at && s < 4 ? 1 : 0)}</b></small>
+          <span className="fv-ghost" /><span className="fv-ghost short" />
+          {k === at && s < 4 && (
+            <motion.div layoutId="fv-lead" className="fv-card" transition={spring}>
+              <span className="avatar xs" style={{ background: '#f97316' }}>RK</span>
+              <span><b>Rahul K</b><small>2BHK · ₹48L</small></span>
+              {k === 3 && <motion.em initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 14 }}>🎉</motion.em>}
+            </motion.div>
+          )}
         </div>
       ))}
     </div>
   )
 }
 
+const FILLS = [['Aakash', 'Sat 14 Dec', '6:00 PM'], ['Priya', 'Mon 16 Dec', '11:30 AM']]
+
+// Template goes In review → Approved, then variables fill in and it sends.
 function TemplateVisual() {
+  const [ref, s] = useLoop(6, [1000, 1100, 1300, 1300, 1300, 900])
+  const f = FILLS[s >= 4 ? 1 : 0]
+  const filled = s >= 2
+  const v = (k) => (
+    <AnimatePresence mode="wait">
+      <motion.span key={filled ? f[k] : `v${k}`} className={`fv-var ${filled ? 'on' : ''}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, delay: k * 0.08 }}>
+        {filled ? f[k] : `{{${k + 1}}}`}
+      </motion.span>
+    </AnimatePresence>
+  )
   return (
-    <div className="fv fv-tpl">
+    <div className="fv fv2 fv-tpl" ref={ref}>
       <div className="fv-tpl-head">
         <code>appointment_reminder</code>
-        <motion.span className="pill pill-green" initial={{ scale: 0 }} whileInView={{ scale: 1 }} viewport={{ once: true }} transition={{ delay: 0.5, type: 'spring', stiffness: 400, damping: 15 }}>Approved</motion.span>
+        <AnimatePresence mode="wait">
+          <motion.span key={s >= 1 ? 'a' : 'r'} className={`pill ${s >= 1 ? 'pill-green' : 'pill-wait'}`} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={{ type: 'spring', stiffness: 420, damping: 18 }}>
+            {s >= 1 ? '✓ Approved' : 'In review'}
+          </motion.span>
+        </AnimatePresence>
       </div>
-      <p>Hi {'{{1}}'}, a reminder of your visit on {'{{2}}'} at {'{{3}}'}. Reply STOP to opt out.</p>
+      <p>Hi {v(0)}, a reminder of your visit on {v(1)} at {v(2)}. Reply STOP to opt out.</p>
+      <div className="fv-sendrow">
+        <div className="fv-prog"><motion.i animate={{ scaleX: s >= 3 ? 1 : 0 }} transition={{ duration: s >= 3 ? 0.9 : 0.2, ease }} /></div>
+        <span>{s >= 3 ? <><b>{s >= 4 ? 2 : 1}</b> sent today ✓✓</> : 'Ready to send'}</span>
+      </div>
     </div>
   )
 }
@@ -85,13 +165,12 @@ export default function Features() {
           {FEATURES.map(({ icon: Icon, title, text, visual: Visual }, i) => (
             <motion.article
               key={title}
-              className="feature-card"
+              className={`feature-card fc-${i}`}
               onPointerMove={spotlight}
               initial={{ opacity: 0, y: 60 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.25 }}
               transition={{ duration: 0.8, delay: (i % 2) * 0.12, ease }}
-              whileHover={{ y: -6 }}
             >
               <Visual />
               <div className="feature-body">

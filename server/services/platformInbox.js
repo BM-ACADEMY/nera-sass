@@ -48,6 +48,8 @@ class InboxError extends Error {
   }
 }
 
+const { describeInbound } = require('./waInboundText');
+
 const digits = (value) => String(value || '').replace(/\D/g, '');
 const windowOpen = (contact, now = Date.now()) => Boolean(contact?.last_inbound_at) && now - new Date(contact.last_inbound_at).getTime() < WINDOW_MS;
 
@@ -69,7 +71,9 @@ function messageText(msg) {
     case 'button': return msg.button?.text || '[Button reply]';
     case 'interactive': return msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || '[Reply]';
     case 'reaction': return msg.reaction?.emoji ? `Reacted ${msg.reaction.emoji}` : '[Reaction]';
-    default: return `[${msg.type || 'message'}]`;
+    // Meta does not pass these on (poll, view-once, event, edited message...):
+    // a readable note, never "[unsupported]".
+    default: return describeInbound(msg).text;
   }
 }
 

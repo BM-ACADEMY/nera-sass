@@ -1,7 +1,7 @@
 /**
  * Getnera API authentication: an API key instead of a login.
  *
- *   Authorization: Bearer gnr_live_…   (or X-API-Key: gnr_live_…)
+ *   Authorization: Bearer gnr_live_…   (or X-API-Key: gnr_live_…; test keys: gnr_test_…)
  *
  * Every request:
  *   1. finds the key by its hash and refuses a missing, unknown or revoked
@@ -50,7 +50,7 @@ async function apiKeyAuth(req, res, next) {
   }
 
   apiKeys.touch(row);
-  req.apiKey = { id: row.id, name: row.name, tenant_id: row.tenant_id, rate_limit_per_minute: quota.limit };
+  req.apiKey = { id: row.id, name: row.name, type: apiKeys.keyTypeOf(row), tenant_id: row.tenant_id, rate_limit_per_minute: quota.limit };
   req.tenant = lifecycle.tenant;
   req.lifecycle = lifecycle;
   return runAsTenant(row.tenant_id, next, { apiKeyId: row.id });

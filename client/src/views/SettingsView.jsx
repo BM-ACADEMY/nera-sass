@@ -93,7 +93,7 @@ export const SettingsView = () => {
 
   const props = { tenantInfo, brand, me, onSaved: load };
   // A section this person may not open (for example Activity for an agent).
-  if (section && !settingsSections(tenantInfo?.permissions).some((s) => s.key === section)) return <Navigate to="/settings" replace />;
+  if (section && !settingsSections(tenantInfo?.permissions, tenantInfo?.tenant?.workspace_type === 'api_only').some((s) => s.key === section)) return <Navigate to="/settings" replace />;
   if (section) {
     return (
       <div className="p-4 md:p-8">
@@ -141,7 +141,7 @@ export const SettingsView = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {settingsSections(tenantInfo?.permissions).map((s) => (
+        {settingsSections(tenantInfo?.permissions, tenantInfo?.tenant?.workspace_type === 'api_only').map((s) => (
           <button
             key={s.key}
             type="button"

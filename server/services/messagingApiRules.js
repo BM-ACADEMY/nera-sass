@@ -97,6 +97,26 @@ function resendWait(lastSentAt, now = new Date()) {
   return left > 0 ? left : 0;
 }
 
+// Plain-words reasons for the delivery log (the code is kept next to the words).
+const REASON_TEXT = {
+  RECIPIENT_OPTED_OUT: 'The number asked us to stop (STOP). Nothing was sent.',
+  DAILY_LIMIT: 'This number reached its daily limit.',
+  RESEND_TOO_SOON: 'A code was sent to this number less than 30 seconds ago.',
+  COUNTRY_NOT_ALLOWED: 'Only Indian numbers are allowed for now.',
+  TEMPLATE_NOT_FOUND: 'No approved template with that name for the sending number.',
+  TEMPLATE_NOT_APPROVED: 'The template is not approved by Meta yet.',
+  TEMPLATE_NOT_ALLOWED: 'The template category is not allowed for this kind of message.',
+  INVALID_TEMPLATE: 'The template name is not valid.',
+  INVALID_PARAMETERS: 'The template parameters are not valid.',
+  SEND_BLOCKED: 'This workspace cannot send messages right now.',
+  WHATSAPP_NOT_CONNECTED: 'No connected WhatsApp number matches the approved sending numbers.',
+  WHATSAPP_NOT_VERIFIED: 'The sending number is not verified yet.',
+  SEND_FAILED: 'WhatsApp could not deliver the message.',
+  DELIVERY_FAILED: 'WhatsApp accepted the message but could not deliver it (for example the number is not on WhatsApp).',
+  ERROR: 'The send failed.',
+};
+const reasonText = (code) => (code ? (REASON_TEXT[code] || 'The send was refused.') : null);
+
 /** Start of the current India day (UTC+5:30), as a Date. */
 function startOfIndiaDay(now = new Date()) {
   const offset = 330 * 60 * 1000;
@@ -105,7 +125,40 @@ function startOfIndiaDay(now = new Date()) {
   return new Date(local.getTime() - offset);
 }
 
+
+// Messaging API plans: messages a month (OTPs and notifications together).
+// Customers pay Meta directly for each message; Getnera adds no markup.
+const API_PLANS = Object.freeze({
+  starter: Object.freeze({ code: 'starter', name: 'Starter', price_inr: 299, messages_month: 10000 }),
+  growth: Object.freeze({ code: 'growth', name: 'Growth', price_inr: 799, messages_month: 30000 }),
+  scale: Object.freeze({ code: 'scale', name: 'Scale', price_inr: 1999, messages_month: 100000 }),
+});
+// OTPs a month included with the main Getnera plan (plans.code).
+const INCLUDED_OTPS = Object.freeze({ desk: 0, whatsapp: 1000, complete: 5000 });
+
+// India-time month (YYYY-MM) that the monthly usage counts.
+const indiaMonth = (now = new Date()) => indiaDay(now).slice(0, 7);
+
+/** What a workspace has used this month against its plans (pure). */
+function usageSummary({ row, month, apiPlanCode = null, basePlanCode = null }) {
+  const n = (v) => Math.max(0, Number(v) || 0);
+  const otp = n(row?.otp);
+  const notification = n(row?.notification);
+  const plan = API_PLANS[apiPlanCode] || null;
+  const includedOtps = Object.prototype.hasOwnProperty.call(INCLUDED_OTPS, basePlanCode) ? INCLUDED_OTPS[basePlanCode] : 0;
+  const total = otp + notification;
+  return {
+    month,
+    used: { otp, notification, total },
+    plan: plan ? { code: plan.code, name: plan.name, price_inr: plan.price_inr, messages_month: plan.messages_month } : null,
+    messages_left: plan ? Math.max(0, plan.messages_month - total) : null,
+    included_otps: includedOtps,
+    included_otps_left: Math.max(0, includedOtps - otp),
+  };
+}
+
 module.exports = {
+  API_PLANS, INCLUDED_OTPS, indiaMonth, usageSummary,
   OTP_DIGITS, OTP_TTL_SECONDS, OTP_MAX_ATTEMPTS, OTP_RESEND_SECONDS, OTP_DAILY_LIMIT_PER_NUMBER, NOTIFICATION_DAILY_LIMIT_PER_NUMBER,
-  ApiError, normalisePhone, phoneKey, allowedCountryCodes, countryAllowed, indiaDay, maskPhone, generateCode, hashCode, codesMatch, templateAllowed, cleanParameters, checkVerify, resendWait, startOfIndiaDay,
+  ApiError, normalisePhone, phoneKey, allowedCountryCodes, countryAllowed, indiaDay, maskPhone, generateCode, hashCode, codesMatch, templateAllowed, cleanParameters, checkVerify, resendWait, startOfIndiaDay, reasonText,
 };

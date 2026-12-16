@@ -1,7 +1,10 @@
+import './offers.css'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { IconCheck } from '../components/Icons'
 
+const titles = { whatsapp: 'AI WhatsApp', complete: 'Nera Complete', desk: 'Nera Desk' }
+const approved = { whatsapp: 1999, complete: 3999, desk: 799 }
 const ease = [0.22, 1, 0.36, 1]
 const API = 'https://api.getnera.in/api/public/plans'
 
@@ -11,13 +14,11 @@ const API = 'https://api.getnera.in/api/public/plans'
 const FALLBACK = [
   { code: 'desk', name: 'Desk', description: 'Inbox and lead desk for one person.', price_inr: 799, gst_rate_percent: 18, billing_cycle: 'monthly', features: ['Shared inbox', 'Leads and follow-ups', '200 AI replies a month'] },
   { code: 'whatsapp', name: 'WhatsApp', description: 'WhatsApp campaigns, templates and the AI Brain.', price_inr: 1999, gst_rate_percent: 18, billing_cycle: 'monthly', features: ['Everything in Desk', 'WhatsApp campaigns and templates', 'AI Brain', '1,000 AI replies a month', '2 seats'] },
-  { code: 'complete', name: 'Complete', description: 'The whole platform for a growing team.', price_inr: 3999, gst_rate_percent: 18, billing_cycle: 'monthly', features: ['Everything in WhatsApp', '3,000 AI replies a month', '5 seats', '2 WhatsApp numbers', 'Reports and calendar'] },
+  { code: 'complete', name: 'Complete', description: 'The whole platform for a growing team.', price_inr: 3999, gst_rate_percent: 18, billing_cycle: 'monthly', features: ['Everything in WhatsApp', '3,000 AI replies a month', '5 seats', '2 WhatsApp numbers', 'Reports'] },
 ]
 
-const inr = (n) => `₹${Number(n).toLocaleString('en-IN')}`
-const cycle = (c) => (c === 'yearly' ? 'year' : 'month')
 
-export default function Pricing() {
+export default function Pricing({ onPlan }) {
   const [plans, setPlans] = useState(FALLBACK)
 
   useEffect(() => {
@@ -29,40 +30,37 @@ export default function Pricing() {
     return () => { alive = false }
   }, [])
 
-  // The middle plan is highlighted when there are three.
-  const featured = plans.length === 3 ? 1 : -1
+  const showOffer = Object.entries(approved).every(([code, price]) => plans.some(p => p.code === code && p.price_inr === price && p.billing_cycle === 'monthly'))
 
   return (
     <section id="pricing" className="pricing">
       <div className="wrap">
-        <motion.div className="section-head" initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.5 }} transition={{ duration: 0.8, ease }}>
+        <motion.div className="section-head" initial={false} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.5 }} transition={{ duration: 0.8, ease }}>
           <p className="eyebrow"><span className="dot" /> Pricing</p>
-          <h2>Simple plans, <em>billed monthly</em>.</h2>
-          <p className="pricing-sub">Prices are per workspace and exclude GST. WhatsApp message charges are billed by Meta directly, with no markup from us.</p>
+          <h2>Try Nera free for <em>7 days.</em> No card needed.</h2>
+          <p className="pricing-sub">Get Complete features with 50 AI replies for the entire trial. Your trial ends automatically.</p>
         </motion.div>
         <div className="price-grid">
           {plans.map((p, i) => (
             <motion.article
               key={p.code}
-              className={`price-card${i === featured ? ' price-featured' : ''}`}
-              initial={{ opacity: 0, y: 50 }}
+              className={`price-card${p.code === 'whatsapp' ? ' price-featured' : ''}`}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.25 }}
               transition={{ duration: 0.8, delay: i * 0.1, ease }}
             >
-              {i === featured && <span className="price-badge">Most popular</span>}
-              <h3>{p.name}</h3>
+              {p.code === 'whatsapp' && <span className="price-badge">{showOffer ? 'Launch offer' : 'Most popular'}</span>}
+              <div className="plan-terms"><h3>{titles[p.code] || p.name}</h3> <strong>Rs {Number(p.price_inr).toLocaleString('en-IN')}</strong> plus GST per {p.billing_cycle === 'yearly' ? 'year' : 'month'}.</div>
               <p className="price-desc">{p.description}</p>
-              <p className="price-amount">
-                <strong>{inr(p.price_inr)}</strong>
-                <span>/ {cycle(p.billing_cycle)} + {p.gst_rate_percent ?? 18}% GST</span>
-              </p>
+              {showOffer && p.code === 'whatsapp' && <p className="launch-terms">Launch prices, first 50 customers, 6 months prepaid: WhatsApp Rs 1,499 a month plus GST.</p>}
+              {p.code === 'complete' && <p className="plan-discount">Save 5% when you prepay for 3 months or 10% for 6 months.</p>}
               <ul className="price-features">
-                {(p.features || []).map((f) => (
+                {(p.features || []).filter(f => !/calendar/i.test(f)).map((f) => (
                   <li key={f}><IconCheck width={16} height={16} /> {f}</li>
                 ))}
               </ul>
-              <a className={`btn ${i === featured ? 'btn-primary' : 'btn-ghost'}`} href="#contact">Request a demo</a>
+              <a className={`btn ${p.code === 'whatsapp' ? 'btn-primary' : 'btn-ghost'}`} href="#contact" onClick={() => onPlan('general')}>Join the waitlist</a>
             </motion.article>
           ))}
         </div>

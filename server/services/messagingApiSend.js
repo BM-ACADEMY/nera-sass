@@ -17,7 +17,14 @@
  *      not depend on the delivery log. A send Meta refused is given back.
  * The rules themselves are in messagingApiRules.js (pure, tested). A code is
  * stored only as a hash and is never logged or returned.
+ *
+ * Test keys (gnr_test_): checks 1-5 run the same, but Meta is never called,
+ * monthly usage and per-number limits are never counted, and code rows and log
+ * rows carry test: true. A test code is returned in the answer (nothing was
+ * sent, so there is no other way to see it). Test and live rows never verify
+ * each other.
  */
+const crypto = require('crypto');
 const axios = require('axios');
 const { Clients, MetaWhatsappTemplates, MessagingApiMessages, MessagingApiOtps, MessagingApiNumberLimits } = require('../models');
 const { runAsSystem } = require('./tenantContext');
@@ -26,6 +33,8 @@ const tenantSender = require('./tenantSender');
 const consent = require('./consent');
 const gate = require('./messagingApiGate');
 const rules = require('./messagingApiRules');
+const usage = require('./messagingApiUsage');
+const usageAlerts = require('./messagingApiAlerts');
 
 const { ApiError } = rules;
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
@@ -92,17 +101,45 @@ async function claimSend({ type, key, now, dailyLimit, gapSeconds = 0 }) {
     const wait = rules.resendWait(row?.last_sent_at, now) || 1;
     throw new ApiError(429, 'RESEND_TOO_SOON', `Wait ${wait} seconds before sending another code to this number.`, { retry_after_seconds: wait });
   }
-  return () => MessagingApiNumberLimits.updateOne(
-    { type, phone_key: key, day, last_sent_at: now, count: { $gt: 0 } },
-    { $inc: { count: -1 }, $set: { last_sent_at: before.last_sent_at ?? null } },
-  );
+  const giveBackUsage = await usage.count(type, now);
+  return async () => {
+    await giveBackUsage();
+    await MessagingApiNumberLimits.updateOne(
+      { type, phone_key: key, day, last_sent_at: now, count: { $gt: 0 } },
+      { $inc: { count: -1 }, $set: { last_sent_at: before.last_sent_at ?? null } },
+    );
+  };
 }
 
-async function logSend({ apiKeyId, type, template, digits, status, reason = null, waMsgId = null }) {
+const isTestKey = (apiKey) => apiKey?.type === 'test';
+
+async function logSend({ apiKeyId, type, template, digits, status, reason = null, detail = null, waMsgId = null, test = false }) {
   await MessagingApiMessages.create([{
-    api_key_id: apiKeyId, type, template, phone_key: rules.phoneKey(digits), phone_masked: rules.maskPhone(digits), status, reason, wa_msg_id: waMsgId,
+    api_key_id: apiKeyId, type, template, phone_key: rules.phoneKey(digits), phone_masked: rules.maskPhone(digits), status, reason, detail, wa_msg_id: waMsgId, test,
   }]).catch((error) => console.error('[messaging-api] log not written:', error.message));
 }
+
+/** What went wrong, short and safe to show: Meta's error number only, never its text. */
+const detailOf = (error) => (error.extra?.meta_code ? `WhatsApp error ${error.extra.meta_code}` : null);
+
+/**
+ * Every send that does not go out leaves a log row with its reason, also when
+ * it is refused before Meta is called (limit, STOP, template, country, switch).
+ * Failures already logged by the send itself carry `logged`. Bad requests with
+ * no usable number cannot be logged (nothing to mask) and are not.
+ */
+const withRefusalLog = (type, fn) => async (args) => {
+  try {
+    return await fn(args);
+  } catch (error) {
+    if (error instanceof ApiError && !error.logged) {
+      const digits = rules.normalisePhone(args.body?.to);
+      const template = typeof args.body?.template === 'string' ? args.body.template.trim().slice(0, 100) : null;
+      if (digits) await logSend({ apiKeyId: args.apiKey.id, type, template, digits, status: 'refused', reason: error.code, detail: detailOf(error), test: isTestKey(args.apiKey) });
+    }
+    throw error;
+  }
+};
 
 async function postTemplate(sender, digits, template, components) {
   try {
@@ -131,10 +168,11 @@ async function sendOtp({ tenant, apiKey, body, now = new Date() }) {
   requireAllowedCountry(digits);
   const template = await templateRow(sender, body?.template, body?.language, 'otp');
   const key = rules.phoneKey(digits);
+  if (isTestKey(apiKey)) return sendTestOtp({ tenant, apiKey, digits, key, template, now });
   const giveBack = await claimSend({ type: 'otp', key, now, dailyLimit: rules.OTP_DAILY_LIMIT_PER_NUMBER, gapSeconds: rules.OTP_RESEND_SECONDS });
 
   const code = rules.generateCode();
-  const [row] = await MessagingApiOtps.create([{ api_key_id: apiKey.id, phone_key: key, code_hash: 'pending', status: 'sending', expires_at: new Date(now.getTime() + rules.OTP_TTL_SECONDS * 1000), sent_at: now }]);
+  const [row] = await MessagingApiOtps.create([{ api_key_id: apiKey.id, phone_key: key, code_hash: 'pending', status: 'sending', test: false, expires_at: new Date(now.getTime() + rules.OTP_TTL_SECONDS * 1000), sent_at: now }]);
   await MessagingApiOtps.updateOne({ id: row.id }, { $set: { code_hash: rules.hashCode({ tenantId: tenant.id, requestId: row.id, digits, code }) } });
   try {
     const waMsgId = await postTemplate(sender, digits, template, [
@@ -142,20 +180,35 @@ async function sendOtp({ tenant, apiKey, body, now = new Date() }) {
       { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
     ]);
     // A newer code replaces any older pending one for this number.
-    await MessagingApiOtps.updateMany({ phone_key: key, status: 'pending', id: { $ne: row.id } }, { $set: { status: 'superseded' } });
+    await MessagingApiOtps.updateMany({ phone_key: key, status: 'pending', test: { $ne: true }, id: { $ne: row.id } }, { $set: { status: 'superseded' } });
     await MessagingApiOtps.updateOne({ id: row.id }, { $set: { status: 'pending' } });
     await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'sent', waMsgId });
+    usageAlerts.afterSend(tenant.id); // not awaited: never slows or fails the send
   } catch (error) {
     await MessagingApiOtps.updateOne({ id: row.id }, { $set: { status: 'failed', code_hash: '' } });
     if (error.refused) await giveBack();
-    await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR' });
+    await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR', detail: detailOf(error) });
+    error.logged = true;
     throw error;
   }
   return { request_id: row.id, expires_in_seconds: rules.OTP_TTL_SECONDS, resend_after_seconds: rules.OTP_RESEND_SECONDS };
 }
 
+/**
+ * A code for a test key: stored like a live one (hash, expiry, tries) but marked
+ * test, nothing sent, no usage or per-number limit counted. The code is returned.
+ */
+async function sendTestOtp({ tenant, apiKey, digits, key, template, now }) {
+  const code = rules.generateCode();
+  const [row] = await MessagingApiOtps.create([{ api_key_id: apiKey.id, phone_key: key, code_hash: 'pending', status: 'sending', test: true, expires_at: new Date(now.getTime() + rules.OTP_TTL_SECONDS * 1000), sent_at: now }]);
+  await MessagingApiOtps.updateOne({ id: row.id }, { $set: { code_hash: rules.hashCode({ tenantId: tenant.id, requestId: row.id, digits, code }), status: 'pending' } });
+  await MessagingApiOtps.updateMany({ phone_key: key, status: 'pending', test: true, id: { $ne: row.id } }, { $set: { status: 'superseded' } });
+  await logSend({ apiKeyId: apiKey.id, type: 'otp', template: template.name, digits, status: 'sent', test: true });
+  return { request_id: row.id, expires_in_seconds: rules.OTP_TTL_SECONDS, resend_after_seconds: rules.OTP_RESEND_SECONDS, test: true, code };
+}
+
 /** POST /api/v1/otp/verify { request_id, to, code } */
-async function verifyOtp({ tenant, body, now = new Date() }) {
+async function verifyOtp({ tenant, apiKey, body, now = new Date() }) {
   const digits = rules.normalisePhone(body?.to);
   const requestId = Number(body?.request_id);
   const code = typeof body?.code === 'string' ? body.code.trim() : '';
@@ -163,7 +216,7 @@ async function verifyOtp({ tenant, body, now = new Date() }) {
     throw new ApiError(400, 'INVALID_REQUEST', `Send request_id, to and a ${rules.OTP_DIGITS}-digit code.`);
   }
   requireAllowedCountry(digits);
-  const row = await MessagingApiOtps.findOne({ id: requestId, phone_key: rules.phoneKey(digits) }, { _id: 0 }).lean();
+  const row = await MessagingApiOtps.findOne({ id: requestId, phone_key: rules.phoneKey(digits), test: isTestKey(apiKey) ? true : { $ne: true } }, { _id: 0 }).lean();
   const check = rules.checkVerify(row, now);
   if (!check.ok) {
     if (check.expire) await MessagingApiOtps.updateOne({ id: requestId, status: 'pending' }, { $set: { status: 'expired', code_hash: '' } });
@@ -179,7 +232,7 @@ async function verifyOtp({ tenant, body, now = new Date() }) {
   if (!tried) throw new ApiError(429, 'OTP_TOO_MANY_ATTEMPTS', 'Too many wrong tries. Request a new code.');
   if (rules.codesMatch(tried.code_hash, rules.hashCode({ tenantId: tenant.id, requestId, digits, code }))) {
     const done = await MessagingApiOtps.updateOne({ id: requestId, status: 'pending' }, { $set: { status: 'verified', verified_at: now, code_hash: '' } });
-    if ((done.modifiedCount ?? done.nModified ?? 0) === 1) return { verified: true };
+    if ((done.modifiedCount ?? done.nModified ?? 0) === 1) return isTestKey(apiKey) ? { verified: true, test: true } : { verified: true };
     throw new ApiError(404, 'OTP_NOT_FOUND', 'No pending code for this request.');
   }
   const left = Math.max(0, rules.OTP_MAX_ATTEMPTS - tried.attempts);
@@ -200,19 +253,27 @@ async function sendNotification({ tenant, apiKey, body, now = new Date() }) {
 
   const record = await consent.getConsent({ phone: digits });
   if (record && record.status === 'opted_out') {
-    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'refused', reason: 'RECIPIENT_OPTED_OUT' });
-    throw new ApiError(403, 'RECIPIENT_OPTED_OUT', 'This number asked us to stop. Nothing was sent.');
+    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'refused', reason: 'RECIPIENT_OPTED_OUT', test: isTestKey(apiKey) });
+    const stopped = new ApiError(403, 'RECIPIENT_OPTED_OUT', 'This number asked us to stop. Nothing was sent.');
+    stopped.logged = true;
+    throw stopped;
+  }
+  if (isTestKey(apiKey)) {
+    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'sent', test: true });
+    return { status: 'accepted', message_id: `test_${crypto.randomBytes(12).toString('hex')}`, test: true };
   }
   const giveBack = await claimSend({ type: 'notification', key, now, dailyLimit: rules.NOTIFICATION_DAILY_LIMIT_PER_NUMBER });
   try {
     const waMsgId = await postTemplate(sender, digits, template, parameters.length ? [{ type: 'body', parameters: parameters.map((text) => ({ type: 'text', text })) }] : []);
     await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'sent', waMsgId });
+    usageAlerts.afterSend(tenant.id); // not awaited: never slows or fails the send
     return { status: 'sent', message_id: waMsgId };
   } catch (error) {
     if (error.refused) await giveBack();
-    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR' });
+    await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'failed', reason: error.code || 'ERROR', detail: detailOf(error) });
+    error.logged = true;
     throw error;
   }
 }
 
-module.exports = { sendOtp, verifyOtp, sendNotification, senderFor };
+module.exports = { sendOtp: withRefusalLog('otp', sendOtp), verifyOtp, sendNotification: withRefusalLog('notification', sendNotification), senderFor };

@@ -162,7 +162,10 @@ app.post('/api/internal/send-reply', internalAuth, sendRoute('send-reply', async
     await aiAllowance.notifyBlocked(gate);
     throw new SendError(402, gate.reason, gate.code || 'AI_ALLOWANCE_USED');
   }
-  const result = await sendToLead(req, req.body?.lead_id, message, () => ({ type: 'text', text: { body: message } }));
+  const result = await aiAllowance.sendWithTrialLimit(gate, () => sendToLead(req, req.body?.lead_id, message, () => ({ type: 'text', text: { body: message } }))).catch((err) => {
+    if (['TRIAL_CAP_REACHED', 'TRIAL_ENDED', 'PLAN_CHANGED'].includes(err.code)) throw new SendError(402, err.message, err.code);
+    throw err;
+  });
   aiLatency.replied(req.body?.lead_id);
   await aiAllowance.settle(gate, { referenceType: 'message', referenceId: result.message_id });
   return result;

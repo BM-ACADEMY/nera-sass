@@ -9,14 +9,17 @@
  * is approved and outside customers are let in on purpose.
  *
  * Stored on the tenant as `messaging_api`:
- *   { enabled, approved_phone_number_ids: [...], changed_at, changed_by }
+ *   { enabled, approved_phone_number_ids: [...], api_plan, changed_at, changed_by }
+ * api_plan is starter | growth | scale (messagingApiRules.API_PLANS) or null.
  */
 const MAX_NUMBERS = 20;
+const API_PLAN_CODES = ['starter', 'growth', 'scale'];
+const cleanPlan = (value) => (API_PLAN_CODES.includes(value) ? value : null);
 
 function settingsOf(tenant) {
   const raw = tenant && tenant.messaging_api;
   const ids = raw && Array.isArray(raw.approved_phone_number_ids) ? raw.approved_phone_number_ids.map(String) : [];
-  return { enabled: Boolean(raw && raw.enabled === true), approved_phone_number_ids: ids };
+  return { enabled: Boolean(raw && raw.enabled === true), approved_phone_number_ids: ids, api_plan: cleanPlan(raw && raw.api_plan) };
 }
 
 const isEnabled = (tenant) => settingsOf(tenant).enabled;
@@ -47,7 +50,7 @@ function sanitizeSettings(input) {
     if (/^\d{5,30}$/.test(id) && !seen.has(id)) { seen.add(id); ids.push(id); }
     if (ids.length >= MAX_NUMBERS) break;
   }
-  return { enabled: input.enabled === true, approved_phone_number_ids: ids };
+  return { enabled: input.enabled === true, approved_phone_number_ids: ids, api_plan: cleanPlan(input.api_plan) };
 }
 
 /** Express middleware for /api/v1 routes after the key check (req.tenant is set). */

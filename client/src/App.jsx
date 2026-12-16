@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import { Building2, Globe, Mail, Phone, MapPin, FileText, ShieldCheck, ArrowRight, Lock } from 'lucide-react';
 import { STYLE } from './constants/theme.js';
 import { PrivacyPolicy } from './views/PrivacyPolicy.jsx';
 import { TermsAndConditions } from './views/TermsAndConditions.jsx';
+import { DataDeletion } from './views/DataDeletion.jsx';
 import AppSidebar, { SECTIONS as MENU } from './components/layout/AppSidebar.jsx';
 import { mySections, hasSection, homePath } from './views/settings/teamPolicy.js';
 import { Card } from '@/components/ui/card';
@@ -28,10 +29,17 @@ import { SettingsView } from './views/SettingsView.jsx';
 import TeamPage from './views/team/TeamPage.jsx';
 import BillingPage from './views/billing/BillingPage.jsx';
 import SessionsPage from './views/account/SessionsPage.jsx';
+import ApiKeysPage from './views/developer/ApiKeysPage.jsx';
+import DeliveryLogPage from './views/developer/DeliveryLogPage.jsx';
+import UsagePlanPage from './views/developer/UsagePlanPage.jsx';
+import ApiDocsPage from './views/developer/ApiDocsPage.jsx';
 import { LoginScreen } from './views/auth/LoginScreen.jsx';
 import { SetPasswordPage } from './views/auth/SetPasswordPage.jsx';
 import { ChangePasswordRequired } from './views/auth/ChangePasswordRequired.jsx';
 import { api } from './services/api.js';
+import { isApiOnly, hiddenForWorkspace } from './views/developer/workspaceTypePolicy.js';
+import { ApiOnlyContext } from './views/developer/ApiOnlyContext.js';
+import ApiOnlyDashboard from './views/developer/ApiOnlyDashboard.jsx';
 
 
 
@@ -78,8 +86,37 @@ function SectionRoute({ user, section, children, sendHome = false }) {
   return sendHome ? <Navigate to={home} replace /> : <NoAccess home={home} />;
 }
 
+// API-only workspaces (Messaging API customers): a sidebar page their menu
+// hides sends them to the dashboard. Everyone else: nothing changes. Someone
+// without the Dashboard section goes to Templates or Settings instead, so the
+// dashboard's own "send home" redirect cannot loop back here.
+function WorkspaceTypeGuard({ apiOnly, user, children }) {
+  const location = useLocation();
+  if (hiddenForWorkspace(location.pathname, MENU, apiOnly)) {
+    const sections = mySections(user);
+    const home = hasSection(sections, 'dashboard') ? '/dashboard' : hasSection(sections, 'templates') ? '/templates' : '/settings';
+    return <Navigate to={home} replace />;
+  }
+  return children;
+}
+
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
+  const [workspace, setWorkspace] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    api.getTenant()
+      .then((data) => {
+        if (!['full', 'api_only'].includes(data?.tenant?.workspace_type)) {
+          throw new Error('Missing workspace type');
+        }
+        if (active) setWorkspace(data);
+      })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
 
   // Keep the displayed name and role in step with the server (display only;
   // the server checks the role on every request).
@@ -87,6 +124,24 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
     api.getMe().then(syncCurrentUser).catch(() => {});
   }, []);
 
+  // Mount navigation and routes together from the same tenant response.
+  if (!workspace) {
+    return (
+      <div className="flex h-svh items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
+        {failed ? (
+          <>
+            Could not load your workspace.
+            <button className="text-primary underline" onClick={() => {
+              setFailed(false);
+              setAttempt((value) => value + 1);
+            }}>Retry</button>
+            <button onClick={logout}>Sign out</button>
+          </>
+        ) : 'Loading workspace...'}
+      </div>
+    );
+  }
+  const apiOnly = isApiOnly(workspace);
   const handleLeadClick = (lead) => {
     navigate('/inbox', { state: { leadId: lead.id } });
   };
@@ -95,16 +150,19 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       <style>{STYLE}</style>
       <Toaster position="top-right" containerStyle={{ zIndex: 999999 }} toastOptions={{ style: { background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155' } }} />
       {/* Same shell as the admin panel: shadcn sidebar + inset with a sticky top bar. */}
+      <ApiOnlyContext.Provider value={apiOnly}>
       <SidebarProvider className="h-svh overflow-hidden">
-        <AppSidebar onLogout={logout} />
+        <AppSidebar workspace={workspace} onLogout={logout} />
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
           <div className="min-h-0 flex-1 overflow-y-auto bg-background">
+            <WorkspaceTypeGuard apiOnly={apiOnly} user={user}>
             <Routes>
               {/* Only the pages in the sidebar (and Settings and Billing in the profile menu).
                   Any other address, typed or old, goes to the dashboard. */}
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome><Dashboard /></SectionRoute>} />
+              {/* API only workspaces get their own dashboard: API usage and shortcuts, no leads. */}
+              <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome>{apiOnly ? <ApiOnlyDashboard /> : <Dashboard />}</SectionRoute>} />
               <Route path="/leads" element={<SectionRoute user={user} section="leads"><LeadsView onLeadClick={handleLeadClick} refreshTrigger={leadRefresh} /></SectionRoute>} />
               <Route path="/sales-tasks" element={<SectionRoute user={user} section="sales_tasks"><SalesTasksView /></SectionRoute>} />
               <Route path="/inbox" element={<SectionRoute user={user} section="inbox"><InboxView /></SectionRoute>} />
@@ -121,13 +179,21 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               <Route path="/settings/team" element={<Navigate to="/team" replace />} />
               <Route path="/settings/:section?" element={<SettingsView />} />
               {/* Billing: Owners pay, Admins can look; not for Staff. */}
-              <Route path="/billing" element={user?.role === 'staff' ? <NoAccess home={homePath(mySections(user), MENU)} /> : <BillingPage />} />
+              {/* API only workspaces have no app plan: their plan is on Developer → Usage & Plan. */}
+              <Route path="/billing" element={apiOnly ? <Navigate to="/developer/usage" replace /> : user?.role === 'staff' ? <NoAccess home={homePath(mySections(user), MENU)} /> : <BillingPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
+              {/* Developer (Messaging API): API keys are for Owners (api_keys.manage); the server checks again. */}
+              <Route path="/developer/api-keys" element={user?.role === 'owner' ? <ApiKeysPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
+              <Route path="/developer/delivery-log" element={user?.role === 'owner' ? <DeliveryLogPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
+              <Route path="/developer/usage" element={user?.role === 'owner' ? <UsagePlanPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
+              <Route path="/developer/docs" element={<ApiDocsPage />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </WorkspaceTypeGuard>
           </div>
         </SidebarInset>
       </SidebarProvider>
+      </ApiOnlyContext.Provider>
     </>
   );
 }
@@ -177,6 +243,7 @@ export default function App() {
         <Routes>
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+          <Route path="/data-deletion" element={<DataDeletion />} />
           {/* One-time links (password set/reset, invitations): open whether signed in or not. */}
           <Route path="/reset-password/:token" element={<SetPasswordPage mode="reset" />} />
           <Route path="/invite/:token" element={<SetPasswordPage mode="invite" />} />
@@ -198,6 +265,7 @@ export default function App() {
                 <ChangePasswordRequired user={user} onSignOut={logout} />
               ) : user ? (
                 <AppLayout
+                  key={JSON.stringify([user.tenant_id, user.id, user.role, user.sections])}
                   user={user}
                   logout={logout}
                   leadRefresh={leadRefresh}

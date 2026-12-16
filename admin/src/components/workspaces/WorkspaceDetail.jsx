@@ -12,6 +12,8 @@ import EditBrandDialog from './EditBrandDialog';
 import WhatsAppProfileDialog from './WhatsAppProfileDialog';
 import BusinessProfileCard from './BusinessProfileCard';
 import BillingCard from './BillingCard';
+import WorkspaceTypeCard from './WorkspaceTypeCard';
+import MessagingApiCard from './MessagingApiCard';
 import TeamCard from './TeamCard';
 import WorkspaceActivity from './WorkspaceActivity';
 import { Spinner } from '@/components/ui/spinner';
@@ -160,6 +162,7 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-xl font-extrabold">{tenant.name}</h2>
               <Badge variant={suspended ? 'danger' : 'success'}>{suspended ? 'Suspended' : 'Active'}</Badge>
+              {tenant.workspace_type === 'api_only' && <Badge variant="info">API only</Badge>}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">
               Workspace #{tenant.id} · Created {shortDate(tenant.created_at)}{tenant.created_by_name ? ` by ${tenant.created_by_name}` : ''}
@@ -194,6 +197,11 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
           </div>
         </div>
       )}
+
+      {/* Full app or API only, then the Messaging API add-on (founder only,
+          API only workspaces): near the top so staff find them */}
+      <WorkspaceTypeCard tenantId={tenant.id} type={tenant.workspace_type} onChanged={load} />
+      <MessagingApiCard tenantId={tenant.id} workspaceType={tenant.workspace_type} />
 
       {/* Usage */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -354,6 +362,7 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
 
       {/* Plan and AI replies (staff with billing access) */}
       <BillingCard tenantId={tenant.id} />
+
 
       {/* Activity: who did what, with filters and paging */}
       <WorkspaceActivity tenantId={tenant.id} refreshKey={refreshKey} />
