@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { IconUser, IconCloud, IconSpark, IconLayers, IconTeam, IconCheck } from '../components/Icons'
 
@@ -175,6 +175,26 @@ function StepVisual({ i }) {
 
 const STEP_MS = 5000
 
+// The step scenes are drawn for a 505 x 360 box; scale them to whatever room the card has.
+function FitStage({ children }) {
+  const ref = useRef(null)
+  const [fit, setFit] = useState({ s: 1, w: 505 })
+  useEffect(() => {
+    const el = ref.current; if (!el) return
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect
+      const w = width >= 505 ? 505 : Math.max(340, width)
+      setFit({ w, s: Math.min(width / w, height / 360, 1.2) })
+    })
+    ro.observe(el); return () => ro.disconnect()
+  }, [])
+  return (
+    <div className="flow2-stage" ref={ref}>
+      <div className="flow2-fit" style={{ width: fit.w, transform: `translate(-50%, -50%) scale(${fit.s})` }}>{children}</div>
+    </div>
+  )
+}
+
 export default function IntegrationFlow() {
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -198,7 +218,7 @@ export default function IntegrationFlow() {
             <div key={`ghost-${g}`} className="flow2-list flow2-ghost" aria-hidden="true">
               {STEPS.map((st, i) => (
                 <div key={st.label} className={`flow2-item ${i === g ? 'on' : ''}`}>
-                  <span className="flow2-ico" />
+                  <span className="flow2-ico" /><em className="flow2-num">0{i + 1}</em>
                   <span className="flow2-txt"><b>{st.title}</b>{i === g && <span className="flow2-desc">{st.text}</span>}</span>
                 </div>
               ))}
@@ -242,9 +262,7 @@ export default function IntegrationFlow() {
             ))}
           </div>
           <span className="flow2-tag">Step {active + 1} · {STEPS[active].label}</span>
-          <div className="flow2-stage">
-            <AnimatePresence mode="wait"><StepVisual key={active} i={active} /></AnimatePresence>
-          </div>
+          <FitStage><AnimatePresence mode="wait"><StepVisual key={active} i={active} /></AnimatePresence></FitStage>
           <div className="flow2-checks">
             {STEPS.map((st, i) => (
               <span key={st.label} className={i <= active ? 'ok' : ''}><i>{i <= active && <motion.span key={`t${i}`} initial={{ scale: 0, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 18, delay: i === active ? 0.6 : 0 }}><IconCheck width={12} height={12} /></motion.span>}</i>{st.short === 'AI' ? 'AI reply' : st.label}</span>
