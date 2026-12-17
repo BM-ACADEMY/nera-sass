@@ -24,6 +24,13 @@ The AI Brain answers your customers on WhatsApp from the business details you sa
 - The AI can book appointments. Connect Google Calendar under Plugins to use your own calendar. If Google access expired, connect it again there.
 - Only an Owner can connect Google Calendar.
 
+## Our team answers
+- File types and sizes for uploaded knowledge
+- Turning on orders and the price list
+- Taking over one chat from the AI and giving it back
+- Languages, voice notes and pictures
+
+<!-- When a TODO is written into the text above, remove it here and in "Our team answers". -->
 <!-- TODO(team): file types and size limits for knowledge uploads, in customer words -->
 <!-- TODO(team): how to turn on orders and the price list, and for which customers it is available -->
 <!-- TODO(team): how a person takes over one chat and gives it back to the AI (exact buttons) -->

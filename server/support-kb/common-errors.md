@@ -25,6 +25,11 @@
 - You can attach images and PDF files of up to 5 MB each to a ticket.
 - Contact: support@getnera.in
 
+## Our team answers
+- Support hours and days
+- Outages of Getnera or Meta
+
+<!-- When a TODO is written into the text above, remove it here and in "Our team answers". -->
 <!-- TODO(team): our support hours and days -->
 <!-- TODO(team): where customers can see whether Getnera or Meta has an outage -->
 <!-- TODO(team): the errors customers really ask about most, with the answer we give -->
