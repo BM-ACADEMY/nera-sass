@@ -58,6 +58,7 @@ async function send({ to, subject, text, html, from }) {
   if (mode === 'off') return { delivered: false, mode };
   if (mode === 'unconfigured') throw new Error('Email delivery is not configured (set NERA_SMTP_* and NERA_MAIL_FROM)');
   const message = { from: from || smtpSettings().from || `${productName()} <no-reply@localhost>`, to, subject, text, html };
+  let messageId = null;
 
   if (mode === 'memory') {
     memoryOutbox.push({ ...message, at: new Date() });
@@ -74,7 +75,8 @@ async function send({ to, subject, text, html, from }) {
       transport._key = key;
     }
     try {
-      await transport.sendMail(message);
+      const info = await transport.sendMail(message);
+      messageId = info.messageId || null;
     } catch (err) {
       if (process.env.NODE_ENV !== 'production') {
         console.warn(`[notify] SMTP delivery failed (${err.message}). Falling back to .dev-outbox.`);
@@ -89,7 +91,7 @@ async function send({ to, subject, text, html, from }) {
     }
   }
   console.log(`[notify] "${subject}" to ${maskEmail(to)} via ${mode}`);
-  return { delivered: true, mode };
+  return { delivered: true, mode, messageId };
 }
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -357,19 +359,24 @@ function apiUsageAlertEmail({ to, name, workspaceName, threshold, used, limit, p
 }
 
 /**
- * Support ticket mails to the customer: `kind` is created, reply or resolved.
+ * Support ticket mails to the customer: `kind` is created,
+ * in_progress, reply or resolved.
  * The subject always carries [#GN-1001] so a later phase can thread inbound
  * mail, and never the ticket's own text: send() logs subjects.
  */
-function supportTicketEmail({ to, name, kind, ticketId, ticketNo, body = '', fileCount = 0 }) {
+function supportTicketEmail({ to, name, kind, ticketNo, body = '', fileCount = 0 }) {
   const product = productName();
   const address = process.env.SUPPORT_EMAIL;
-  const url = `${appUrl()}/support/${ticketId}`;
+  const url = `${appUrl()}/support/tickets/${ticketNo}`;
   const files = fileCount === 1 ? '1 file is' : `${fileCount} files are`;
   const mail = {
     created: {
       title: 'We received your ticket',
       lines: [`We received your ticket #${ticketNo}, we will reply within 24 hours.`],
+    },
+    in_progress: {
+      title: 'We are working on your ticket',
+      lines: [`Our team is working on your ticket #${ticketNo}.`, 'You will get an email when we reply.'],
     },
     reply: {
       title: `New reply from ${product} support`,

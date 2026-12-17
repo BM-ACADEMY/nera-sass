@@ -1,4 +1,4 @@
-const { defineModel } = require('../db/mongo');
+const { defineModel, Mixed } = require('../db/mongo');
 
 // A support ticket raised by a customer workspace (Support page) and answered
 // in the admin panel. Tenant-scoped (db/tenantScope.js): a workspace only ever
@@ -12,13 +12,16 @@ module.exports = defineModel('tickets', {
   description: { type: String },
   status: { type: String, default: 'open' }, // open | in_progress | resolved | closed
   priority: { type: String, default: 'normal' }, // low | normal | high
-  channel: { type: String, default: 'mail' }, // mail | whatsapp | chatbot (Phase 1: always mail)
+  channel: { type: String, default: 'mail' }, // mail | chatbot (so far always mail)
   assigned_to: { type: Number, default: null }, // platform staff users.id
   starred: { type: Boolean, default: false },
   last_activity_at: { type: Date, default: Date.now }, // messages and status changes, never internal notes
   first_reply_at: { type: Date, default: null }, // first staff reply the customer could see
   resolved_at: { type: Date, default: null },
   closed_at: { type: Date, default: null },
+  // Mails and WhatsApp messages about this ticket (services/supportNotify.js):
+  // { channel, event, key, status: sending|sent|skipped|failed, messageId, error, at, sentAt }.
+  notifications: { type: [Mixed], default: [] },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
 }, { autoId: true, unique: [['ticket_no']], indexes: [['tenant_id'], ['status'], ['channel'], ['last_activity_at'], ['created_at']] });

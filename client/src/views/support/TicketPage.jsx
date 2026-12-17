@@ -13,9 +13,9 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 
-// /support/:ticketId: the messages of one ticket and the reply box.
+// /support/tickets/:ticketNo (GN-1001), also the link in mails and WhatsApp messages: the messages of one ticket and the reply box.
 export default function TicketPage() {
-  const { ticketId } = useParams();
+  const { ticketNo } = useParams();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -23,11 +23,11 @@ export default function TicketPage() {
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => api.getSupportTicket(ticketId)
+  const load = useCallback(() => api.getSupportTicket(ticketNo)
     .then((d) => { setData(d); setError(''); })
-    .catch((err) => setError(err.message || 'Please check your connection and try again.')), [ticketId]);
+    .catch((err) => setError(err.message || 'Please check your connection and try again.')), [ticketNo]);
   useEffect(() => { load(); }, [load]);
-  useSupportUpdates((change) => { if (String(change?.ticket_id) === ticketId) load(); });
+  useSupportUpdates((change) => { if (change?.ticket_id === data?.ticket.id) load(); });
 
   const back = <Button variant="ghost" size="sm" className="self-start" onClick={() => navigate('/support')}><FiArrowLeft /> My Tickets</Button>;
   if (error && !data) return <><div className="px-4 pt-4 md:px-8">{back}</div><LoadError title="This ticket could not be opened" error={error} onRetry={load} /></>;

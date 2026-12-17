@@ -87,7 +87,7 @@ test('create: numbered ticket, first message, confirmation mail, shown to staff'
   assert.match(mail.from, /support@nera\.test/);
   assert.ok(mail.subject.includes(`[#${first.ticket_no}]`));
   assert.ok(mail.text.includes(`We received your ticket #${first.ticket_no}, we will reply within 24 hours`));
-  assert.ok(mail.text.includes(`https://app.nera.test/support/${first.id}`));
+  assert.ok(mail.text.includes(`https://app.nera.test/support/tickets/${first.ticket_no}`));
 
   const list = await adminList(admin);
   assert.strictEqual(list.total, 2);
@@ -207,6 +207,17 @@ test('resolve mails once; a customer reply reopens; closed is read-only', async 
   assert.strictEqual((await adminReply(admin, ticket.id, { body: 'note', internal: true })).status, 201);
 });
 
+test('links use the ticket number; another workspace gets 404', async () => {
+  const a = await workspace(1);
+  const b = await workspace(2);
+  const ticket = await newTicket(a);
+  const open = (who, no) => request(app).get(`/api/support/tickets/${no}`).set(who.headers);
+  assert.strictEqual((await open(a, ticket.ticket_no)).body.ticket.id, ticket.id);
+  assert.strictEqual((await open(a, ticket.ticket_no.toLowerCase())).status, 200);
+  assert.strictEqual((await open(b, ticket.ticket_no)).status, 404);
+  for (const bad of ['GN-1', 'GN-x', 'XX-1001']) assert.strictEqual((await open(a, bad)).status, 404, bad);
+});
+
 test('admin: filters, search, sort, pages, updates and open count', async () => {
   const a = await workspace(1, 'Zeta Clinic');
   const b = await workspace(2, 'Alpha Gym');
@@ -231,7 +242,7 @@ test('admin: filters, search, sort, pages, updates and open count', async () => 
   assert.deepStrictEqual(await ids({ sort: 'customer', order: 'desc' }), [t1.id, t3.id, t2.id]);
   const page = await adminList(admin, { sort: 'ticket_no', order: 'asc', limit: 2, page: 2 });
   assert.deepStrictEqual([page.tickets.map((t) => t.id), page.total, page.page, page.limit], [[t3.id], 3, 2, 2]);
-  for (const query of [{ status: 'nope' }, { sort: 'constructor' }, { range: 'year' }]) {
+  for (const query of [{ status: 'nope' }, { sort: 'constructor' }, { range: 'year' }, { channel: 'whatsapp' }]) {
     assert.strictEqual((await request(app).get('/api/admin/support/tickets').query(query).set(admin.headers)).status, 400);
   }
 
@@ -271,7 +282,7 @@ test('stats: reply-time buckets and channels', async () => {
   const shop = await workspace(1);
   const admin = await staff();
   const now = Date.now();
-  for (const [hours, channel] of [[0.5, 'mail'], [2, 'mail'], [2.5, 'whatsapp'], [30, 'chatbot'], [null, 'mail']]) {
+  for (const [hours, channel] of [[0.5, 'mail'], [2, 'mail'], [2.5, 'mail'], [30, 'chatbot'], [null, 'mail']]) {
     const t = await newTicket(shop);
     await setTicket(t.id, { channel, first_reply_at: hours === null ? null : new Date(new Date(t.created_at).getTime() + hours * 3600000) });
   }
@@ -280,7 +291,7 @@ test('stats: reply-time buckets and channels', async () => {
   const { body } = await request(app).get('/api/admin/support/stats').query({ range: 'week' }).set(admin.headers);
   assert.deepStrictEqual([body.total, body.replied], [5, 4]);
   assert.deepStrictEqual(body.reply_time.map((b) => [b.bucket, b.percent]), [['0-1h', 25], ['1-4h', 50], ['4-24h', 0], ['>24h', 25]]);
-  assert.deepStrictEqual(body.channels, [{ channel: 'mail', count: 3 }, { channel: 'whatsapp', count: 1 }, { channel: 'chatbot', count: 1 }]);
+  assert.deepStrictEqual(body.channels, [{ channel: 'mail', count: 4 }, { channel: 'chatbot', count: 1 }]);
 });
 
 test('auto close: only tickets resolved at least 7 days ago', async () => {

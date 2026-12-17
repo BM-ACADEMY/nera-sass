@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { FiChevronLeft, FiChevronRight, FiLifeBuoy, FiMail, FiMessageSquare, FiPlus } from 'react-icons/fi';
-import { FaWhatsapp } from 'react-icons/fa';
 import { api } from '../../services/api.js';
 import { LoadError, PageHeader } from '../developer/DeveloperKit.jsx';
 import { when } from '../developer/developerPolicy.js';
@@ -19,7 +18,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 const PAGE_SIZE = 20;
 const CHANNELS = [
   { icon: FiMail, title: 'Ticket and email', text: 'Raise a ticket here. Replies also reach your email.', ready: true },
-  { icon: FaWhatsapp, title: 'WhatsApp', text: 'Raise tickets from WhatsApp.' },
   { icon: FiMessageSquare, title: 'Chatbot', text: 'Get instant answers in your panel.' },
 ];
 
@@ -42,7 +40,7 @@ export default function SupportPage() {
   const pages = Math.max(1, Math.ceil((data?.total || 0) / PAGE_SIZE));
   const created = (ticket) => {
     toast.success(`Ticket ${ticket.ticket_no} created`);
-    navigate(`/support/${ticket.id}`);
+    navigate(`/support/tickets/${ticket.ticket_no}`);
   };
 
   return (
@@ -51,7 +49,7 @@ export default function SupportPage() {
         <Button onClick={() => setCreating(true)}><FiPlus /> New Ticket</Button>
       </PageHeader>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         {CHANNELS.map(({ icon: Icon, title, text, ready }) => (
           <Card key={title} className={`flex-row items-start gap-3 px-4 py-4 ${ready ? '' : 'bg-muted/50 shadow-none'}`}>
             <Icon className={`mt-0.5 size-5 shrink-0 ${ready ? 'text-blue-600' : 'text-slate-400'}`} />
@@ -76,7 +74,7 @@ export default function SupportPage() {
             </TableHeader>
             <TableBody>
               {data.tickets.map((t) => (
-                <TableRow key={t.id} className="cursor-pointer" onClick={() => navigate(`/support/${t.id}`)}>
+                <TableRow key={t.id} className="cursor-pointer" onClick={() => navigate(`/support/tickets/${t.ticket_no}`)}>
                   <TableCell className="whitespace-nowrap">
                     <button type="button" className="cursor-pointer font-semibold text-blue-700 hover:underline">{t.ticket_no}</button>
                   </TableCell>

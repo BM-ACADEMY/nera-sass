@@ -1,6 +1,7 @@
 /**
  * Support tickets (Phase 1): customers raise them in the customer panel, staff
- * answer in the admin panel. Email is the only automatic reply.
+ * answer in the admin panel. supportNotify.js tells the customer by email and
+ * WhatsApp. Tickets come from the panel (mail) or, later, the chatbot.
  *
  * Customer functions run in the caller's tenant context, so the tenant-scope
  * plugin limits every query to that workspace. Admin functions run in the
@@ -14,11 +15,12 @@ const { saveFiles, removeFiles } = require('./supportFiles');
 const subscriptions = require('./billing/subscriptions');
 const { notifyStaff, notifyWorkspace } = require('./realtime');
 const notify = require('./notify');
+const { ticketEvent } = require('./supportNotify');
 
 const TYPES = ['billing', 'technical', 'whatsapp', 'account', 'other'];
 const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 const PRIORITIES = ['low', 'normal', 'high'];
-const CHANNELS = ['mail', 'whatsapp', 'chatbot'];
+const CHANNELS = ['mail', 'chatbot'];
 const RANGES = ['today', 'week', 'month', 'all'];
 const FIRST_TICKET_NO = 1000; // GN-1001 is the first ticket
 const AUTO_CLOSE_DAYS = 7;
@@ -46,8 +48,10 @@ function requiredText(value, label, max) {
   return text;
 }
 
+// A ticket's id, or its number as used in links (GN-1001).
 const idOf = (value) => {
-  const id = Number(value);
+  const number = /^GN-(\d+)$/i.exec(value);
+  const id = number ? Number(number[1]) - FIRST_TICKET_NO : Number(value);
   if (!Number.isSafeInteger(id) || id < 1) throw notFound();
   return id;
 };
@@ -59,24 +63,6 @@ function rangeStart(range, now = new Date()) {
   const ist = new Date(now.getTime() + IST_OFFSET);
   const day = { today: ist.getUTCDate(), week: ist.getUTCDate() - ((ist.getUTCDay() + 6) % 7), month: 1 }[range];
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), day) - IST_OFFSET);
-}
-
-// ── Emails ────────────────────────────────────────────────
-// Sent after the change is saved and never awaited by the request: a mail
-// failure is logged and changes nothing else.
-function emailCustomer(ticket, kind, extra = {}) {
-  return runAsSystem(async () => {
-    const fields = { _id: 0, name: 1, email: 1 };
-    const active = { tenant_id: ticket.tenant_id, is_active: { $ne: false } };
-    let user = await Users.findOne({ ...active, id: ticket.created_by }, fields).lean();
-    if (!user) {
-      // The person who raised it has left: the workspace owner gets the mail.
-      const tenant = await Tenants.findOne({ id: ticket.tenant_id }, { _id: 0, owner_user_id: 1 }).lean();
-      user = tenant?.owner_user_id ? await Users.findOne({ ...active, id: tenant.owner_user_id }, fields).lean() : null;
-    }
-    if (!user?.email) throw new Error('no email address for this ticket');
-    await notify.supportTicketEmail({ to: user.email, name: user.name, kind, ticketId: ticket.id, ticketNo: ticket.ticket_no, ...extra });
-  }, 'support-email').catch((error) => console.error(`[support] ${kind} email for ${ticket.ticket_no} failed:`, error.message));
 }
 
 // Both panels reload; `workspace: false` for changes customers do not see.
@@ -149,7 +135,7 @@ async function createTicket({ tenantId, userId, input, files }) {
     await removeFiles(attachments);
     throw error;
   }
-  emailCustomer(ticket, 'created');
+  ticketEvent(ticket, 'created');
   announce(ticket);
   return customerTicket(ticket);
 }
@@ -341,6 +327,7 @@ async function getTicket(ticketId) {
     ticket: presented,
     messages: await presentMessages(messages, { admin: true }),
     tenant,
+    notifications: (ticket.notifications || []).map(({ key: _key, ...row }) => row),
     staff: staff.map((s) => ({ id: s.id, name: s.name || s.email })),
   };
 }
@@ -384,7 +371,8 @@ async function updateTicket(ticketId, input) {
   }
   if (!changed && Object.keys(set).length) await Tickets.updateOne({ id }, { $set: { ...set, updated_at: now } });
   const ticket = changed || await loadTicket(id);
-  if (changed?.status === 'resolved') emailCustomer(ticket, 'resolved');
+  if (changed?.status === 'in_progress') ticketEvent(ticket, 'in_progress');
+  if (changed?.status === 'resolved') ticketEvent(ticket, 'resolved', { key: `resolved:${now.getTime()}` });
   announce(ticket, { workspace: Boolean(changed) });
   return (await presentAdminTickets([ticket]))[0];
 }
@@ -413,7 +401,7 @@ async function replyAsAdmin({ ticketId, userId, input, files }) {
     await removeFiles(attachments);
     throw error;
   }
-  if (!internal) emailCustomer(ticket, 'reply', { body, fileCount: attachments.length });
+  if (!internal) ticketEvent(ticket, 'reply', { key: `reply:${message.id}`, body, fileCount: attachments.length });
   announce(ticket, { workspace: !internal });
   return (await presentMessages([message], { admin: true }))[0];
 }

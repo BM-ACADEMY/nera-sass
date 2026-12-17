@@ -276,4 +276,4 @@ async function sendNotification({ tenant, apiKey, body, now = new Date() }) {
   }
 }
 
-module.exports = { sendOtp: withRefusalLog('otp', sendOtp), verifyOtp, sendNotification: withRefusalLog('notification', sendNotification), senderFor };
+module.exports = { sendOtp: withRefusalLog('otp', sendOtp), verifyOtp, sendNotification: withRefusalLog('notification', sendNotification), senderFor, postTemplate };

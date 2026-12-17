@@ -10,13 +10,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner';
 
 // Profile & workspace: who is signed in and the workspace facts, read-only.
-// The only workspace setting a customer changes is the language
+// A customer changes the language and support updates on WhatsApp
 // (PATCH /api/tenant/settings, owner/admin); the rest is set by the Getnera team.
 export const ProfileSection = ({ tenantInfo, me, onSaved }) => {
   const tenant = tenantInfo?.tenant || {};
   const editable = canEditWorkspace(tenantInfo?.permissions);
   const [language, setLanguage] = useState(tenant.language || 'en');
   const [saving, setSaving] = useState(false);
+  const [supportWhatsapp, setSupportWhatsapp] = useState(tenant.support_whatsapp !== false);
+  const [switching, setSwitching] = useState(false);
   const dirty = language !== (tenant.language || 'en');
 
   const save = async (event) => {
@@ -31,6 +33,20 @@ export const ProfileSection = ({ tenantInfo, me, onSaved }) => {
       toast.error(error.message || 'Could not save the language. Please try again.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const switchSupport = async (on) => {
+    setSupportWhatsapp(on);
+    setSwitching(true);
+    try {
+      await api.updateTenantSettings({ support_whatsapp: on });
+      toast.success(on ? 'Support updates on WhatsApp are on' : 'Support updates on WhatsApp are off');
+    } catch (error) {
+      setSupportWhatsapp(!on);
+      toast.error(error.message || 'Could not save this setting. Please try again.');
+    } finally {
+      setSwitching(false);
     }
   };
 
@@ -83,6 +99,22 @@ export const ProfileSection = ({ tenantInfo, me, onSaved }) => {
                   </div>
                 )}
               </form>
+            </CardContent>
+          </Card>
+
+          <Card className="gap-3">
+            <CardHeader className="block">
+              <CardTitle>Support updates</CardTitle>
+              <CardDescription className="mt-1">We always email you about your support tickets.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <label className="flex items-start gap-3 text-sm">
+                <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={supportWhatsapp} disabled={!editable || switching} onChange={(e) => switchSupport(e.target.checked)} />
+                <span>
+                  <span className="font-semibold">Support updates on WhatsApp</span>
+                  <span className="mt-0.5 block text-[13px] text-muted-foreground">A WhatsApp message when a ticket is raised and when it is resolved.{!editable && ' Only the workspace Owner or an Admin can change this.'}</span>
+                </span>
+              </label>
             </CardContent>
           </Card>
         </div>
