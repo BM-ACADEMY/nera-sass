@@ -19,6 +19,7 @@ const { runAsSystem, runAsTenant } = require('./tenantContext');
 const { stripSecrets } = require('./clientSecrets');
 const { computeLifecycle } = require('./lifecycle');
 const audit = require('./audit');
+const supportFiles = require('./supportFiles');
 
 const ARCHIVE_DIR = path.join(__dirname, '..', 'data', 'tenant-archives');
 // Never deleted with the tenant: the audit trail is the legal record of what happened.
@@ -39,7 +40,8 @@ async function exportTenant(tenantId) {
   await runAsTenant(tenantId, async () => {
     for (const [collection, model] of scopedModels()) {
       if (SKIP_ON_EXPORT.has(collection)) continue;
-      const rows = await model.find({}, { _id: 0 }).lean();
+      // Staff-only notes on support tickets never leave in an export.
+      const rows = await model.find(collection === 'ticket_messages' ? { internal: { $ne: true } } : {}, { _id: 0 }).lean();
       if (rows.length) collections[collection] = rows.map(stripSecrets);
     }
   });
@@ -82,6 +84,7 @@ async function deleteTenantData(tenantId, { writtenRequestReference, confirmName
       if (result.deletedCount) counts[collection] = result.deletedCount;
     }
   });
+  await supportFiles.removeLocalFolder(tenant.id);
   const now = new Date();
   await runAsSystem(() => Tenants.updateOne({ id: tenant.id }, {
     $set: { status: 'deleted', lifecycle_state: 'deleted', deleted_at: now, deletion_request_reference: reference, deletion_requested_at: now, archive_file: archive, updated_at: now },

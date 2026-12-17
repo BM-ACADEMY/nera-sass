@@ -1,0 +1,42 @@
+/**
+ * Customer support tickets (/api/support). Every member of a workspace may
+ * raise and follow its tickets; the tenant comes from the signed-in user.
+ */
+const express = require('express');
+const { auth } = require('../middleware/authMiddleware');
+const { rateLimit } = require('../utils/rateLimit');
+const support = require('../services/supportTickets');
+const { acceptFiles, sendFile } = require('../services/supportFiles');
+
+const router = express.Router();
+router.use(auth);
+
+const perUser = (max, message) => rateLimit({ windowMs: 60 * 60 * 1000, max, key: (req) => req.user.id, message });
+const createLimit = perUser(10, 'You have opened many tickets in the last hour. Please wait a while, or reply on an open ticket.');
+const replyLimit = perUser(60, 'You have sent many messages in the last hour. Please wait a while and try again.');
+
+const handle = (fn) => async (req, res) => {
+  try {
+    return await fn(req, res);
+  } catch (error) {
+    if (error.status && error.status < 500) return res.status(error.status).json({ error: error.message, code: error.code });
+    console.error('[support]', error.message);
+    return res.status(500).json({ error: 'Server error' });
+  }
+};
+
+router.post('/tickets', createLimit, acceptFiles, handle(async (req, res) => res.status(201).json({
+  ticket: await support.createTicket({ tenantId: req.identity.tenantId, userId: req.user.id, input: req.body, files: req.files }),
+})));
+
+router.get('/tickets', handle(async (req, res) => res.json(await support.listOwnTickets(req.query))));
+
+router.get('/tickets/:id', handle(async (req, res) => res.json(await support.getOwnTicket(req.params.id))));
+
+router.post('/tickets/:id/messages', replyLimit, acceptFiles, handle(async (req, res) => res.status(201).json(
+  await support.replyAsCustomer({ ticketId: req.params.id, tenantId: req.identity.tenantId, userId: req.user.id, input: req.body, files: req.files }),
+)));
+
+router.get('/tickets/:id/files/:fileId', handle(async (req, res) => sendFile(res, await support.findAttachment({ ticketId: req.params.id, fileId: req.params.fileId }))));
+
+module.exports = router;

@@ -22,7 +22,7 @@ import {
 
 // Platform navigation: brand, the menu in labelled sections, and the signed-in
 // admin (account settings and sign-out live in that profile menu).
-// `sections`: [{ label, items: [{ key, icon, label, badge?, whatsapp? }] }]
+// `sections`: [{ label, items: [{ key, icon, label, badge?, badgeText?, whatsapp? }] }]
 const AppSidebar = ({
   sections,
   activeTab,
@@ -70,11 +70,11 @@ const AppSidebar = ({
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {section.items.map(({ key, icon: Icon, label, badge, whatsapp }) => (
+                {section.items.map(({ key, icon: Icon, label, badge, badgeText = 'unread', whatsapp }) => (
                   <SidebarMenuItem key={key}>
                     <SidebarMenuButton
                       isActive={activeTab === key}
-                      tooltip={badge ? `${label} (${badge} unread)` : label}
+                      tooltip={badge ? `${label} (${badge} ${badgeText})` : label}
                       onClick={() => select(key)}
                       className="getnera-nav-item group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!"
                     >

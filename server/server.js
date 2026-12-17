@@ -661,6 +661,8 @@ app.post('/webhook/razorpay/billing', async (req, res) => {
 });
 // Customer data rights: contact/workspace CSV export, delete on request, reply webhook.
 app.use('/api', require('./routes/dataRights'));
+// Support tickets raised in the customer panel.
+app.use('/api/support', require('./routes/support'));
 // Platform admin panel API: platform staff only.
 // The SalesOS maintenance routes POST /api/admin/{cleanup,retry,refresh-embeddings}
 // share this prefix. They pass through to SalesOS, which requires the internal
@@ -1398,6 +1400,13 @@ if (jobsEnabled()) scheduleJob('*/15 * * * *', () => {
   require('./services/billing/invoices').issueMissing()
     .then((result) => { if (result.issued || result.failed) console.log(`[Billing] Invoices issued late: ${result.issued}, failed: ${result.failed}`); })
     .catch((error) => console.error('[Billing] Invoice sweep failed:', error.message));
+});
+
+// Support: tickets resolved 7 days ago with no customer reply are closed.
+if (jobsEnabled()) scheduleJob('15 1 * * *', () => {
+  require('./services/supportTickets').closeStale()
+    .then((result) => { if (result.closed) console.log(`[Support] ${result.closed} resolved ticket(s) closed`); })
+    .catch((error) => console.error('[Support] Auto-close failed:', error.message));
 });
 
 // Tenant lifecycle (plan U6): stores each workspace's state daily and archives

@@ -6,7 +6,7 @@ import { FaWhatsapp } from 'react-icons/fa';
 import getneraLogo from '../../assets/gn-logo-light.png';
 import {
   BrainIcon, CalendarIcon, CampaignsIcon, DashboardIcon, DeliveryIcon, DocsIcon, KeysIcon, LeadsIcon, NumbersIcon,
-  PluginsIcon, ReportsIcon, TasksIcon, TemplatesIcon, UsageIcon, UsersIcon,
+  PluginsIcon, ReportsIcon, SupportIcon, TasksIcon, TemplatesIcon, UsageIcon, UsersIcon,
 } from './NavIcons.jsx';
 import { api } from '../../services/api.js';
 import { roleLabel } from '../../views/settings/settingsPolicy.js';
@@ -66,6 +66,8 @@ export const SECTIONS = [
       { path: '/developer/docs', icon: DocsIcon, label: 'API Docs', permission: 'developer' },
     ],
   },
+  // For everyone in the workspace.
+  { label: 'Help', items: [{ path: '/support', icon: SupportIcon, label: 'Support' }] },
 ];
 
 const AppSidebar = ({ onLogout, workspace }) => {

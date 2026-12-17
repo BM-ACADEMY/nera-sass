@@ -13,7 +13,7 @@ import TenantsList from '../components/TenantsList';
 import UsersPage from '../components/users/UsersPage';
 import AppSidebar from '../components/AppSidebar';
 import PageBreadcrumbs from '../components/PageBreadcrumbs';
-import { NumbersIcon, ReportsIcon, TemplatesIcon, UsageIcon, UsersIcon, WaitlistIcon, WorkflowIcon, WorkspacesIcon } from '../components/NavIcons';
+import { NumbersIcon, ReportsIcon, SupportIcon, TemplatesIcon, UsageIcon, UsersIcon, WaitlistIcon, WorkflowIcon, WorkspacesIcon } from '../components/NavIcons';
 import InboxPage from './InboxPage';
 import StatsCards from '../components/StatsCards';
 import ClientsManagement from '../components/ClientsManagement';
@@ -21,6 +21,8 @@ import WorkflowLogsView from '../components/WorkflowLogsView';
 import OpenRouterUsage from '../components/OpenRouterUsage';
 import FounderReportsView from '../components/FounderReportsView';
 import WaitlistView from '../components/WaitlistView';
+import SupportTicketsView from '../components/support/SupportTicketsView';
+import TicketDetail from '../components/support/TicketDetail';
 import AdminSettingsView from '../components/AdminSettingsView';
 import TemplatesPage from '../components/templates/TemplatesPage';
 import axiosClient from '../api/axiosClient';
@@ -48,6 +50,7 @@ const TAB_SLUGS = {
   'founder-reports': 'founder-reports',
   usages: 'usages',
   waitlist: 'waitlist',
+  support: 'support-tickets',
   users: 'users',
   settings: 'settings',
 };
@@ -158,6 +161,22 @@ const Dashboard = () => {
   }, [canInbox]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveEvent('platform_inbox:changed', () => { if (canInbox) fetchInboxUnread(); });
 
+  // Open support tickets (sidebar badge).
+  const [openTickets, setOpenTickets] = useState(0);
+  const canSupport = Boolean(permissions['platform.support']);
+  const fetchOpenTickets = async () => {
+    try {
+      const res = await axiosClient.get('/admin/support/open-count');
+      setOpenTickets(res.data?.open || 0);
+    } catch {
+      // the badge is optional
+    }
+  };
+  useEffect(() => {
+    if (canSupport) fetchOpenTickets();
+  }, [canSupport]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveEvent('support:changed', () => { if (canSupport) fetchOpenTickets(); });
+
   const handleLogout = () => {
     disconnectRealtime();
     // Ends this device's session on the server (My sessions). The token is
@@ -214,7 +233,13 @@ const Dashboard = () => {
   // pages stay listed here so the breadcrumbs can still name them.
   const canViewUsage = Boolean(permissions['platform.openrouter.view']);
   const pageSections = [
-    { label: 'Customers', items: [{ key: 'tenants', icon: WorkspacesIcon, label: 'Workspaces' }] },
+    {
+      label: 'Customers',
+      items: [
+        { key: 'tenants', icon: WorkspacesIcon, label: 'Workspaces' },
+        { key: 'support', icon: SupportIcon, label: 'Support Tickets', badge: openTickets, badgeText: 'open', hidden: !canSupport },
+      ],
+    },
     {
       label: 'WhatsApp',
       items: [
@@ -241,6 +266,7 @@ const Dashboard = () => {
     if (!itemId) return null;
     switch (activeTab) {
       case 'tenants': return tenants.find((tenant) => tenant.id === detailTenantId)?.name || 'Workspace details';
+      case 'support': return 'Ticket';
       case 'templates': return itemId === 'new' ? 'New template' : 'Edit template';
       case 'settings': return ({ profile: 'Profile', 'two-step': 'Two-step verification', password: 'Password & sessions', sessions: 'My sessions', system: 'System' })[itemId] || null;
       default: return null;
@@ -371,6 +397,9 @@ const Dashboard = () => {
           {activeTab === 'usages' && (canViewUsage ? <OpenRouterUsage /> : userProfile && <p>Founder access required.</p>)}
           {activeTab === 'waitlist' && <WaitlistView canRecord={Boolean(permissions['platform.billing.manage'])} />}
 
+          {activeTab === 'support' && canSupport && (itemId
+            ? <TicketDetail key={itemId} ticketId={itemId} onBack={() => navigate(`/dashboard/${TAB_SLUGS.support}`)} />
+            : <SupportTicketsView onOpen={(id) => navigate(`/dashboard/${TAB_SLUGS.support}/${id}`)} />)}
           {activeTab === 'templates' && <TemplatesPage itemId={itemId} basePath={`/dashboard/${TAB_SLUGS.templates}`} canManage={Boolean(permissions['platform.meta'])} />}
           {activeTab === 'settings' && <AdminSettingsView userProfile={userProfile} section={itemId} permissions={permissions} onProfileChanged={fetchProfile} />}
         </div>

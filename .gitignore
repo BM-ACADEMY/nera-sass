@@ -11,6 +11,7 @@ server/.dev-outbox/
 
 # User uploads and exports (customer data): never commit
 server/uploads/
+server/data/support-files/
 
 # Encrypted media files (customer data): never commit
 mediaserver/storage/
