@@ -651,6 +651,27 @@ class LeadOSAPI {
     return this.postSupportForm(`/tickets/${id}/messages`, { body }, files);
   }
 
+  // Support chatbot: each call answers { session }.
+  async getSupportChat() {
+    return this.get('/support/chat');
+  }
+
+  async sendSupportChat(sessionId, body, team) {
+    return this.post(`/support/chat${sessionId ? `/${sessionId}` : ''}/messages`, { body, team });
+  }
+
+  async rateSupportChat(sessionId, messageId, rating) {
+    return this.post(`/support/chat/${sessionId}/rating`, { message_id: messageId, rating });
+  }
+
+  async handOffSupportChat(sessionId) {
+    return this.post(`/support/chat/${sessionId}/handoff`, {});
+  }
+
+  async closeSupportChat(sessionId) {
+    return this.post(`/support/chat/${sessionId}/close`, {});
+  }
+
   async downloadSupportFile(ticketId, file) {
     const response = await safeFetch(`${API_URL}/api/support/tickets/${ticketId}/files/${file.id}`, {
       headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},

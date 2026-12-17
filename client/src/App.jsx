@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import { Building2, Globe, Mail, Phone, MapPin, FileText, ShieldCheck, ArrowRight, Lock } from 'lucide-react';
@@ -41,6 +41,8 @@ import { ChangePasswordRequired } from './views/auth/ChangePasswordRequired.jsx'
 import { api } from './services/api.js';
 import { isApiOnly, hiddenForWorkspace } from './views/developer/workspaceTypePolicy.js';
 import { ApiOnlyContext } from './views/developer/ApiOnlyContext.js';
+import { SupportChatContext } from './views/support/SupportChatContext.js';
+import SupportChat from './views/support/SupportChat.jsx';
 import ApiOnlyDashboard from './views/developer/ApiOnlyDashboard.jsx';
 
 
@@ -116,9 +118,12 @@ function WorkspaceTypeGuard({ apiOnly, user, children }) {
 
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [workspace, setWorkspace] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const openChat = useCallback(() => setChatOpen(true), []);
   useEffect(() => {
     let active = true;
     api.getTenant()
@@ -165,11 +170,13 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       <Toaster position="top-right" containerStyle={{ zIndex: 999999 }} toastOptions={{ style: { background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155' } }} />
       {/* Same shell as the admin panel: shadcn sidebar + inset with a sticky top bar. */}
       <ApiOnlyContext.Provider value={apiOnly}>
+      <SupportChatContext.Provider value={workspace.support_chat_enabled ? openChat : null}>
       <SidebarProvider className="h-svh overflow-hidden">
         <AppSidebar workspace={workspace} onLogout={logout} />
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
-          <div className="min-h-0 flex-1 overflow-y-auto bg-background">
+          {/* Room below the last row, so the chat button covers nothing. */}
+          <div className={`min-h-0 flex-1 overflow-y-auto bg-background ${workspace.support_chat_enabled && pathname !== '/inbox' ? 'pb-16' : ''}`}>
             <WorkspaceTypeGuard apiOnly={apiOnly} user={user}>
             <Routes>
               {/* Only the pages in the sidebar (and Settings and Billing in the profile menu).
@@ -211,6 +218,8 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
           </div>
         </SidebarInset>
       </SidebarProvider>
+      {workspace.support_chat_enabled && <SupportChat open={chatOpen} onOpenChange={setChatOpen} />}
+      </SupportChatContext.Provider>
       </ApiOnlyContext.Provider>
     </>
   );

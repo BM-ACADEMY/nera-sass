@@ -6,6 +6,7 @@ const express = require('express');
 const { auth } = require('../middleware/authMiddleware');
 const { rateLimit } = require('../utils/rateLimit');
 const support = require('../services/supportTickets');
+const chat = require('../services/supportChat');
 const { acceptFiles, sendFile } = require('../services/supportFiles');
 
 const router = express.Router();
@@ -38,5 +39,18 @@ router.post('/tickets/:id/messages', replyLimit, acceptFiles, handle(async (req,
 )));
 
 router.get('/tickets/:id/files/:fileId', handle(async (req, res) => sendFile(res, await support.findAttachment({ ticketId: req.params.id, fileId: req.params.fileId }))));
+
+// ── Chatbot (services/supportChat.js) ─────────────────────
+router.use('/chat', (req, res, next) => (chat.enabled() ? next() : res.status(404).json({ error: 'The support chat is not available.', code: 'CHAT_OFF' })));
+const withChat = (fn) => handle(async (req, res) => res.json({
+  session: await fn({ tenantId: req.identity.tenantId, userId: req.user.id, role: req.identity.role, sessionId: req.params.id, input: req.body }),
+}));
+
+router.get('/chat', withChat(chat.current));
+router.post('/chat/messages', replyLimit, withChat(chat.say));
+router.post('/chat/:id/messages', replyLimit, withChat(chat.say));
+router.post('/chat/:id/rating', withChat(chat.rate));
+router.post('/chat/:id/handoff', withChat(chat.talkToTeam));
+router.post('/chat/:id/close', withChat(chat.close));
 
 module.exports = router;

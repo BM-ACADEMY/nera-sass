@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { FiChevronLeft, FiChevronRight, FiLifeBuoy, FiMail, FiMessageSquare, FiPlus } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import { LoadError, PageHeader } from '../developer/DeveloperKit.jsx';
 import { when } from '../developer/developerPolicy.js';
-import { TYPE_LABELS } from './supportPolicy.js';
+import { TYPE_LABELS, supportChannels } from './supportPolicy.js';
+import { SupportChatContext } from './SupportChatContext.js';
 import { StatusBadge } from './SupportKit.jsx';
 import { useSupportUpdates } from './useSupportUpdates.js';
 import NewTicketDialog from './NewTicketDialog.jsx';
@@ -16,14 +17,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const PAGE_SIZE = 20;
-const CHANNELS = [
-  { icon: FiMail, title: 'Ticket and email', text: 'Raise a ticket here. Replies also reach your email.', ready: true },
-  { icon: FiMessageSquare, title: 'Chatbot', text: 'Get instant answers in your panel.' },
-];
+const CHANNEL_ICONS = { mail: FiMail, chatbot: FiMessageSquare };
 
 // /support: the workspace's tickets.
 export default function SupportPage() {
   const navigate = useNavigate();
+  const openChat = useContext(SupportChatContext);
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -50,15 +49,19 @@ export default function SupportPage() {
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        {CHANNELS.map(({ icon: Icon, title, text, ready }) => (
-          <Card key={title} className={`flex-row items-start gap-3 px-4 py-4 ${ready ? '' : 'bg-muted/50 shadow-none'}`}>
+        {supportChannels(openChat).map(({ id, title, text, ready }) => {
+          const Icon = CHANNEL_ICONS[id];
+          return (
+          <Card key={id} className={`flex-row items-start gap-3 px-4 py-4 ${ready ? '' : 'bg-muted/50 shadow-none'}`}>
             <Icon className={`mt-0.5 size-5 shrink-0 ${ready ? 'text-blue-600' : 'text-slate-400'}`} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{title}{!ready && <Badge variant="muted">Coming soon</Badge>}</div>
               <p className="mt-0.5 text-[13px] text-muted-foreground">{text}</p>
             </div>
+            {id === 'chatbot' && ready && <Button size="sm" variant="outline" className="ml-auto" onClick={openChat}>Start chat</Button>}
           </Card>
-        ))}
+          );
+        })}
       </div>
 
       <Card className="gap-0 overflow-hidden py-0">

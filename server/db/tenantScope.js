@@ -85,6 +85,7 @@ const TENANT_SCOPED = new Map([
   // support tickets and their messages
   ['tickets', {}],
   ['ticket_messages', {}],
+  ['chat_sessions', {}],
   // billing (plans is the platform price list and is not scoped)
   ['subscriptions', {}],
   ['wallet_ledger', {}],

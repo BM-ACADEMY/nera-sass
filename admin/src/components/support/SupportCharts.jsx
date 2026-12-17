@@ -92,11 +92,26 @@ const ChannelPie = ({ data }) => {
   );
 };
 
-const ChartCard = ({ title, chart: Chart }) => {
+// What became of the support chats that started in this period.
+const BotStats = ({ data: { bot } }) => {
+  if (!bot.chats) return <p className="text-sm text-muted-foreground">No bot chats in this period.</p>;
+  const stats = [['Bot chats', bot.chats], ['Solved by bot', `${bot.solved_percent}%`], ['Passed to team', bot.handoffs], ['👍 Helpful', bot.up], ['👎 Not helpful', bot.down]];
+  return (
+    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+      {stats.map(([label, value]) => (
+        <div key={label} className="flex flex-col-reverse justify-end gap-0.5">
+          <dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-2xl font-bold">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+};
+
+const ChartCard = ({ title, chart: Chart, className = '' }) => {
   const [range, setRange] = useState('week');
   const { data, loading } = useStats(range);
   return (
-    <Card className="gap-5 p-5">
+    <Card className={`gap-5 p-5 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-semibold">{title}</h3>
         <RangeSelect value={range} onChange={setRange} label={`${title} period`} />
@@ -112,6 +127,7 @@ const SupportCharts = () => (
   <div className="grid gap-5 lg:grid-cols-2">
     <ChartCard title="Ticket reply rate" chart={ReplyRate} />
     <ChartCard title="Tickets Channels" chart={ChannelPie} />
+    <ChartCard title="Support chatbot" chart={BotStats} className="lg:col-span-2" />
   </div>
 );
 
