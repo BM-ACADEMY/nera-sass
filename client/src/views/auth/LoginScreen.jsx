@@ -128,7 +128,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
     setWaDeadline(codeDeadline(status));
   };
 
-  useEffect(() => { document.title = 'Sign in · Getnera'; }, []);
+  useEffect(() => { document.title = 'Getnera | AI WhatsApp CRM for Businesses'; }, []);
 
   const restart = (text = '') => {
     setStep('password');

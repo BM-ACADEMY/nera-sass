@@ -26,7 +26,7 @@ export const IconMail = (p) => (<svg {...base} {...p}><rect x="3" y="5" width="1
 export const IconPhone = (p) => (<svg {...base} {...p}><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg>)
 
 export function Logo({ size = 30, mark = false }) {
-  if (mark) return <img src="/logo-mark.png" height={size} width={Math.round(size * 1803 / 705)} alt="" aria-hidden="true" style={{ display: 'block' }} />
+  if (mark) return <img src="/logo-mark.png" height={size} alt="" aria-hidden="true" style={{ display: 'block', width: 'auto', flexShrink: 0 }} />
   return (
     <img src="/logo.png" width={size} height={size} alt="" aria-hidden="true" style={{ borderRadius: size * 0.25, display: 'block' }} />
   )
