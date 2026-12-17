@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info } from 'lucide-react';
 import gnLogoMark from '../../assets/gn-logo-mark.png';
 import LoginSideArt from '../../components/auth/LoginSideArt.jsx';
+import LoginNetworkBg from '../../components/auth/LoginNetworkBg.jsx';
 import { api } from '../../services/api.js';
 import { mfaErrorKind, NOTICES } from '../../services/session.js';
 import OtpInput from '../../components/auth/OtpInput.jsx';
@@ -341,10 +342,11 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
 
   return (
     <div className="relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
+      <LoginNetworkBg />
       <LoginSideArt />
 
       {/* Top-left Getnera brand mark */}
-      <header className="relative z-10 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16">
+      <header className="relative z-10 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16 lg:pt-[clamp(8px,calc(12svh-66px),28px)]">
         <div className="inline-flex items-center gap-2.5">
           <img src={gnLogoMark} alt="" className="h-7 w-auto sm:h-8" />
           <span className="text-xl font-extrabold tracking-tight text-[#0d1b14]">Getnera</span>
@@ -352,10 +354,10 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
       </header>
 
       {/* Left-aligned login column */}
-      <main className="relative z-10 flex flex-1 items-center px-5 py-5 sm:px-10 sm:py-8 lg:w-[58%] lg:px-16">
+      <main className="relative z-10 flex flex-1 items-center px-5 py-5 sm:px-10 sm:py-8 lg:w-[58%] lg:px-16 lg:py-[clamp(8px,calc(15svh-88px),32px)]">
         <div className="mx-auto w-full max-w-[440px]">
           {step === 'password' && (
-            <div className="mb-5 sm:mb-6">
+            <div className="mb-5 sm:mb-6 lg:mb-[clamp(10px,calc(10svh-54px),24px)]">
               <h1 className="m-0 text-[32px] font-extrabold leading-tight tracking-tight text-[#0d1b14] sm:text-[44px]">
                 Welcome back! <span className="gn-wave inline-block">👋</span>
               </h1>
@@ -364,7 +366,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             </div>
           )}
 
-          <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8">
+          <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8 lg:py-[clamp(16px,calc(12svh-60px),32px)]">
             {art && <div className="mb-3 flex justify-center">{art}</div>}
             {step === 'password' ? (
               <>
@@ -550,15 +552,23 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-500 sm:mt-5 sm:justify-between sm:text-left">
+          <div className="mt-4 flex items-center justify-center gap-2.5 text-[12.5px] font-medium text-slate-500">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg>
+            <span>Secure</span>
+            <span className="text-slate-300">|</span>
+            <span>Encrypted</span>
+            <span className="text-slate-300">|</span>
+            <span>2-step verification</span>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 whitespace-nowrap text-xs text-slate-500 sm:mt-5 sm:justify-start">
             <span>© {YEAR} Afra Ventures Private Limited</span>
-            <div className="flex items-center gap-2">
-              <Link to="/privacy-policy" className="hover:text-[#0d1b14]">Privacy</Link>
-              <span>·</span>
-              <Link to="/terms-and-conditions" className="hover:text-[#0d1b14]">Terms</Link>
-              <span>·</span>
-              <Link to="/data-deletion" className="hover:text-[#0d1b14]">Data deletion</Link>
-            </div>
+            <span className="text-slate-300">|</span>
+            <Link to="/privacy-policy" className="hover:text-[#0d1b14]">Privacy</Link>
+            <span className="text-slate-300">|</span>
+            <Link to="/terms-and-conditions" className="hover:text-[#0d1b14]">Terms</Link>
+            <span className="text-slate-300">|</span>
+            <Link to="/data-deletion" className="hover:text-[#0d1b14]">Data deletion</Link>
           </div>
         </div>
       </main>
