@@ -52,6 +52,35 @@ const Choice = ({ label, value, options, onChange, disabled }) => (
   </div>
 );
 
+const EVENTS = { created: 'Ticket received', in_progress: 'Work started', reply: 'Reply', resolved: 'Resolved' };
+const OUTCOMES = {
+  sending: { label: 'Sending', dot: 'bg-slate-400' },
+  sent: { label: 'Sent', dot: 'bg-green-500' },
+  skipped: { label: 'Not sent', dot: 'bg-slate-400' },
+  failed: { label: 'Failed', dot: 'bg-red-500' },
+};
+
+// Mails and WhatsApp messages the customer got about this ticket, newest first.
+const Notifications = ({ rows }) => (
+  <div className="border-t border-border pt-5">
+    <h3 className="mb-3 text-sm font-semibold">Notifications</h3>
+    {rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing sent yet.</p>}
+    <ol className="flex max-h-80 flex-col overflow-y-auto">
+      {[...rows].reverse().map((n, index) => {
+        const outcome = OUTCOMES[n.status] || OUTCOMES.sending;
+        return (
+          <li key={`${n.at}-${n.channel}-${index}`} className="relative ml-1 border-l border-border pb-4 pl-4 text-sm last:pb-0">
+            <span className={cn('absolute top-1.5 -left-1 size-2 rounded-full', outcome.dot)} />
+            <div className="font-medium">{EVENTS[n.event] || n.event}</div>
+            <div className="text-xs text-muted-foreground">{n.channel === 'whatsapp' ? 'WhatsApp' : 'Email'} · {outcome.label} · {fullDateTime(n.sentAt || n.at)}</div>
+            {n.error && <div className={cn('mt-0.5 text-xs break-words', n.status === 'failed' ? 'text-red-700' : 'text-muted-foreground')}>{n.error}</div>}
+          </li>
+        );
+      })}
+    </ol>
+  </div>
+);
+
 const person = (p) => p && `${p.name} (${p.email})`;
 
 const TicketDetail = ({ ticketId, onBack }) => {
@@ -88,7 +117,7 @@ const TicketDetail = ({ ticketId, onBack }) => {
     );
   }
 
-  const { ticket, messages, tenant, staff } = data;
+  const { ticket, messages, tenant, staff, notifications } = data;
   const closed = ticket.status === 'closed';
   const asNote = internal || closed; // a closed ticket only takes notes
 
@@ -193,6 +222,7 @@ const TicketDetail = ({ ticketId, onBack }) => {
               {info.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}
             </dl>
           </div>
+          <Notifications rows={notifications} />
         </Card>
       </div>
     </div>

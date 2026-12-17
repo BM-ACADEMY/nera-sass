@@ -88,9 +88,9 @@ function SectionRoute({ user, section, children, sendHome = false }) {
   return sendHome ? <Navigate to={home} replace /> : <NoAccess home={home} />;
 }
 
-// Signed out: to the login page. A ticket link from a support email opens that
+// Signed out: to the login page. A ticket link from an email or WhatsApp opens that
 // ticket after sign-in; every other address starts at the dashboard.
-const isTicketPath = (path) => /^\/support\/\d+$/.test(path || '');
+const isTicketPath = (path) => /^\/support\/(tickets\/GN-)?\d+$/i.test(path || '');
 function ToLogin() {
   const { pathname } = useLocation();
   return <Navigate to="/login" replace state={isTicketPath(pathname) ? { from: pathname } : null} />;
@@ -196,7 +196,9 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               {/* API only workspaces have no app plan: their plan is on Developer → Usage & Plan. */}
               <Route path="/billing" element={apiOnly ? <Navigate to="/developer/usage" replace /> : user?.role === 'staff' ? <NoAccess home={homePath(mySections(user), MENU)} /> : <BillingPage />} />
               <Route path="/support" element={<SupportPage />} />
-              <Route path="/support/:ticketId" element={<TicketPage />} />
+              <Route path="/support/tickets/:ticketNo" element={<TicketPage />} />
+              {/* Links in older ticket emails carry the plain id. */}
+              <Route path="/support/:ticketNo" element={<TicketPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
               {/* Developer (Messaging API): API keys are for Owners (api_keys.manage); the server checks again. */}
               <Route path="/developer/api-keys" element={user?.role === 'owner' ? <ApiKeysPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />

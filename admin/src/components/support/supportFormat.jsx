@@ -7,9 +7,8 @@ export const TYPES = { billing: 'Billing', technical: 'Technical', whatsapp: 'Wh
 export const STATUSES = { open: 'Open', in_progress: 'In progress', resolved: 'Resolved', closed: 'Closed' };
 export const PRIORITIES = { low: 'Low', normal: 'Normal', high: 'High' };
 export const RANGES = { today: 'Today', week: 'This week', month: 'This month', all: 'All time' };
-// `color` is the chart fill; the three stay apart for colour-blind readers.
+// `color` is the chart fill; they stay apart for colour-blind readers.
 export const CHANNELS = {
-  whatsapp: { label: 'WhatsApp', badge: 'success', color: '#15803d' },
   mail: { label: 'Mail', badge: 'info', color: '#3b82f6' },
   chatbot: { label: 'Chatbot', badge: 'purple', color: '#7e22ce' },
 };

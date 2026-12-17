@@ -1,0 +1,137 @@
+/**
+ * Tells the customer about their support ticket, after the change is saved:
+ *
+ *   event         email   WhatsApp template
+ *   created       yes     SUPPORT_WA_TPL_RAISED
+ *   in_progress   yes     -        (only the first time)
+ *   reply         yes     -        (never for internal notes)
+ *   resolved      yes     SUPPORT_WA_TPL_RESOLVED  (once per resolve)
+ *
+ * Every attempt is kept on the ticket (notifications[]) and claimed there with
+ * one conditional update before sending, so an event goes out at most once per
+ * channel. Never throws: a failure is logged and recorded, nothing else.
+ *
+ *   SUPPORT_WA_TENANT_ID      workspace whose connected number sends (Getnera's own);
+ *                             empty: no WhatsApp
+ *   SUPPORT_WA_TPL_RAISED     default support_ticket_raised
+ *   SUPPORT_WA_TPL_RESOLVED   default support_ticket_resolved
+ *   SUPPORT_WA_TPL_LANG       default en
+ *
+ * Both templates: body {{1}} first name, {{2}} ticket number; URL button 0
+ * ending in {{1}}, the ticket number (<client panel>/support/tickets/{{1}}).
+ */
+const { Tickets, Users, Tenants, Clients } = require('../models');
+const { runAsSystem, runAsTenant } = require('./tenantContext');
+const { normalisePhone } = require('./messagingApiRules');
+const { postTemplate } = require('./messagingApiSend');
+const { param } = require('./alertWhatsapp');
+const { brandSenderForClientId } = require('./tenantSender');
+const { notifyStaff } = require('./realtime');
+const sendPolicy = require('./sendPolicy');
+const notify = require('./notify');
+
+const env = (name, fallback = '') => String(process.env[name] || '').trim() || fallback;
+const TEMPLATES = {
+  created: () => env('SUPPORT_WA_TPL_RAISED', 'support_ticket_raised'),
+  resolved: () => env('SUPPORT_WA_TPL_RESOLVED', 'support_ticket_resolved'),
+};
+
+const sent = (messageId) => ({ status: 'sent', messageId: messageId || null });
+const skipped = (error) => ({ status: 'skipped', error });
+
+/** Digits with country code, as Meta wants them, or null. A bare Indian mobile number gets 91. */
+function toE164(value) {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (/^0[6-9]\d{9}$/.test(digits)) digits = digits.slice(1);
+  if (/^[6-9]\d{9}$/.test(digits)) digits = `91${digits}`;
+  return normalisePhone(digits);
+}
+
+// Whoever raised the ticket first, then the workspace owner. Only active logins.
+async function peopleFor(ticket, tenant) {
+  const ids = [ticket.created_by, tenant?.owner_user_id].filter((id) => id != null);
+  const users = await Users.find(
+    { id: { $in: ids }, tenant_id: ticket.tenant_id, is_active: { $ne: false } },
+    { _id: 0, id: 1, name: 1, email: 1, phone: 1 },
+  ).lean();
+  return [...new Set(ids)].map((id) => users.find((u) => u.id === id)).filter(Boolean);
+}
+
+async function sendEmail(ticket, event, people, extra) {
+  const user = people.find((p) => p.email);
+  if (!user) throw new Error('no email address for this ticket');
+  const result = await notify.supportTicketEmail({ to: user.email, name: user.name, kind: event, ticketNo: ticket.ticket_no, ...extra });
+  return result.delivered ? sent(result.messageId) : skipped('Email is switched off on the server');
+}
+
+async function sendWhatsapp(ticket, event, people, tenant) {
+  const senderTenantId = Number(env('SUPPORT_WA_TENANT_ID'));
+  if (!senderTenantId) return skipped('WhatsApp is not set up (SUPPORT_WA_TENANT_ID)');
+  if (tenant?.support_whatsapp === false) return skipped('The customer switched off support updates on WhatsApp');
+  const person = people.find((p) => toE164(p.phone));
+  if (!person) return skipped('No phone number');
+  const to = toE164(person.phone);
+
+  return runAsTenant(senderTenantId, async () => {
+    const brand = await Clients.findOne({ phone_number_id: { $nin: [null, ''] }, whatsapp_status: 'verified' }, { _id: 0, id: 1 }).sort({ id: 1 }).lean();
+    const sender = await brandSenderForClientId(brand?.id);
+    if (!sender) throw new Error('the support workspace has no verified WhatsApp number');
+    const policy = await sendPolicy.checkSend({ lead: { phone: to }, kind: 'utility', messageType: 'template', phoneNumberId: sender.phoneNumberId });
+    if (!policy.ok) return skipped(policy.message);
+    const firstName = String(person.name || '').trim().split(/\s+/)[0] || 'there';
+    const text = (value) => ({ type: 'text', text: value });
+    return sent(await postTemplate(sender, to, { name: TEMPLATES[event](), language: env('SUPPORT_WA_TPL_LANG', 'en') }, [
+      { type: 'body', parameters: [text(param(firstName, 60)), text(ticket.ticket_no)] },
+      { type: 'button', sub_type: 'url', index: '0', parameters: [text(ticket.ticket_no)] },
+    ]));
+  });
+}
+
+// `key` names one occurrence of the event, e.g. one resolve.
+async function once(ticket, { channel, event, key }, send) {
+  const label = channel === 'email' ? 'email' : 'WhatsApp';
+  try {
+    const claimed = await Tickets.updateOne(
+      { id: ticket.id, notifications: { $not: { $elemMatch: { channel, key } } } },
+      { $push: { notifications: { channel, event, key, status: 'sending', messageId: null, error: null, at: new Date(), sentAt: null } } },
+    );
+    if (!claimed.modifiedCount) return;
+    let result;
+    try {
+      result = await send();
+    } catch (error) {
+      const code = error.extra?.meta_code;
+      result = { status: 'failed', error: `${error.message}${code ? ` (WhatsApp error ${code})` : ''}`.slice(0, 300) };
+      console.error(`[support] ${event} ${label} for ${ticket.ticket_no} failed:`, result.error);
+    }
+    await Tickets.updateOne({ id: ticket.id, notifications: { $elemMatch: { channel, key } } }, {
+      $set: {
+        'notifications.$.status': result.status,
+        'notifications.$.messageId': result.messageId || null,
+        'notifications.$.error': result.error || null,
+        'notifications.$.sentAt': result.status === 'sent' ? new Date() : null,
+      },
+    });
+  } catch (error) {
+    console.error(`[support] ${event} ${label} for ${ticket.ticket_no} not recorded:`, error.message);
+  }
+}
+
+/**
+ * Sends what the event calls for. Not awaited by the request.
+ * `key` defaults to the event itself: once per ticket.
+ */
+function ticketEvent(ticket, event, { key = event, ...extra } = {}) {
+  return runAsSystem(async () => {
+    const tenant = await Tenants.findOne({ id: ticket.tenant_id }, { _id: 0, owner_user_id: 1, support_whatsapp: 1 }).lean();
+    const people = await peopleFor(ticket, tenant);
+    await Promise.all([
+      once(ticket, { channel: 'email', event, key }, () => sendEmail(ticket, event, people, extra)),
+      TEMPLATES[event] && once(ticket, { channel: 'whatsapp', event, key }, () => sendWhatsapp(ticket, event, people, tenant)),
+    ]);
+    notifyStaff('support:changed', { ticket_id: ticket.id }); // the timeline in the admin panel
+  }, 'support-notify').catch((error) => console.error(`[support] ${event} notifications for ${ticket.ticket_no} failed:`, error.message));
+}
+
+module.exports = { ticketEvent, toE164 };
