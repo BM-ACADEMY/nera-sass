@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { message } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
-import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info, X, CheckCircle2 } from 'lucide-react';
 import gnLogoMark from '../../assets/gn-logo-mark.png';
 import LoginSideArt from '../../components/auth/LoginSideArt.jsx';
 import LoginNetworkBg from '../../components/auth/LoginNetworkBg.jsx';
@@ -47,6 +47,18 @@ const PrimaryButton = ({ children, className, ...props }) => (
   </button>
 );
 
+// "Forgot password" progress lives in sessionStorage: a refresh stays on the
+// same step, closing the tab (or the X) clears it.
+const FORGOT_KEY = 'gnForgot';
+const readForgot = () => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(FORGOT_KEY) || 'null');
+    if (!saved?.step) return null;
+    if (saved.step === 'forgot-new' && !(saved.tokenExp > Date.now())) return { step: 'forgot-email', email: saved.email || '' };
+    return saved;
+  } catch { return null; }
+};
+
 const LinkButton = ({ children, className, ...props }) => (
   <button type="button" {...props} className={cn('inline-flex cursor-pointer items-center gap-1.5 text-[13px] hover:underline disabled:cursor-default disabled:text-slate-400 disabled:no-underline', className)}>
     {children}
@@ -79,9 +91,12 @@ const CodeTimer = ({ left, sent }) => {
   );
 };
 
-const Field = ({ label, htmlFor, children }) => (
+const Field = ({ label, htmlFor, extra, children }) => (
   <div className="flex flex-col gap-2">
-    <label htmlFor={htmlFor} className="text-[13px] font-semibold text-slate-700">{label}</label>
+    <div className="flex items-center justify-between">
+      <label htmlFor={htmlFor} className="text-[13px] font-semibold text-slate-700">{label}</label>
+      {extra}
+    </div>
     {children}
   </div>
 );
@@ -93,10 +108,11 @@ const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white pl-1
 // or a recovery code. Accounts that must use two-step verification set a
 // method up here first.
 export function LoginScreen({ login, completeSession, authLoading, initialNotice }) {
+  const [savedForgot] = useState(readForgot);
   const [values, setValues] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState(initialNotice || '');
-  const [step, setStep] = useState('password'); // password | choose | verify | setup-choose | setup-email | setup-whatsapp-number | setup-whatsapp | setup-totp | codes
+  const [step, setStep] = useState(savedForgot?.step || 'password'); // password | choose | verify | setup-choose | setup-email | setup-whatsapp-number | setup-whatsapp | setup-totp | codes
   const [busy, setBusy] = useState(false);
   const [mfaToken, setMfaToken] = useState('');
   const [methods, setMethods] = useState([]);
@@ -114,6 +130,82 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
   const [recoveryCodes, setRecoveryCodes] = useState([]);
   const [pending, setPending] = useState(null);
   const [resendIn, setResendIn] = useCountdown();
+  const [forgot, setForgot] = useState({ email: savedForgot?.email || '', token: savedForgot?.token || '', tokenExp: savedForgot?.tokenExp || 0 });
+  const [newPass, setNewPass] = useState({ password: '', confirm: '' });
+  const [showNew, setShowNew] = useState(false);
+
+  useEffect(() => {
+    if (step.startsWith('forgot') && step !== 'forgot-done') sessionStorage.setItem(FORGOT_KEY, JSON.stringify({ step, ...forgot, resendUntil: Date.now() + resendIn * 1000 }));
+    else sessionStorage.removeItem(FORGOT_KEY);
+  }, [step, forgot]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const left = Math.ceil(((savedForgot?.resendUntil || 0) - Date.now()) / 1000);
+    if (left > 0) setResendIn(left);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openForgot = () => { setForgot({ email: values.email, token: '', tokenExp: 0 }); setCode(''); setNotice(''); setStep('forgot-email'); };
+  const closeForgot = () => {
+    sessionStorage.removeItem(FORGOT_KEY);
+    setForgot({ email: '', token: '', tokenExp: 0 });
+    setNewPass({ password: '', confirm: '' });
+    setCode('');
+    setStep('password');
+  };
+  const sendResetCode = async (e) => {
+    e?.preventDefault();
+    setBusy(true);
+    try {
+      const res = await api.post('/auth/password/forgot-code', { email: forgot.email.trim(), audience: 'app' });
+      setResendIn(res.resend_after || 60);
+      setCode('');
+      setStep('forgot-code');
+      message.success('If this email has a Getnera account, a code is on its way.');
+    } catch (err) {
+      message.error(err.userMessage || 'The code could not be sent. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const verifyResetCode = async (value = code) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await api.post('/auth/password/verify-code', { email: forgot.email.trim(), code: value });
+      setForgot((f) => ({ ...f, token: res.token, tokenExp: Date.now() + (res.expires_in || 600) * 1000 }));
+      setCode('');
+      setStep('forgot-new');
+    } catch (err) {
+      setInvalid(true);
+      setCode('');
+      setTimeout(() => setInvalid(false), 400);
+      const left = err.response?.data?.attempts_left;
+      message.error(left > 0 ? `Wrong code. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'The code is wrong or has expired. Ask for a new one.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveNewPassword = async (e) => {
+    e.preventDefault();
+    if (newPass.password !== newPass.confirm) { message.error('The two passwords do not match'); return; }
+    setBusy(true);
+    try {
+      await api.post('/auth/password/reset', { token: forgot.token, password: newPass.password });
+      setValues((v) => ({ ...v, email: forgot.email.trim(), password: '' }));
+      setNewPass({ password: '', confirm: '' });
+      setForgot({ email: '', token: '', tokenExp: 0 });
+      setStep('forgot-done');
+    } catch (err) {
+      if (err.status === 410) {
+        message.error('This reset expired. Ask for a new code.');
+        setForgot((f) => ({ ...f, token: '', tokenExp: 0 }));
+        setStep('forgot-email');
+      } else {
+        message.error(err.detail || err.userMessage || 'The password could not be changed');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
   // WhatsApp codes: when the code on screen ends (0: none sent) and what is
   // left of today's sign-in codes.
   const [waDeadline, setWaDeadline] = useState(0);
@@ -311,6 +403,10 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
     'setup-whatsapp-number': <MethodTile method="whatsapp" size={72} />,
     'setup-whatsapp': <MethodTile method="whatsapp" size={72} />,
     codes: <ShieldArt className="h-24 w-auto" />,
+    'forgot-email': <EmailCodeArt className="h-24 w-auto" />,
+    'forgot-code': <EmailCodeArt className="h-24 w-auto" />,
+    'forgot-new': <ShieldArt className="h-24 w-auto" />,
+    'forgot-done': <ShieldArt className="h-24 w-auto" />,
   }[step];
 
   const heading = {
@@ -329,6 +425,10 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
     'setup-whatsapp': ['Check WhatsApp', `Enter the 6-digit code we sent to ${whatsappHint || 'your WhatsApp'} to turn on WhatsApp verification.`],
     'setup-totp': ['Set up the authenticator app', 'Scan the QR code with Google Authenticator, Microsoft Authenticator or Authy.'],
     codes: ['Save your recovery codes', 'If you lose your phone or email access, each code lets you sign in once.'],
+    'forgot-email': ['Forgot your password?', 'Enter your workspace email. We will email you a 6-digit code.'],
+    'forgot-code': ['Check your email', `If ${forgot.email || 'that email'} has a Getnera account, we sent a 6-digit code to it. Paste it below.`],
+    'forgot-new': ['Choose a new password', 'Use at least 10 characters. You will be signed out on other devices.'],
+    'forgot-done': ['Password changed', 'Sign in with your new password.'],
   }[step];
 
   const back = <LinkButton onClick={() => restart()} className="text-slate-500"><ArrowLeft size={14} /> Back to sign in</LinkButton>;
@@ -366,7 +466,12 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             </div>
           )}
 
-          <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8 lg:py-[clamp(16px,calc(12svh-60px),32px)]">
+          <div className="relative w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8 lg:py-[clamp(16px,calc(12svh-60px),32px)]">
+            {step.startsWith('forgot') && (
+              <button type="button" onClick={closeForgot} aria-label="Close and go back to sign in" className="absolute right-3 top-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700">
+                <X size={16} />
+              </button>
+            )}
             {art && <div className="mb-3 flex justify-center">{art}</div>}
             {step === 'password' ? (
               <>
@@ -395,7 +500,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                     <input id="email" type="email" autoComplete="email" required placeholder="you@company.com" value={values.email} onChange={(e) => setValues((v) => ({ ...v, email: e.target.value }))} className={inputClass} />
                   </div>
                 </Field>
-                <Field label="Password" htmlFor="password">
+                <Field label="Password" htmlFor="password" extra={<button type="button" onClick={openForgot} className="cursor-pointer text-[13px] font-medium text-[#15803d] hover:underline">Forgot password?</button>}>
                   <div className="relative">
                     <Lock size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required placeholder="Enter your password" value={values.password} onChange={(e) => setValues((v) => ({ ...v, password: e.target.value }))} className={cn(inputClass, 'pr-11')} />
@@ -535,6 +640,58 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                   <LinkButton onClick={() => { setStep('setup-choose'); setCode(''); }} className="text-slate-600">Choose another method</LinkButton>
                 </div>
               </form>
+            )}
+
+            {step === 'forgot-email' && (
+              <form onSubmit={sendResetCode} className="flex flex-col gap-5">
+                <Field label="Email" htmlFor="forgot-email">
+                  <div className="relative">
+                    <Mail size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input id="forgot-email" type="email" autoComplete="email" autoFocus required placeholder="you@company.com" value={forgot.email} onChange={(e) => setForgot((f) => ({ ...f, email: e.target.value }))} className={inputClass} />
+                  </div>
+                </Field>
+                <PrimaryButton type="submit" disabled={busy || !forgot.email.trim()} aria-busy={busy}>{busy ? <Spinner /> : 'Send code'}</PrimaryButton>
+              </form>
+            )}
+
+            {step === 'forgot-code' && (
+              <form onSubmit={(e) => { e.preventDefault(); verifyResetCode(); }} className="flex flex-col gap-5">
+                <OtpInput value={code} onChange={setCode} onComplete={verifyResetCode} invalid={invalid} disabled={busy} />
+                <PrimaryButton type="submit" disabled={busy || code.length !== 6} aria-busy={busy}>{busy ? <Spinner /> : 'Verify code'}</PrimaryButton>
+                <div className="flex flex-col items-center gap-2">
+                  <LinkButton disabled={resendIn > 0 || busy} onClick={() => sendResetCode()} className="text-[#15803d]">
+                    {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Didn’t get it? Resend code'}
+                  </LinkButton>
+                  <LinkButton onClick={() => { setCode(''); setStep('forgot-email'); }} className="text-slate-600">Use a different email</LinkButton>
+                </div>
+              </form>
+            )}
+
+            {step === 'forgot-new' && (
+              <form onSubmit={saveNewPassword} className="flex flex-col gap-5">
+                {[['new-password', 'New password', 'password', 'At least 10 characters'], ['confirm-password', 'Confirm new password', 'confirm', 'Type it again']].map(([id, label, key, ph], i) => (
+                  <Field key={id} label={label} htmlFor={id}>
+                    <div className="relative">
+                      <Lock size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input id={id} type={showNew ? 'text' : 'password'} autoComplete="new-password" autoFocus={i === 0} required placeholder={ph} value={newPass[key]} onChange={(e) => setNewPass((p) => ({ ...p, [key]: e.target.value }))} className={cn(inputClass, 'pr-11')} />
+                      {i === 0 && (
+                        <button type="button" tabIndex={-1} onClick={() => setShowNew((v) => !v)} aria-label={showNew ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                          {showNew ? <EyeOff size={17} /> : <Eye size={17} />}
+                        </button>
+                      )}
+                    </div>
+                  </Field>
+                ))}
+                {newPass.confirm && newPass.confirm !== newPass.password && <p className="-mt-3 text-xs text-red-600">The two passwords do not match.</p>}
+                <PrimaryButton type="submit" disabled={busy || !newPass.password || newPass.password !== newPass.confirm} aria-busy={busy}>{busy ? <Spinner /> : 'Save new password'}</PrimaryButton>
+              </form>
+            )}
+
+            {step === 'forgot-done' && (
+              <div className="flex flex-col items-center gap-4">
+                <CheckCircle2 size={40} className="text-[#15803d]" />
+                <PrimaryButton type="button" onClick={closeForgot}>Back to sign in</PrimaryButton>
+              </div>
             )}
 
             {step === 'codes' && (
