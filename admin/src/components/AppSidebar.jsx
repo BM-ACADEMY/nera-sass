@@ -49,7 +49,7 @@ const AppSidebar = ({
       <SidebarHeader className="border-b border-sidebar-border/70 px-2 py-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="getnera-brand hover:bg-transparent active:bg-transparent">
+            <SidebarMenuButton size="lg" className="getnera-brand group-data-[collapsible=icon]:size-9! hover:bg-transparent active:bg-transparent">
               <img src={getneraLogo} alt="Getnera" className="size-9 shrink-0 rounded-lg object-contain" />
               <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate text-[15px] font-bold tracking-tight text-white">Getnera Admin</span>
@@ -76,15 +76,15 @@ const AppSidebar = ({
                       isActive={activeTab === key}
                       tooltip={badge ? `${label} (${badge} unread)` : label}
                       onClick={() => select(key)}
-                      className="getnera-nav-item"
+                      className="getnera-nav-item group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!"
                     >
                       <span className="getnera-nav-icon">
-                        {whatsapp ? <FaWhatsapp /> : <Icon />}
+                        {whatsapp ? <FaWhatsapp className="ni-whatsapp" /> : <Icon />}
                       </span>
                       <span className="getnera-nav-label">{label}</span>
                     </SidebarMenuButton>
                     {badge > 0 && (
-                      <SidebarMenuBadge className={`top-1/2 -translate-y-1/2 right-2 rounded-full ${whatsapp ? 'bg-[#25D366]' : 'bg-blue-600'} text-white peer-data-[active=true]/menu-button:text-white`}>
+                      <SidebarMenuBadge className={`top-1/2! -translate-y-1/2 right-2 rounded-full ${whatsapp ? 'bg-[#25D366]' : 'bg-blue-600'} text-white peer-data-[active=true]/menu-button:text-white`}>
                         {badge > 99 ? '99+' : badge}
                       </SidebarMenuBadge>
                     )}
@@ -101,7 +101,7 @@ const AppSidebar = ({
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" isActive={activeTab === 'settings'} className="getnera-account-button data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
+                <SidebarMenuButton size="lg" isActive={activeTab === 'settings'} className="getnera-account-button group-data-[collapsible=icon]:size-9! data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
                   <UserAvatar name={userProfile?.name} role={userProfile?.staff_role || 'superadmin'} size={32} />
                   <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                     <span className="truncate text-[13px] font-semibold">{userProfile?.name || 'Platform Admin'}</span>
