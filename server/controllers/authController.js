@@ -907,26 +907,29 @@ exports.forgotPassword = async (req, res) => {
   }
 };
 
-// Admin panel "Forgot password": a 6-digit code by email instead of a link.
-// Staff accounts only; the answer never says whether the email exists.
+// "Forgot password" on the admin and customer login: a 6-digit code by email.
+// The answer never says whether the email exists.
 const RESET_CODE_MINUTES = 10;
 const RESET_CODE_RESEND_SECONDS = 60;
 const RESET_CODE_MAX_ATTEMPTS = 5;
 const resetCodeHash = (userId, code) => sha256(`reset:${userId}:${code}`);
 
 exports.forgotPasswordCode = async (req, res) => {
-  const answer = { success: true, message: 'If a staff account exists for that email, a code has been sent.', resend_after: RESET_CODE_RESEND_SECONDS, expires_in: RESET_CODE_MINUTES * 60 };
+  const answer = { success: true, message: 'If an account exists for that email, a code has been sent.', resend_after: RESET_CODE_RESEND_SECONDS, expires_in: RESET_CODE_MINUTES * 60 };
   try {
     const email = normalizeEmail(req.body?.email);
     if (!email) return res.json(answer);
     const user = await sys(() => Users.findOne({ email, is_active: { $ne: false } }, { _id: 0 }).lean());
-    if (!user || describeUser(user).kind !== 'staff') return res.json(answer);
+    // audience 'app' (customer login) or 'admin' (staff login): each login only resets its own kind of account.
+    const audience = req.body?.audience === 'app' ? 'app' : 'admin';
+    const kind = user && describeUser(user).kind;
+    if (!user || (audience === 'admin' ? kind !== 'staff' : kind === 'staff')) return res.json(answer);
     if (user.reset_code_sent_at && Date.now() - new Date(user.reset_code_sent_at).getTime() < RESET_CODE_RESEND_SECONDS * 1000) return res.json(answer);
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     await sys(() => Users.updateOne({ id: user.id }, {
       $set: { reset_code_hash: resetCodeHash(user.id, code), reset_code_expires_at: new Date(Date.now() + RESET_CODE_MINUTES * 60000), reset_code_sent_at: new Date(), reset_code_attempts: 0 },
     }));
-    await notify.passwordResetCodeEmail({ to: user.email, name: user.name, code, minutes: RESET_CODE_MINUTES })
+    await notify.passwordResetCodeEmail({ to: user.email, name: user.name, code, minutes: RESET_CODE_MINUTES, staff: audience === 'admin' })
       .catch((error) => console.error('[account] Reset code email not sent:', error.message));
     return res.json(answer);
   } catch (error) {
