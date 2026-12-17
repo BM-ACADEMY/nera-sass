@@ -907,6 +907,66 @@ exports.forgotPassword = async (req, res) => {
   }
 };
 
+// Admin panel "Forgot password": a 6-digit code by email instead of a link.
+// Staff accounts only; the answer never says whether the email exists.
+const RESET_CODE_MINUTES = 10;
+const RESET_CODE_RESEND_SECONDS = 60;
+const RESET_CODE_MAX_ATTEMPTS = 5;
+const resetCodeHash = (userId, code) => sha256(`reset:${userId}:${code}`);
+
+exports.forgotPasswordCode = async (req, res) => {
+  const answer = { success: true, message: 'If a staff account exists for that email, a code has been sent.', resend_after: RESET_CODE_RESEND_SECONDS, expires_in: RESET_CODE_MINUTES * 60 };
+  try {
+    const email = normalizeEmail(req.body?.email);
+    if (!email) return res.json(answer);
+    const user = await sys(() => Users.findOne({ email, is_active: { $ne: false } }, { _id: 0 }).lean());
+    if (!user || describeUser(user).kind !== 'staff') return res.json(answer);
+    if (user.reset_code_sent_at && Date.now() - new Date(user.reset_code_sent_at).getTime() < RESET_CODE_RESEND_SECONDS * 1000) return res.json(answer);
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    await sys(() => Users.updateOne({ id: user.id }, {
+      $set: { reset_code_hash: resetCodeHash(user.id, code), reset_code_expires_at: new Date(Date.now() + RESET_CODE_MINUTES * 60000), reset_code_sent_at: new Date(), reset_code_attempts: 0 },
+    }));
+    await notify.passwordResetCodeEmail({ to: user.email, name: user.name, code, minutes: RESET_CODE_MINUTES })
+      .catch((error) => console.error('[account] Reset code email not sent:', error.message));
+    return res.json(answer);
+  } catch (error) {
+    console.error('[account] forgot-password-code:', error.message);
+    return res.json(answer);
+  }
+};
+
+exports.verifyResetCode = async (req, res) => {
+  const wrong = (extra = {}) => res.status(400).json({ error: 'The code is wrong or has expired', code: 'INVALID_RESET_CODE', ...extra });
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const code = String(req.body?.code || '').replace(/\s/g, '');
+    if (!email || !/^\d{6}$/.test(code)) return wrong();
+    const user = await sys(() => Users.findOne({ email, is_active: { $ne: false } }, { _id: 0 }).lean());
+    if (!user || !user.reset_code_hash || !user.reset_code_expires_at || new Date(user.reset_code_expires_at) <= new Date()
+      || (user.reset_code_attempts || 0) >= RESET_CODE_MAX_ATTEMPTS) return wrong({ attempts_left: 0 });
+    const expected = Buffer.from(user.reset_code_hash);
+    const given = Buffer.from(resetCodeHash(user.id, code));
+    if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {
+      const attempts = (user.reset_code_attempts || 0) + 1;
+      const update = attempts >= RESET_CODE_MAX_ATTEMPTS
+        ? { $unset: { reset_code_hash: '', reset_code_expires_at: '' }, $set: { reset_code_attempts: attempts } }
+        : { $set: { reset_code_attempts: attempts } };
+      await sys(() => Users.updateOne({ id: user.id }, update));
+      return wrong({ attempts_left: Math.max(0, RESET_CODE_MAX_ATTEMPTS - attempts) });
+    }
+    // Conditional on the same hash: a code is exchanged for a reset token once.
+    const token = crypto.randomBytes(32).toString('base64url');
+    const result = await sys(() => Users.updateOne({ id: user.id, reset_code_hash: user.reset_code_hash }, {
+      $set: { reset_token_hash: sha256(token), reset_token_expires_at: new Date(Date.now() + RESET_CODE_MINUTES * 60000) },
+      $unset: { reset_code_hash: '', reset_code_expires_at: '', reset_code_attempts: '' },
+    }));
+    if (result.modifiedCount !== 1) return wrong({ attempts_left: 0 });
+    return res.json({ success: true, token, expires_in: RESET_CODE_MINUTES * 60 });
+  } catch (error) {
+    return fail(res, error);
+  }
+};
+
 exports.resetPassword = async (req, res) => {
   try {
     const { token, password } = req.body || {};

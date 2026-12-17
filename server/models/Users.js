@@ -43,6 +43,11 @@ module.exports = defineModel('users', {
   removed_by: { type: Number },
   reset_token_hash: { type: String },
   reset_token_expires_at: { type: Date },
+  // Admin "Forgot password" email code: hashed, short-lived, limited tries.
+  reset_code_hash: { type: String },
+  reset_code_expires_at: { type: Date },
+  reset_code_sent_at: { type: Date },
+  reset_code_attempts: { type: Number },
   mfa_enabled: { type: Boolean, default: false },
   mfa_secret_enc: { type: String },
   mfa_pending_secret_enc: { type: String },
