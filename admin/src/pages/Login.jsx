@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { FiMail, FiCopy, FiArrowLeft, FiChevronRight, FiKey, FiDownload } from 'react-icons/fi';
 import gnLogoMark from '@/assets/gn-logo-mark.png';
 import LoginSideArt from '@/components/security/LoginSideArt';
+import LoginNetworkBg from '@/components/security/LoginNetworkBg';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import axiosClient from '../api/axiosClient';
@@ -301,6 +302,7 @@ const Login = () => {
 
   return (
     <div className="relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
+      <LoginNetworkBg />
       <LoginSideArt />
 
       {/* Top-left Getnera brand mark */}

@@ -29,6 +29,27 @@ const STYLES = `
   @keyframes gn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
   @keyframes gn-glow { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.35); } }
   @keyframes gn-talk { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+  @keyframes gn-flow { to { stroke-dashoffset: -22; } }
+  @keyframes gn-draw {
+    0%, 90%, 100% { stroke-dashoffset: 1; opacity: 0; }
+    2%, 88% { opacity: 1; }
+    12%, 78% { stroke-dashoffset: 0; }
+  }
+  @keyframes gn-tip {
+    0%, 11%, 79%, 100% { opacity: 0; transform: scale(.3); }
+    14%, 76% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes gn-card-in {
+    0%, 13%, 77%, 100% { opacity: 0; transform: translateY(18px) scale(.92); }
+    21%, 70% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .gn-booking-card { transform-box: fill-box; transform-origin: center bottom; }
+  @media (prefers-reduced-motion: no-preference) {
+    .gn-booking { --cycle: 6s; }
+    .gn-arr > path:first-child { stroke-dasharray: 1; animation: gn-draw var(--cycle) ease-in-out infinite; }
+    .gn-arr > g > path { transform-origin: 0 0; animation: gn-tip var(--cycle) ease-out infinite; }
+    .gn-booking-card { animation: gn-card-in var(--cycle) ease-in-out infinite; }
+  }
   @keyframes gn-sparkle { 0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; } 50% { transform: scale(1.18) rotate(12deg); opacity: 1; } }
   .gn-row { display: grid; animation: gn-row-in 420ms ${EASE_OUT} both; }
   .gn-row > div { min-height: 0; }
@@ -87,7 +108,7 @@ function LiveChat({ onToast, onTyping, reduced }) {
           else later(1000, () => setRead(i + 1));
           if (m.toast) later(450, () => onToast(true));
         }
-        await later(4200);
+        await later(6500);
         // Clear and start the next round
         setShown(0); setRead(0); onToast(false); setRound((r) => r + 1);
       }
@@ -235,6 +256,8 @@ export default function LoginSideArt() {
   const svgRef = useRef(null);
   const [eye, setEye] = useState({ x: 0, y: 0, tilt: 0 });
   const [toast, setToast] = useState(false);
+  const [bookingRevealed, setBookingRevealed] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [typing, setTyping] = useState(null);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -248,9 +271,9 @@ export default function LoginSideArt() {
       const el = svgRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      // Eyes sit around (65%, 34%) of the 520x560 illustration
-      const cx = rect.left + rect.width * 0.65;
-      const cy = rect.top + rect.height * 0.34;
+      // Map the eye centre (338, 190) into the padded illustration.
+      const cx = rect.left + rect.width * (438 / 656);
+      const cy = rect.top + rect.height * (246 / 658);
       const dx = e.clientX - cx;
       const dy = e.clientY - cy;
       const dist = Math.hypot(dx, dy) || 1;
@@ -265,7 +288,17 @@ export default function LoginSideArt() {
     return () => window.removeEventListener('mousemove', onMove);
   }, []);
 
-  const onToast = useCallback((v) => setToast(v), []);
+  // The calendar card follows the booked card a moment later
+  useEffect(() => {
+    if (!bookingRevealed) return undefined;
+    const id = setTimeout(() => setSaved(true), reducedMotion ? 0 : 1300);
+    return () => clearTimeout(id);
+  }, [bookingRevealed, reducedMotion]);
+
+  const onToast = useCallback((visible) => {
+    setToast(visible);
+    if (visible) setBookingRevealed(true);
+  }, []);
   const onTyping = useCallback((v) => setTyping(v), []);
 
   return (
@@ -295,10 +328,19 @@ export default function LoginSideArt() {
 
       <svg
         ref={svgRef}
-        viewBox="0 0 520 560"
-        className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px]"
+        viewBox="-100 -56 656 658"
+        overflow="visible"
+        className="absolute bottom-0 right-0 h-auto w-full overflow-visible"
+        style={{ maxWidth: 'min(630px, 98svh)' }}
       >
         <defs>
+          <marker id="gn-ah" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="18" markerHeight="18" markerUnits="userSpaceOnUse" orient="auto">
+            <path d="M3 2.5 L9 6 L3 9.5" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </marker>
+          <filter id="gn-card-shadow" x="-20%" y="-30%" width="140%" height="180%"><feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#0d1b14" floodOpacity="0.14" /></filter>
+          <filter id="gn-arrow-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="1" stdDeviation="1.6" floodColor="#0d1b14" floodOpacity="0.6" />
+          </filter>
           <linearGradient id="gn-head" x1="0" y1="0" x2="0.4" y2="1">
             <stop offset="0" stopColor="#3f5448" />
             <stop offset="0.55" stopColor="#1e2e26" />
@@ -323,36 +365,56 @@ export default function LoginSideArt() {
         </defs>
 
         {/* Sparkles */}
-        <g style={{ transformOrigin: '132px 137px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.2s ease-in-out infinite' }}>
-          <path d="M132 108c3 18 11 26 29 29-18 3-26 11-29 29-3-18-11-26-29-29 18-3 26-11 29-29z" fill="#ffffff" />
+        <g style={{ transformOrigin: '40px 500px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.2s ease-in-out infinite' }}>
+          <path d="M40 475c2.6 15.5 9.5 22.4 25 25-15.5 2.6-22.4 9.5-25 25-2.6-15.5-9.5-22.4-25-25 15.5-2.6 22.4-9.5 25-25z" fill="#ffffff" />
         </g>
         <g style={{ transformOrigin: '428px 91px', animation: reducedMotion ? 'none' : 'gn-sparkle 3.8s ease-in-out 1.1s infinite' }}>
           <path d="M428 72c2 12 7 17 19 19-12 2-17 7-19 19-2-12-7-17-19-19 12-2 17-7 19-19z" fill={INK} />
         </g>
 
-        {/* "Lead booked" notification */}
-        <g
-          style={{
-            opacity: toast ? 1 : 0,
-            transform: toast ? 'translate(54px, 184px) scale(1)' : 'translate(40px, 204px) scale(0.7)',
-            transformOrigin: '92px 34px',
-            transition: `transform 560ms ${SPRING}, opacity 260ms ease`,
-          }}
-        >
-          <rect x="0" y="0" width="184" height="64" rx="16" fill="#ffffff" />
-          <circle cx="32" cy="32" r="14" fill="#25d366" />
-          <path
-            d="M26 32.5l4 4 8.5-8.5"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{ strokeDasharray: 20, strokeDashoffset: toast ? 0 : 20, transition: 'stroke-dashoffset 400ms ease-out 250ms' }}
-          />
-          <text x="56" y="28" fontSize="13" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
-          <text x="56" y="45" fontSize="11" fontWeight="600" fill="#15803d" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
-        </g>
+        {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
+        {(bookingRevealed || reducedMotion) && (
+          <g className="gn-booking">
+            <g className="gn-arr" filter="url(#gn-arrow-shadow)" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+              <path pathLength="1" d="M142 374 C68 374 38 312 38 225" />
+              <g transform="translate(38 225)">
+                <path d="M-10 12 L0 0 L10 12" />
+              </g>
+            </g>
+            <g transform="translate(-78 150)">
+              <g className="gn-booking-card">
+                <rect x="0" y="0" width="200" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
+                <circle cx="32" cy="31" r="15" fill="#22c55e" />
+                <path d="M25.5 31.5l4.5 4.5 8.5-9" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+                  style={{ strokeDasharray: 22, strokeDashoffset: 0, transition: 'stroke-dashoffset 420ms ease-out 450ms' }} />
+                <text x="58" y="27" fontSize="14" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
+                <text x="58" y="45" fontSize="12" fontWeight="600" fill="#16a34a" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
+              </g>
+            </g>
+          </g>
+        )}
+
+        {(saved || reducedMotion) && (
+          <g className="gn-booking">
+            <g className="gn-arr" filter="url(#gn-arrow-shadow)" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+              <path pathLength="1" d="M222 225 C252 158 221 93 150 34" />
+              <g transform="translate(150 34) rotate(-50)">
+                <path d="M-10 12 L0 0 L10 12" />
+              </g>
+            </g>
+            <g transform="translate(-86 -41)">
+              <g className="gn-booking-card">
+                <rect x="0" y="0" width="262" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
+                {/* Calendar icon */}
+                <rect x="15" y="13" width="34" height="36" rx="7" fill="#ffffff" stroke="#dadce0" strokeWidth="1.5" />
+                <path d="M15 20a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v4H15z" fill="#1a73e8" />
+                <text x="32" y="43" textAnchor="middle" fontSize="14" fontWeight="700" fill="#1a73e8" fontFamily="Inter, system-ui, sans-serif">17</text>
+                <text x="62" y="27" fontSize="14" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Added to Google Calendar</text>
+                <text x="62" y="45" fontSize="12" fontWeight="600" fill="#64748b" fontFamily="Inter, system-ui, sans-serif">Priya · Today, 5:30 PM</text>
+              </g>
+            </g>
+          </g>
+        )}
 
         {/* Chat window */}
         <g transform="translate(154, 240)">
@@ -364,7 +426,7 @@ export default function LoginSideArt() {
           <circle cx="50" cy="29" r="6.5" fill="#febc2e" stroke="#dea123" strokeWidth="1" />
           <circle cx="72" cy="29" r="6.5" fill="#28c840" stroke="#1aab29" strokeWidth="1" />
           <text x="94" y="33" fontSize="12" fontWeight="600" fill="#4b4f52" fontFamily="Inter, system-ui, sans-serif">WhatsApp · Live AI</text>
-          <foreignObject x="0" y="57" width="360" height="263">
+          <foreignObject x="0" y="57" width="390" height="293" style={{ overflow: 'hidden', borderRadius: '0 0 16px 16px' }}>
             <LiveChat onToast={onToast} onTyping={onTyping} reduced={reducedMotion} />
           </foreignObject>
         </g>
