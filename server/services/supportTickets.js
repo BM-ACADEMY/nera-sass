@@ -1,13 +1,14 @@
 /**
  * Support tickets (Phase 1): customers raise them in the customer panel, staff
  * answer in the admin panel. supportNotify.js tells the customer by email and
- * WhatsApp. Tickets come from the panel (mail) or, later, the chatbot.
+ * WhatsApp. Tickets come from the panel (mail) or the chatbot
+ * (supportChat.js).
  *
  * Customer functions run in the caller's tenant context, so the tenant-scope
  * plugin limits every query to that workspace. Admin functions run in the
  * system context (staffAuth) and name the tenant on every insert.
  */
-const { Tickets, TicketMessages, Users, Tenants, Clients } = require('../models');
+const { Tickets, TicketMessages, ChatSessions, Users, Tenants, Clients } = require('../models');
 const { escapeRegex } = require('../db/mongo');
 const { runAsSystem, runAsTenant } = require('./tenantContext');
 const { STAFF_PERMISSIONS } = require('./permissions');
@@ -119,15 +120,25 @@ async function createTicket({ tenantId, userId, input, files }) {
   const description = requiredText(input?.description, 'Description', MAX_BODY);
   if (!TYPES.includes(input.type)) throw new SupportError(400, 'Choose what the ticket is about.');
 
-  const attachments = await saveFiles(files, tenantId);
+  return openTicket({ userId, subject, type: input.type, description, channel: 'mail', attachments: await saveFiles(files, tenantId) });
+}
+
+// A chat the bot passed on: the first question is the subject, the transcript the first message.
+function createFromChat({ userId, question, transcript }) {
+  const line = question.replace(/\s+/g, ' ');
+  const subject = line.length > MAX_SUBJECT ? `${line.slice(0, MAX_SUBJECT - 1)}…` : line;
+  return openTicket({ userId, subject, type: 'other', description: transcript, channel: 'chatbot', attachments: [] });
+}
+
+async function openTicket({ userId, subject, type, description, channel, attachments }) {
   const now = new Date();
   let id;
   let ticket;
   try {
     id = await Tickets.nextId();
     ticket = (await Tickets.create({
-      id, ticket_no: `GN-${FIRST_TICKET_NO + id}`, created_by: userId, subject, type: input.type, description,
-      channel: 'mail', last_activity_at: now, created_at: now, updated_at: now,
+      id, ticket_no: `GN-${FIRST_TICKET_NO + id}`, created_by: userId, subject, type, description,
+      channel, last_activity_at: now, created_at: now, updated_at: now,
     })).toObject();
     await TicketMessages.create({ ticket_id: id, from: 'customer', author_id: userId, body: description, attachments, created_at: now });
   } catch (error) {
@@ -419,6 +430,9 @@ const BUCKETS = [
 // (percent of the tickets that have one) and how many came in per channel.
 async function stats(range = 'week') {
   const since = rangeStart(range);
+  const chats = await ChatSessions.find(since ? { created_at: { $gte: since } } : {}, { _id: 0, handed_off_at: 1, 'messages.rating': 1 }).lean();
+  const ratings = chats.flatMap((c) => c.messages.map((m) => m.rating));
+  const handoffs = chats.filter((c) => c.handed_off_at).length;
   const rows = await Tickets.find(since ? { created_at: { $gte: since } } : {}, { _id: 0, channel: 1, created_at: 1, first_reply_at: 1 }).lean();
   const replied = rows.filter((t) => t.first_reply_at);
   const counts = BUCKETS.map(() => 0);
@@ -429,6 +443,13 @@ async function stats(range = 'week') {
     replied: replied.length,
     reply_time: BUCKETS.map((b, i) => ({ bucket: b.key, count: counts[i], percent: replied.length ? Math.round((counts[i] / replied.length) * 1000) / 10 : 0 })),
     channels: CHANNELS.map((channel) => ({ channel, count: rows.filter((t) => t.channel === channel).length })),
+    bot: {
+      chats: chats.length,
+      handoffs,
+      solved_percent: chats.length ? Math.round(((chats.length - handoffs) / chats.length) * 100) : 0,
+      up: ratings.filter((r) => r === 'up').length,
+      down: ratings.filter((r) => r === 'down').length,
+    },
   };
 }
 
@@ -448,6 +469,6 @@ async function closeStale(now = new Date()) {
 
 module.exports = {
   SupportError, rangeStart,
-  createTicket, listOwnTickets, getOwnTicket, replyAsCustomer, findAttachment,
+  createTicket, createFromChat, presentMessages, listOwnTickets, getOwnTicket, replyAsCustomer, findAttachment,
   listTickets, getTicket, updateTicket, replyAsAdmin, openCount, stats, closeStale,
 };

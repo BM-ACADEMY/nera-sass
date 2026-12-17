@@ -4,6 +4,8 @@ const { defineModel, Mixed } = require('../db/mongo');
 // The unique key also stops an n8n retry from answering a message twice.
 module.exports = defineModel('ai_reply_logs', {
   id: { type: Number },
+  // support_chat: our own support chatbot, not the customer's AI (message_id is then negative)
+  source: { type: String },
   lead_id: { type: Number },
   conversation_id: { type: Number },
   message_id: { type: Number },

@@ -25,3 +25,21 @@ export function ticketForm(fields, files = []) {
   files.forEach((file) => form.append('attachments', file));
   return form;
 }
+
+/** The chat and, after the handoff, its ticket's messages as one list of { key, mine, author, body, rateable, rating }. */
+export function chatRows(session) {
+  if (!session) return [];
+  const handedOff = Boolean(session.ticket);
+  const talk = session.messages.map((m) => ({
+    key: `chat-${m.id}`, id: m.id, mine: m.from === 'user', author: m.from === 'user' ? 'You' : 'Assistant', body: m.body, rating: m.rating,
+    rateable: m.from === 'bot' && m.kind === 'answer' && !handedOff,
+  }));
+  const replies = session.replies.map((m) => ({ key: `ticket-${m.id}`, mine: m.from === 'customer', author: m.from === 'customer' ? 'You' : m.author_name, body: m.body, files: m.attachments.length }));
+  return [...talk, ...(handedOff ? [{ key: 'ticket', ticket: session.ticket }] : []), ...replies];
+}
+
+/** The two ways to get help, for the Support page. */
+export const supportChannels = (chatOn) => [
+  { id: 'mail', title: 'Ticket and email', text: 'Raise a ticket here. Replies also reach your email.', ready: true },
+  { id: 'chatbot', title: 'Chatbot', text: 'Get instant answers in your panel.', ready: Boolean(chatOn) },
+];

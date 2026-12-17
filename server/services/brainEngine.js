@@ -525,4 +525,4 @@ async function testReply({ clientId = null, mode = 'auto', profile = null, profi
   return { ...out, ...(routed && { router: summary }) };
 }
 
-module.exports = { brainActive, respond, sandbox, testReply, parseOutput, breaksPriceRule, inventsPhoneNumber };
+module.exports = { BRAIN_MODEL, brainActive, respond, sandbox, testReply, parseOutput, breaksPriceRule, inventsPhoneNumber };

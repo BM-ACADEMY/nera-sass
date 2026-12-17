@@ -12,7 +12,7 @@ module.exports = defineModel('tickets', {
   description: { type: String },
   status: { type: String, default: 'open' }, // open | in_progress | resolved | closed
   priority: { type: String, default: 'normal' }, // low | normal | high
-  channel: { type: String, default: 'mail' }, // mail | chatbot (so far always mail)
+  channel: { type: String, default: 'mail' }, // mail | chatbot
   assigned_to: { type: Number, default: null }, // platform staff users.id
   starred: { type: Boolean, default: false },
   last_activity_at: { type: Date, default: Date.now }, // messages and status changes, never internal notes
