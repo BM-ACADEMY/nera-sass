@@ -4,25 +4,21 @@ import { useEffect, useState } from 'react';
 // Purely decorative: hidden from screen readers and never catches clicks.
 
 const ARCS = [
-  { id: 'a1', d: 'M-30 330 C 20 260 60 225 92 205 C 260 100 520 40 740 150 C 800 180 850 230 900 300' },
+  { id: 'a1', d: 'M-30 440 C 140 260 480 60 740 150 C 800 180 850 230 900 300' },
   { id: 'a2', d: 'M-30 640 C 20 600 70 575 112 560 C 330 490 600 380 760 440 C 820 462 870 500 920 560' },
-  { id: 'a3', d: 'M-20 860 C 200 800 480 720 720 700 C 800 694 860 700 920 720' },
-  { id: 'a4', d: 'M92 205 C 70 320 80 450 112 560' },
   { id: 'a5', d: 'M740 150 C 790 250 790 350 760 440' },
   { id: 'a6', d: 'M330 40 C 400 70 450 50 520 30' },
 ];
 
 const USERS = [
-  { x: 92, y: 205, r: 24 },
   { x: 112, y: 560, r: 30 },
   { x: 740, y: 150, r: 26 },
   { x: 760, y: 440, r: 20 },
-  { x: 720, y: 700, r: 24 },
   { x: 430, y: 52, r: 16 },
 ];
 
 const DOTS = [
-  [420, 92], [560, 418], [300, 770], [80, 390], [785, 300],
+  [420, 92], [560, 418], [60, 380], [785, 300],
 ];
 
 function UserNode({ x, y, r }) {
@@ -80,7 +76,7 @@ export default function LoginNetworkBg() {
           <circle key={`${x}-${y}`} cx={x} cy={y} r="7" fill="url(#gn-net-dot)" />
         ))}
 
-        {!still && ARCS.slice(0, 4).map((a, i) => (
+        {!still && ARCS.slice(0, 3).map((a, i) => (
           <circle key={`p-${a.id}`} r="3.5" fill="#22c55e">
             <animateMotion dur={`${7 + i * 1.5}s`} begin={`${i * 1.2}s`} repeatCount="indefinite">
               <mpath href={`#gn-net-${a.id}`} />
