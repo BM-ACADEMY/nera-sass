@@ -30,8 +30,26 @@ const STYLES = `
   @keyframes gn-glow { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.35); } }
   @keyframes gn-talk { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
   @keyframes gn-flow { to { stroke-dashoffset: -22; } }
-  @keyframes gn-draw { 0% { stroke-dashoffset: 1; opacity: 1; } 55% { stroke-dashoffset: 0; opacity: 1; } 90% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
-  @keyframes gn-tip { 0%, 50% { opacity: 0; } 58%, 90% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes gn-draw {
+    0%, 90%, 100% { stroke-dashoffset: 1; opacity: 0; }
+    2%, 88% { opacity: 1; }
+    12%, 78% { stroke-dashoffset: 0; }
+  }
+  @keyframes gn-tip {
+    0%, 11%, 79%, 100% { opacity: 0; transform: scale(.3); }
+    14%, 76% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes gn-card-in {
+    0%, 13%, 77%, 100% { opacity: 0; transform: translateY(18px) scale(.92); }
+    21%, 70% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .gn-booking-card { transform-box: fill-box; transform-origin: center bottom; }
+  @media (prefers-reduced-motion: no-preference) {
+    .gn-booking { --cycle: 6s; }
+    .gn-arr > path:first-child { stroke-dasharray: 1; animation: gn-draw var(--cycle) ease-in-out infinite; }
+    .gn-arr > g > path { transform-origin: 0 0; animation: gn-tip var(--cycle) ease-out infinite; }
+    .gn-booking-card { animation: gn-card-in var(--cycle) ease-in-out infinite; }
+  }
   @keyframes gn-sparkle { 0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; } 50% { transform: scale(1.18) rotate(12deg); opacity: 1; } }
   .gn-row { display: grid; animation: gn-row-in 420ms ${EASE_OUT} both; }
   .gn-row > div { min-height: 0; }
@@ -238,6 +256,7 @@ export default function LoginSideArt() {
   const svgRef = useRef(null);
   const [eye, setEye] = useState({ x: 0, y: 0, tilt: 0 });
   const [toast, setToast] = useState(false);
+  const [bookingRevealed, setBookingRevealed] = useState(false);
   const [saved, setSaved] = useState(false);
   const [typing, setTyping] = useState(null);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -252,9 +271,9 @@ export default function LoginSideArt() {
       const el = svgRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      // Eyes sit around (65%, 34%) of the 520x560 illustration
-      const cx = rect.left + rect.width * 0.65;
-      const cy = rect.top + rect.height * 0.34;
+      // Map the eye centre (338, 190) into the padded illustration.
+      const cx = rect.left + rect.width * (438 / 656);
+      const cy = rect.top + rect.height * (246 / 658);
       const dx = e.clientX - cx;
       const dy = e.clientY - cy;
       const dist = Math.hypot(dx, dy) || 1;
@@ -271,12 +290,15 @@ export default function LoginSideArt() {
 
   // The calendar card follows the booked card a moment later
   useEffect(() => {
-    if (!toast) { setSaved(false); return undefined; }
+    if (!bookingRevealed) return undefined;
     const id = setTimeout(() => setSaved(true), reducedMotion ? 0 : 1300);
     return () => clearTimeout(id);
-  }, [toast, reducedMotion]);
+  }, [bookingRevealed, reducedMotion]);
 
-  const onToast = useCallback((v) => setToast(v), []);
+  const onToast = useCallback((visible) => {
+    setToast(visible);
+    if (visible) setBookingRevealed(true);
+  }, []);
   const onTyping = useCallback((v) => setTyping(v), []);
 
   return (
@@ -306,9 +328,10 @@ export default function LoginSideArt() {
 
       <svg
         ref={svgRef}
-        viewBox="0 0 520 560"
+        viewBox="-100 -56 656 658"
         overflow="visible"
-        className="absolute bottom-0 right-0 h-auto w-[86%] max-w-[500px] overflow-visible"
+        className="absolute bottom-0 right-0 h-auto w-full overflow-visible"
+        style={{ maxWidth: 'min(630px, 98svh)' }}
       >
         <defs>
           <marker id="gn-ah" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="18" markerHeight="18" markerUnits="userSpaceOnUse" orient="auto">
@@ -350,48 +373,48 @@ export default function LoginSideArt() {
         </g>
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
-        <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
-          <g className="gn-arr" style={reducedMotion ? undefined : { animation: 'gn-tip 4s ease-in-out infinite' }}><path d="M150.0 374.0 L148.1 374.3 L146.3 374.5 L144.5 374.7 L142.7 374.8" fill="none" stroke="#ffffff" strokeWidth="1.44" strokeLinecap="round" strokeLinejoin="round" /><path d="M142.7 374.8 L141.0 374.8 L139.4 374.8 L137.7 374.7 L136.1 374.6" fill="none" stroke="#ffffff" strokeWidth="1.53" strokeLinecap="round" strokeLinejoin="round" /><path d="M136.1 374.6 L134.5 374.4 L133.0 374.1 L131.5 373.8 L130.0 373.5" fill="none" stroke="#ffffff" strokeWidth="1.64" strokeLinecap="round" strokeLinejoin="round" /><path d="M130.0 373.5 L128.5 373.1 L127.0 372.6 L125.6 372.1 L124.2 371.6 L122.8 371.0" fill="none" stroke="#ffffff" strokeWidth="1.77" strokeLinecap="round" strokeLinejoin="round" /><path d="M122.8 371.0 L121.4 370.4 L120.0 369.7 L118.7 369.0 L117.3 368.2" fill="none" stroke="#ffffff" strokeWidth="1.89" strokeLinecap="round" strokeLinejoin="round" /><path d="M117.3 368.2 L116.0 367.5 L114.6 366.7 L113.3 365.8 L111.9 365.0" fill="none" stroke="#ffffff" strokeWidth="2.03" strokeLinecap="round" strokeLinejoin="round" /><path d="M111.9 365.0 L110.6 364.1 L109.2 363.2 L107.9 362.2 L106.5 361.3 L105.1 360.3" fill="none" stroke="#ffffff" strokeWidth="2.17" strokeLinecap="round" strokeLinejoin="round" /><path d="M105.1 360.3 L103.7 359.3 L102.3 358.3 L100.9 357.2 L99.5 356.2" fill="none" stroke="#ffffff" strokeWidth="2.31" strokeLinecap="round" strokeLinejoin="round" /><path d="M99.5 356.2 L98.0 355.1 L96.6 354.1 L95.1 353.0 L93.5 351.9" fill="none" stroke="#ffffff" strokeWidth="2.46" strokeLinecap="round" strokeLinejoin="round" /><path d="M93.5 351.9 L92.0 350.8 L90.4 349.8 L87.7 348.1 L84.8 346.6 L81.9 345.4" fill="none" stroke="#ffffff" strokeWidth="2.61" strokeLinecap="round" strokeLinejoin="round" /><path d="M81.9 345.4 L78.8 344.5 L75.8 343.8 L72.7 343.4 L69.6 343.3" fill="none" stroke="#ffffff" strokeWidth="2.77" strokeLinecap="round" strokeLinejoin="round" /><path d="M69.6 343.3 L66.5 343.4 L63.5 343.8 L60.7 344.5 L57.9 345.4" fill="none" stroke="#ffffff" strokeWidth="2.92" strokeLinecap="round" strokeLinejoin="round" /><path d="M57.9 345.4 L55.2 346.5 L52.8 347.8 L50.5 349.4 L48.4 351.1 L46.6 352.9" fill="none" stroke="#ffffff" strokeWidth="3.09" strokeLinecap="round" strokeLinejoin="round" /><path d="M46.6 352.9 L45.0 354.9 L43.6 357.0 L42.5 359.2 L41.7 361.4" fill="none" stroke="#ffffff" strokeWidth="3.25" strokeLinecap="round" strokeLinejoin="round" /><path d="M41.7 361.4 L41.1 363.6 L40.8 365.9 L40.8 368.1 L41.0 370.2" fill="none" stroke="#ffffff" strokeWidth="3.41" strokeLinecap="round" strokeLinejoin="round" /><path d="M41.0 370.2 L41.5 372.2 L42.2 374.2 L43.2 375.9 L44.4 377.5 L45.7 379.0" fill="none" stroke="#ffffff" strokeWidth="3.58" strokeLinecap="round" strokeLinejoin="round" /><path d="M45.7 379.0 L47.3 380.2 L49.0 381.2 L50.8 381.9 L52.7 382.4" fill="none" stroke="#ffffff" strokeWidth="3.75" strokeLinecap="round" strokeLinejoin="round" /><path d="M52.7 382.4 L54.8 382.7 L56.8 382.7 L58.9 382.4 L60.9 381.8" fill="none" stroke="#ffffff" strokeWidth="3.92" strokeLinecap="round" strokeLinejoin="round" /><path d="M60.9 381.8 L63.0 381.0 L64.9 379.9 L66.8 378.5 L68.6 376.9 L70.2 375.1" fill="none" stroke="#ffffff" strokeWidth="4.10" strokeLinecap="round" strokeLinejoin="round" /><path d="M70.2 375.1 L71.6 373.1 L72.9 370.9 L73.9 368.4 L74.8 365.9" fill="none" stroke="#ffffff" strokeWidth="4.27" strokeLinecap="round" strokeLinejoin="round" /><path d="M74.8 365.9 L75.4 363.2 L75.7 360.4 L75.8 357.5 L75.6 354.6" fill="none" stroke="#ffffff" strokeWidth="4.45" strokeLinecap="round" strokeLinejoin="round" /><path d="M75.6 354.6 L75.2 351.7 L74.4 348.8 L73.4 345.9 L72.2 343.1 L70.7 340.3" fill="none" stroke="#ffffff" strokeWidth="4.63" strokeLinecap="round" strokeLinejoin="round" /><path d="M70.7 340.3 L68.9 337.7 L66.9 335.2 L64.7 332.9 L62.3 330.8" fill="none" stroke="#ffffff" strokeWidth="4.81" strokeLinecap="round" strokeLinejoin="round" /><path d="M62.3 330.8 L59.8 328.9 L57.3 327.2 L55.1 325.5 L53.0 323.7" fill="none" stroke="#ffffff" strokeWidth="4.99" strokeLinecap="round" strokeLinejoin="round" /><path d="M53.0 323.7 L51.1 322.0 L49.3 320.2 L47.7 318.4 L46.3 316.6 L44.9 314.8" fill="none" stroke="#ffffff" strokeWidth="5.18" strokeLinecap="round" strokeLinejoin="round" /><path d="M44.9 314.8 L43.7 313.0 L42.7 311.2 L41.8 309.3 L40.9 307.4" fill="none" stroke="#ffffff" strokeWidth="5.37" strokeLinecap="round" strokeLinejoin="round" /><path d="M40.9 307.4 L40.2 305.6 L39.6 303.6 L39.1 301.7 L38.7 299.8" fill="none" stroke="#ffffff" strokeWidth="5.55" strokeLinecap="round" strokeLinejoin="round" /><path d="M38.7 299.8 L38.4 297.8 L38.2 295.8 L38.0 293.8 L37.9 291.8 L37.9 289.7" fill="none" stroke="#ffffff" strokeWidth="5.74" strokeLinecap="round" strokeLinejoin="round" /><path d="M37.9 289.7 L38.0 287.7 L38.1 285.6 L38.2 283.4 L38.4 281.3" fill="none" stroke="#ffffff" strokeWidth="5.93" strokeLinecap="round" strokeLinejoin="round" /><path d="M38.4 281.3 L38.6 279.1 L38.9 276.9 L39.1 274.7 L39.4 272.5" fill="none" stroke="#ffffff" strokeWidth="6.12" strokeLinecap="round" strokeLinejoin="round" /><path d="M39.4 272.5 L39.7 270.2 L40.1 267.9 L40.4 265.5 L40.7 263.2 L41.0 260.8" fill="none" stroke="#ffffff" strokeWidth="6.32" strokeLinecap="round" strokeLinejoin="round" /><path d="M41.0 260.8 L41.3 258.4 L41.6 255.9 L41.8 253.4 L42.0 250.9" fill="none" stroke="#ffffff" strokeWidth="6.51" strokeLinecap="round" strokeLinejoin="round" /><path d="M42.0 250.9 L42.2 248.4 L42.4 245.8 L42.4 243.2 L42.5 240.5" fill="none" stroke="#ffffff" strokeWidth="6.70" strokeLinecap="round" strokeLinejoin="round" /><path d="M42.5 240.5 L42.4 237.8 L42.3 235.1 L42.2 232.3 L41.9 229.6 L41.6 226.7" fill="none" stroke="#ffffff" strokeWidth="6.90" strokeLinecap="round" strokeLinejoin="round" /><path d="M52.1 228.9 L39.6 216.0 L32.4 232.4 Q41.6 226.7 52.1 228.9 Z" fill="#ffffff" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" /></g>
-        </g>
+        {(bookingRevealed || reducedMotion) && (
+          <g className="gn-booking">
+            <g className="gn-arr" filter="url(#gn-arrow-shadow)" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+              <path pathLength="1" d="M142 374 C68 374 38 312 38 225" />
+              <g transform="translate(38 225)">
+                <path d="M-10 12 L0 0 L10 12" />
+              </g>
+            </g>
+            <g transform="translate(-78 150)">
+              <g className="gn-booking-card">
+                <rect x="0" y="0" width="200" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
+                <circle cx="32" cy="31" r="15" fill="#22c55e" />
+                <path d="M25.5 31.5l4.5 4.5 8.5-9" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+                  style={{ strokeDasharray: 22, strokeDashoffset: 0, transition: 'stroke-dashoffset 420ms ease-out 450ms' }} />
+                <text x="58" y="27" fontSize="14" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
+                <text x="58" y="45" fontSize="12" fontWeight="600" fill="#16a34a" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
+              </g>
+            </g>
+          </g>
+        )}
 
-        <g
-          style={{
-            opacity: 1,
-            transform: 'translate(-78px, 150px) scale(1)',
-            transformOrigin: '100px 31px',
-            animation: reducedMotion ? 'none' : 'gn-tip 4s ease-in-out infinite',
-            transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
-          }}
-        >
-          <rect x="0" y="0" width="200" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
-          <circle cx="32" cy="31" r="15" fill="#22c55e" />
-          <path d="M25.5 31.5l4.5 4.5 8.5-9" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
-            style={{ strokeDasharray: 22, strokeDashoffset: 0, transition: 'stroke-dashoffset 420ms ease-out 450ms' }} />
-          <text x="58" y="27" fontSize="14" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Lead booked</text>
-          <text x="58" y="45" fontSize="12" fontWeight="600" fill="#16a34a" fontFamily="Inter, system-ui, sans-serif">AI replied in 1.2s</text>
-        </g>
-
-        <g filter="url(#gn-arrow-shadow)" style={{ opacity: 1, transition: 'opacity 300ms ease' }}>
-          <g className="gn-arr" style={reducedMotion ? undefined : { animation: 'gn-tip 4s ease-in-out 1.2s infinite both' }}><path d="M242.0 232.0 L239.8 231.8 L237.7 231.5 L235.7 231.1 L233.7 230.7" fill="none" stroke="#ffffff" strokeWidth="1.44" strokeLinecap="round" strokeLinejoin="round" /><path d="M233.7 230.7 L231.8 230.3 L229.9 229.7 L228.1 229.2 L226.4 228.5" fill="none" stroke="#ffffff" strokeWidth="1.53" strokeLinecap="round" strokeLinejoin="round" /><path d="M226.4 228.5 L224.7 227.8 L223.1 227.1 L221.5 226.3 L219.9 225.5" fill="none" stroke="#ffffff" strokeWidth="1.64" strokeLinecap="round" strokeLinejoin="round" /><path d="M219.9 225.5 L218.4 224.6 L216.9 223.6 L215.5 222.7 L214.0 221.6 L212.7 220.6" fill="none" stroke="#ffffff" strokeWidth="1.77" strokeLinecap="round" strokeLinejoin="round" /><path d="M212.7 220.6 L211.3 219.5 L210.0 218.3 L208.7 217.1 L207.4 215.9" fill="none" stroke="#ffffff" strokeWidth="1.89" strokeLinecap="round" strokeLinejoin="round" /><path d="M207.4 215.9 L206.1 214.6 L204.8 213.4 L203.6 212.0 L202.4 210.7" fill="none" stroke="#ffffff" strokeWidth="2.03" strokeLinecap="round" strokeLinejoin="round" /><path d="M202.4 210.7 L201.1 209.3 L199.9 207.9 L198.7 206.4 L197.4 204.9 L196.2 203.4" fill="none" stroke="#ffffff" strokeWidth="2.17" strokeLinecap="round" strokeLinejoin="round" /><path d="M196.2 203.4 L194.9 201.9 L193.7 200.4 L192.4 198.8 L191.1 197.2" fill="none" stroke="#ffffff" strokeWidth="2.31" strokeLinecap="round" strokeLinejoin="round" /><path d="M191.1 197.2 L189.8 195.6 L188.5 194.0 L187.2 192.4 L185.8 190.7" fill="none" stroke="#ffffff" strokeWidth="2.46" strokeLinecap="round" strokeLinejoin="round" /><path d="M185.8 190.7 L184.4 189.1 L182.9 187.4 L180.4 184.7 L177.7 182.2 L174.8 180.0" fill="none" stroke="#ffffff" strokeWidth="2.61" strokeLinecap="round" strokeLinejoin="round" /><path d="M174.8 180.0 L171.7 178.1 L168.5 176.4 L165.1 175.1 L161.7 174.0" fill="none" stroke="#ffffff" strokeWidth="2.77" strokeLinecap="round" strokeLinejoin="round" /><path d="M161.7 174.0 L158.3 173.3 L154.9 172.8 L151.5 172.7 L148.1 172.9" fill="none" stroke="#ffffff" strokeWidth="2.92" strokeLinecap="round" strokeLinejoin="round" /><path d="M148.1 172.9 L144.8 173.3 L141.7 174.1 L138.7 175.1 L135.9 176.4 L133.3 177.9" fill="none" stroke="#ffffff" strokeWidth="3.09" strokeLinecap="round" strokeLinejoin="round" /><path d="M133.3 177.9 L130.9 179.7 L128.8 181.6 L126.9 183.7 L125.3 185.9" fill="none" stroke="#ffffff" strokeWidth="3.25" strokeLinecap="round" strokeLinejoin="round" /><path d="M125.3 185.9 L124.0 188.2 L123.0 190.6 L122.4 193.0 L122.0 195.5" fill="none" stroke="#ffffff" strokeWidth="3.41" strokeLinecap="round" strokeLinejoin="round" /><path d="M122.0 195.5 L121.9 197.9 L122.2 200.2 L122.7 202.5 L123.5 204.6 L124.6 206.6" fill="none" stroke="#ffffff" strokeWidth="3.58" strokeLinecap="round" strokeLinejoin="round" /><path d="M124.6 206.6 L126.0 208.4 L127.6 210.0 L129.4 211.4 L131.4 212.5" fill="none" stroke="#ffffff" strokeWidth="3.75" strokeLinecap="round" strokeLinejoin="round" /><path d="M131.4 212.5 L133.6 213.4 L135.9 214.0 L138.2 214.3 L140.7 214.3" fill="none" stroke="#ffffff" strokeWidth="3.92" strokeLinecap="round" strokeLinejoin="round" /><path d="M140.7 214.3 L143.2 213.9 L145.7 213.3 L148.2 212.4 L150.6 211.1 L153.0 209.6" fill="none" stroke="#ffffff" strokeWidth="4.10" strokeLinecap="round" strokeLinejoin="round" /><path d="M153.0 209.6 L155.2 207.7 L157.2 205.6 L159.1 203.3 L160.8 200.7" fill="none" stroke="#ffffff" strokeWidth="4.27" strokeLinecap="round" strokeLinejoin="round" /><path d="M160.8 200.7 L162.3 197.9 L163.5 194.9 L164.4 191.7 L165.1 188.4" fill="none" stroke="#ffffff" strokeWidth="4.45" strokeLinecap="round" strokeLinejoin="round" /><path d="M165.1 188.4 L165.4 185.0 L165.5 181.6 L165.2 178.1 L164.7 174.5 L163.8 171.1" fill="none" stroke="#ffffff" strokeWidth="4.63" strokeLinecap="round" strokeLinejoin="round" /><path d="M163.8 171.1 L162.6 167.6 L161.2 164.3 L159.4 161.1 L157.4 158.0" fill="none" stroke="#ffffff" strokeWidth="4.81" strokeLinecap="round" strokeLinejoin="round" /><path d="M157.4 158.0 L155.1 155.1 L152.9 152.5 L150.9 149.9 L149.1 147.4" fill="none" stroke="#ffffff" strokeWidth="4.99" strokeLinecap="round" strokeLinejoin="round" /><path d="M149.1 147.4 L147.5 144.9 L146.1 142.4 L144.8 139.9 L143.7 137.5 L142.8 135.1" fill="none" stroke="#ffffff" strokeWidth="5.18" strokeLinecap="round" strokeLinejoin="round" /><path d="M142.8 135.1 L142.0 132.7 L141.4 130.4 L140.9 128.0 L140.5 125.7" fill="none" stroke="#ffffff" strokeWidth="5.37" strokeLinecap="round" strokeLinejoin="round" /><path d="M140.5 125.7 L140.3 123.4 L140.2 121.1 L140.2 118.8 L140.3 116.5" fill="none" stroke="#ffffff" strokeWidth="5.55" strokeLinecap="round" strokeLinejoin="round" /><path d="M140.3 116.5 L140.6 114.2 L140.9 112.0 L141.3 109.7 L141.8 107.4 L142.4 105.1" fill="none" stroke="#ffffff" strokeWidth="5.74" strokeLinecap="round" strokeLinejoin="round" /><path d="M142.4 105.1 L143.1 102.8 L143.8 100.5 L144.6 98.2 L145.4 95.9" fill="none" stroke="#ffffff" strokeWidth="5.93" strokeLinecap="round" strokeLinejoin="round" /><path d="M145.4 95.9 L146.3 93.5 L147.3 91.2 L148.2 88.8 L149.2 86.4" fill="none" stroke="#ffffff" strokeWidth="6.12" strokeLinecap="round" strokeLinejoin="round" /><path d="M149.2 86.4 L150.2 83.9 L151.3 81.5 L152.3 79.0 L153.4 76.4 L154.4 73.9" fill="none" stroke="#ffffff" strokeWidth="6.32" strokeLinecap="round" strokeLinejoin="round" /><path d="M154.4 73.9 L155.5 71.3 L156.5 68.6 L157.5 65.9 L158.5 63.2" fill="none" stroke="#ffffff" strokeWidth="6.51" strokeLinecap="round" strokeLinejoin="round" /><path d="M158.5 63.2 L159.5 60.4 L160.4 57.6 L161.2 54.7 L162.1 51.8" fill="none" stroke="#ffffff" strokeWidth="6.70" strokeLinecap="round" strokeLinejoin="round" /><path d="M162.1 51.8 L162.8 48.8 L163.5 45.7 L164.1 42.6 L164.7 39.4 L165.2 36.2" fill="none" stroke="#ffffff" strokeWidth="6.90" strokeLinecap="round" strokeLinejoin="round" /><path d="M174.8 41.0 L166.2 24.0 L154.9 39.3 Q165.2 36.2 174.8 41.0 Z" fill="#ffffff" stroke="#ffffff" strokeWidth="1.5" strokeLinejoin="round" /></g>
-        </g>
-
-        <g
-          style={{
-            opacity: 1,
-            transform: 'translate(-86px, -41px) scale(1)',
-            transformOrigin: '130px 31px',
-            animation: reducedMotion ? 'none' : 'gn-tip 4s ease-in-out 1.2s infinite both',
-            transition: `transform 560ms ${SPRING} 150ms, opacity 260ms ease 150ms`,
-          }}
-        >
-          <rect x="0" y="0" width="262" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
-          {/* Calendar icon */}
-          <rect x="15" y="13" width="34" height="36" rx="7" fill="#ffffff" stroke="#dadce0" strokeWidth="1.5" />
-          <path d="M15 20a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v4H15z" fill="#1a73e8" />
-          <text x="32" y="43" textAnchor="middle" fontSize="14" fontWeight="700" fill="#1a73e8" fontFamily="Inter, system-ui, sans-serif">17</text>
-          <text x="62" y="27" fontSize="14" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Added to Google Calendar</text>
-          <text x="62" y="45" fontSize="12" fontWeight="600" fill="#64748b" fontFamily="Inter, system-ui, sans-serif">Priya · Today, 5:30 PM</text>
-        </g>
+        {(saved || reducedMotion) && (
+          <g className="gn-booking">
+            <g className="gn-arr" filter="url(#gn-arrow-shadow)" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+              <path pathLength="1" d="M222 225 C252 158 221 93 150 34" />
+              <g transform="translate(150 34) rotate(-50)">
+                <path d="M-10 12 L0 0 L10 12" />
+              </g>
+            </g>
+            <g transform="translate(-86 -41)">
+              <g className="gn-booking-card">
+                <rect x="0" y="0" width="262" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
+                {/* Calendar icon */}
+                <rect x="15" y="13" width="34" height="36" rx="7" fill="#ffffff" stroke="#dadce0" strokeWidth="1.5" />
+                <path d="M15 20a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v4H15z" fill="#1a73e8" />
+                <text x="32" y="43" textAnchor="middle" fontSize="14" fontWeight="700" fill="#1a73e8" fontFamily="Inter, system-ui, sans-serif">17</text>
+                <text x="62" y="27" fontSize="14" fontWeight="700" fill={INK} fontFamily="Inter, system-ui, sans-serif">Added to Google Calendar</text>
+                <text x="62" y="45" fontSize="12" fontWeight="600" fill="#64748b" fontFamily="Inter, system-ui, sans-serif">Priya · Today, 5:30 PM</text>
+              </g>
+            </g>
+          </g>
+        )}
 
         {/* Chat window */}
         <g transform="translate(154, 240)">
@@ -403,7 +426,7 @@ export default function LoginSideArt() {
           <circle cx="50" cy="29" r="6.5" fill="#febc2e" stroke="#dea123" strokeWidth="1" />
           <circle cx="72" cy="29" r="6.5" fill="#28c840" stroke="#1aab29" strokeWidth="1" />
           <text x="94" y="33" fontSize="12" fontWeight="600" fill="#4b4f52" fontFamily="Inter, system-ui, sans-serif">WhatsApp · Live AI</text>
-          <foreignObject x="0" y="57" width="360" height="263">
+          <foreignObject x="0" y="57" width="390" height="293" style={{ overflow: 'hidden', borderRadius: '0 0 16px 16px' }}>
             <LiveChat onToast={onToast} onTyping={onTyping} reduced={reducedMotion} />
           </foreignObject>
         </g>

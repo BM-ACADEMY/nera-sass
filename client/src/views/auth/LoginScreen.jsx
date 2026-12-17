@@ -346,7 +346,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
       <LoginSideArt />
 
       {/* Top-left Getnera brand mark */}
-      <header className="relative z-10 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16">
+      <header className="relative z-10 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16 lg:pt-[clamp(8px,calc(12svh-66px),28px)]">
         <div className="inline-flex items-center gap-2.5">
           <img src={gnLogoMark} alt="" className="h-7 w-auto sm:h-8" />
           <span className="text-xl font-extrabold tracking-tight text-[#0d1b14]">Getnera</span>
@@ -354,10 +354,10 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
       </header>
 
       {/* Left-aligned login column */}
-      <main className="relative z-10 flex flex-1 items-center px-5 py-5 sm:px-10 sm:py-8 lg:w-[58%] lg:px-16">
+      <main className="relative z-10 flex flex-1 items-center px-5 py-5 sm:px-10 sm:py-8 lg:w-[58%] lg:px-16 lg:py-[clamp(8px,calc(15svh-88px),32px)]">
         <div className="mx-auto w-full max-w-[440px]">
           {step === 'password' && (
-            <div className="mb-5 sm:mb-6">
+            <div className="mb-5 sm:mb-6 lg:mb-[clamp(10px,calc(10svh-54px),24px)]">
               <h1 className="m-0 text-[32px] font-extrabold leading-tight tracking-tight text-[#0d1b14] sm:text-[44px]">
                 Welcome back! <span className="gn-wave inline-block">👋</span>
               </h1>
@@ -366,7 +366,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             </div>
           )}
 
-          <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8">
+          <div className="w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8 lg:py-[clamp(16px,calc(12svh-60px),32px)]">
             {art && <div className="mb-3 flex justify-center">{art}</div>}
             {step === 'password' ? (
               <>
