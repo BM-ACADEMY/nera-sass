@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info } from 'lucide-react';
 import gnLogoMark from '../../assets/gn-logo-mark.png';
 import LoginSideArt from '../../components/auth/LoginSideArt.jsx';
+import LoginNetworkBg from '../../components/auth/LoginNetworkBg.jsx';
 import { api } from '../../services/api.js';
 import { mfaErrorKind, NOTICES } from '../../services/session.js';
 import OtpInput from '../../components/auth/OtpInput.jsx';
@@ -341,6 +342,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
 
   return (
     <div className="relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
+      <LoginNetworkBg />
       <LoginSideArt />
 
       {/* Top-left Getnera brand mark */}
