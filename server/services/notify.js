@@ -53,11 +53,11 @@ function deliveryMode() {
 
 const maskEmail = (email) => String(email || '').replace(/^(.{2})[^@]*(@.*)$/, '$1***$2');
 
-async function send({ to, subject, text, html }) {
+async function send({ to, subject, text, html, from }) {
   const mode = deliveryMode();
   if (mode === 'off') return { delivered: false, mode };
   if (mode === 'unconfigured') throw new Error('Email delivery is not configured (set NERA_SMTP_* and NERA_MAIL_FROM)');
-  const message = { from: smtpSettings().from || `${productName()} <no-reply@localhost>`, to, subject, text, html };
+  const message = { from: from || smtpSettings().from || `${productName()} <no-reply@localhost>`, to, subject, text, html };
 
   if (mode === 'memory') {
     memoryOutbox.push({ ...message, at: new Date() });
@@ -356,8 +356,48 @@ function apiUsageAlertEmail({ to, name, workspaceName, threshold, used, limit, p
   return send({ to, subject: title, text: `${lines.join('\n\n')}\n\n${url}\n`, html: layout(title, lines, { url, label: 'Open Usage & Plan' }) });
 }
 
+/**
+ * Support ticket mails to the customer: `kind` is created, reply or resolved.
+ * The subject always carries [#GN-1001] so a later phase can thread inbound
+ * mail, and never the ticket's own text: send() logs subjects.
+ */
+function supportTicketEmail({ to, name, kind, ticketId, ticketNo, body = '', fileCount = 0 }) {
+  const product = productName();
+  const address = process.env.SUPPORT_EMAIL;
+  const url = `${appUrl()}/support/${ticketId}`;
+  const files = fileCount === 1 ? '1 file is' : `${fileCount} files are`;
+  const mail = {
+    created: {
+      title: 'We received your ticket',
+      lines: [`We received your ticket #${ticketNo}, we will reply within 24 hours.`],
+    },
+    reply: {
+      title: `New reply from ${product} support`,
+      lines: [
+        `We replied to your ticket #${ticketNo}:`,
+        ...body.split(/\n+/).filter((line) => line.trim()),
+        ...(fileCount ? [`${files} attached to this reply. Open the ticket to download.`] : []),
+        'To answer, open the ticket in your panel.',
+      ],
+    },
+    resolved: {
+      title: 'Is your issue solved?',
+      lines: [`We marked your ticket #${ticketNo} as resolved.`, 'Is your issue solved? Reply in the panel to reopen.'],
+    },
+  }[kind];
+  const lines = [`Hi ${name || 'there'},`, ...mail.lines];
+  return send({
+    to,
+    from: address ? `"${product} Support" <${address}>` : undefined,
+    subject: `[#${ticketNo}] ${mail.title}`,
+    text: `${lines.join('\n\n')}\n\n${url}\n`,
+    html: layout(mail.title, lines, { url, label: 'Open ticket' }),
+  });
+}
+
 module.exports = {
   send,
+  supportTicketEmail,
   apiUsageAlertEmail,
   customerAlertEmail,
   qualityAlertEmail,

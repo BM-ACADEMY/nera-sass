@@ -189,4 +189,6 @@ module.exports = {
   WorkflowLogs: require('./WorkflowLogs'),
   AuditEvents: require('./AuditEvents'),
   Invitations: require('./Invitations'),
+  Tickets: require('./Tickets'),
+  TicketMessages: require('./TicketMessages'),
 };

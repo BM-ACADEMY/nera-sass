@@ -85,3 +85,12 @@ export const UsersIcon = () => (
     <path className="ni-join" d="M16 4.2a3.5 3.5 0 0 1 0 6.6M21.5 20.5v-1.5a4.5 4.5 0 0 0-3.3-4.3" />
   </Svg>
 );
+
+// Support Tickets: a life ring turning.
+export const SupportIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="3.5" />
+    <path className="ni-spin" d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9" />
+  </Svg>
+);

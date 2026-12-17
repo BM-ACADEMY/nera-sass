@@ -28,6 +28,8 @@ import { ReportsView } from './views/ReportsView.jsx';
 import { SettingsView } from './views/SettingsView.jsx';
 import TeamPage from './views/team/TeamPage.jsx';
 import BillingPage from './views/billing/BillingPage.jsx';
+import SupportPage from './views/support/SupportPage.jsx';
+import TicketPage from './views/support/TicketPage.jsx';
 import SessionsPage from './views/account/SessionsPage.jsx';
 import ApiKeysPage from './views/developer/ApiKeysPage.jsx';
 import DeliveryLogPage from './views/developer/DeliveryLogPage.jsx';
@@ -84,6 +86,18 @@ function SectionRoute({ user, section, children, sendHome = false }) {
   if (hasSection(sections, section)) return children;
   const home = homePath(sections, MENU);
   return sendHome ? <Navigate to={home} replace /> : <NoAccess home={home} />;
+}
+
+// Signed out: to the login page. A ticket link from a support email opens that
+// ticket after sign-in; every other address starts at the dashboard.
+const isTicketPath = (path) => /^\/support\/\d+$/.test(path || '');
+function ToLogin() {
+  const { pathname } = useLocation();
+  return <Navigate to="/login" replace state={isTicketPath(pathname) ? { from: pathname } : null} />;
+}
+function AfterLogin() {
+  const from = useLocation().state?.from;
+  return <Navigate to={isTicketPath(from) ? from : '/dashboard'} replace />;
 }
 
 // API-only workspaces (Messaging API customers): a sidebar page their menu
@@ -181,6 +195,8 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               {/* Billing: Owners pay, Admins can look; not for Staff. */}
               {/* API only workspaces have no app plan: their plan is on Developer → Usage & Plan. */}
               <Route path="/billing" element={apiOnly ? <Navigate to="/developer/usage" replace /> : user?.role === 'staff' ? <NoAccess home={homePath(mySections(user), MENU)} /> : <BillingPage />} />
+              <Route path="/support" element={<SupportPage />} />
+              <Route path="/support/:ticketId" element={<TicketPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
               {/* Developer (Messaging API): API keys are for Owners (api_keys.manage); the server checks again. */}
               <Route path="/developer/api-keys" element={user?.role === 'owner' ? <ApiKeysPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
@@ -251,7 +267,7 @@ export default function App() {
             path="/login"
             element={
               user ? (
-                <Navigate to="/dashboard" replace />
+                <AfterLogin />
               ) : (
                 <LoginPage login={login} completeSession={completeSession} authLoading={authLoading} authError={authError} />
               )
@@ -272,7 +288,7 @@ export default function App() {
                   setLeadRefresh={setLeadRefresh}
                 />
               ) : (
-                <Navigate to="/login" replace />
+                <ToLogin />
               )
             }
           />

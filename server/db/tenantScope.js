@@ -82,6 +82,9 @@ const TENANT_SCOPED = new Map([
   ['reply_webhooks', {}],
   ['webhook_deliveries', {}],
   ['workflow_logs', { optional: true }],
+  // support tickets and their messages
+  ['tickets', {}],
+  ['ticket_messages', {}],
   // billing (plans is the platform price list and is not scoped)
   ['subscriptions', {}],
   ['wallet_ledger', {}],

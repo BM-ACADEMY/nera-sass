@@ -3,7 +3,7 @@
 // sections too (code WORKSPACE_API_ONLY); this only shapes the screens.
 
 // Sidebar pages an api_only workspace keeps (and everything under them).
-export const API_ONLY_PATHS = ['/dashboard', '/whatsapp', '/templates', '/team', '/developer'];
+export const API_ONLY_PATHS = ['/dashboard', '/whatsapp', '/templates', '/team', '/developer', '/support'];
 
 /** True only when the server says this workspace is api_only. */
 export const isApiOnly = (tenantData) => tenantData?.tenant?.workspace_type === 'api_only';

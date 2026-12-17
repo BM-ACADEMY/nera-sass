@@ -11,6 +11,7 @@ const MENU = [
   { label: 'Plugins', items: [{ path: '/plugins' }, { path: '/calendar' }] },
   { label: 'Insights', items: [{ path: '/reports' }] },
   { label: 'Developer', items: [{ path: '/developer/api-keys' }, { path: '/developer/delivery-log' }, { path: '/developer/usage' }, { path: '/developer/docs' }] },
+  { label: 'Help', items: [{ path: '/support' }] },
 ];
 const paths = (menu) => menu.flatMap((g) => g.items.map((i) => i.path));
 
@@ -23,10 +24,10 @@ test('full workspace: menu unchanged', () => {
   assert.strictEqual(menuForWorkspace(MENU, false), MENU);
 });
 
-test('api_only workspace: Dashboard, Team, WhatsApp Number, Templates and the Developer group only', () => {
+test('api_only workspace: Dashboard, Team, WhatsApp Number, Templates, Developer and Support only', () => {
   const menu = menuForWorkspace(MENU, true);
-  assert.deepStrictEqual(paths(menu), ['/dashboard', '/team', '/whatsapp', '/templates', '/developer/api-keys', '/developer/delivery-log', '/developer/usage', '/developer/docs']);
-  assert.deepStrictEqual(menu.map((g) => g.label), ['Overview', 'Workspace', 'WhatsApp', 'Developer']);
+  assert.deepStrictEqual(paths(menu), ['/dashboard', '/team', '/whatsapp', '/templates', '/developer/api-keys', '/developer/delivery-log', '/developer/usage', '/developer/docs', '/support']);
+  assert.deepStrictEqual(menu.map((g) => g.label), ['Overview', 'Workspace', 'WhatsApp', 'Developer', 'Help']);
 });
 
 test('route guard: hidden sidebar pages leave, the rest stay', () => {

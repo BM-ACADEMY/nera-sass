@@ -32,6 +32,7 @@ const breadcrumbsFor = (pathname) => {
   }
   const crumbs = [{ label: group.label }, { label: page.label, to: page.path }];
   if (first === 'templates' && second) crumbs.push({ label: second === 'new' ? 'New template' : 'Edit template' });
+  if (first === 'support' && second) crumbs.push({ label: 'Ticket' });
   // A section named like its page: no "Plugins > Plugins".
   return group.label === page.label ? crumbs.slice(1) : crumbs;
 };
@@ -53,6 +54,7 @@ const SEARCH_PAGES = [
   { path: '/settings', label: 'Settings', desc: 'Profile, workspace, brand profile and security' },
   { path: '/billing', notStaff: true, fullApp: true, label: 'Billing', desc: 'Plan, usage, wallet and invoices' },
   { path: '/team', label: 'Team', desc: 'Who can sign in to this workspace' },
+  { path: '/support', label: 'Support', desc: 'Raise a ticket and follow the answers' },
   { path: '/developer/api-keys', owner: true, apiOnly: true, label: 'API Keys', desc: 'Create and revoke Messaging API keys' },
   { path: '/developer/delivery-log', owner: true, apiOnly: true, label: 'Delivery Log', desc: 'Every OTP and notification sent through the API' },
   { path: '/developer/usage', owner: true, apiOnly: true, label: 'Usage & Plan', desc: 'API plan, this month\'s usage and alerts' },
