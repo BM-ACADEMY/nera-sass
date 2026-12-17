@@ -16,6 +16,8 @@ router.post('/mfa/email/send', loginLimit, authController.sendMfaEmail);
 
 router.post('/password/forgot', resetLimit, authController.forgotPassword);
 router.post('/password/reset', resetLimit, authController.resetPassword);
+router.post('/password/forgot-code', resetLimit, authController.forgotPasswordCode);
+router.post('/password/verify-code', resetLimit, authController.verifyResetCode);
 router.get('/invitations/:token', tokenLimit, authController.previewInvitation);
 router.post('/invitations/accept', tokenLimit, authController.acceptInvitation);
 

@@ -166,6 +166,45 @@ function passwordResetEmail({ to, name, url, expiresMinutes }) {
   return send({ to, subject: title, text: `${lines.join('\n\n')}\n\n${url}\n`, html: layout(title, lines, { url, label: 'Choose a new password' }) });
 }
 
+// Admin panel "Forgot password" code, in a branded layout: logo header, code
+// box, footer. Logo and support address can be changed by env.
+function passwordResetCodeEmail({ to, name, code, minutes }) {
+  const product = productName();
+  const logo = process.env.NERA_EMAIL_LOGO_URL || 'https://getnera.in/logo.png';
+  const support = process.env.NERA_SUPPORT_EMAIL || 'support@getnera.in';
+  const year = new Date().getFullYear();
+  const title = `Reset your ${product} password`;
+  const lines = [
+    `Hi ${name || 'there'},`,
+    `Use this code to reset your ${product} admin password: ${code}`,
+    `It expires in ${minutes} minutes and works once. Do not share it with anyone; ${product} staff will never ask for it.`,
+    'If you did not ask for this, ignore this email. Your password stays the same.',
+    `Need help? ${support}`,
+  ];
+  const e = escapeHtml;
+  const html = `<!DOCTYPE html><html><body style="margin:0;background:#f1f5f9">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:32px 12px;font-family:Arial,Helvetica,sans-serif">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;overflow:hidden">
+<tr><td align="center" style="background:#0f172a;padding:24px"><img src="${e(logo)}" alt="${e(product)}" width="120" style="display:block;border:0;height:auto"></td></tr>
+<tr><td style="padding:32px 32px 8px;color:#1e293b;font-size:15px;line-height:1.6">
+<h1 style="margin:0 0 16px;font-size:20px;color:#0f172a">Reset your password</h1>
+<p style="margin:0 0 14px">Hi ${e(name || 'there')},</p>
+<p style="margin:0 0 20px">Use this code to reset your ${e(product)} admin password. It expires in <b>${e(minutes)} minutes</b> and works once.</p>
+<div style="text-align:center;margin:0 0 20px"><span style="display:inline-block;background:#eef2ff;color:#3730a3;font-size:32px;font-weight:700;letter-spacing:10px;padding:14px 24px;border-radius:10px;font-family:'Courier New',monospace">${e(code)}</span></div>
+<p style="margin:0 0 14px;color:#475569;font-size:14px">Do not share this code with anyone. ${e(product)} staff will never ask for it.</p>
+<p style="margin:0 0 24px;color:#475569;font-size:14px">If you did not ask for this, ignore this email. Your password stays the same.</p>
+</td></tr>
+<tr><td style="border-top:1px solid #e2e8f0;padding:20px 32px;color:#94a3b8;font-size:12px;line-height:1.6;text-align:center">
+Need help? Write to <a href="mailto:${e(support)}" style="color:#2563eb;text-decoration:none">${e(support)}</a><br>
+&copy; ${year} ${e(product)} &middot; Afra Ventures Pvt Ltd<br>
+You got this email because a password reset was asked for on your account.
+</td></tr>
+</table></td></tr></table></body></html>`;
+  // The subject is logged by send(), so it never carries the code.
+  return send({ to, subject: title, text: `${lines.join('\n\n')}\n`, html });
+}
+
 // Security notice: a two-step method was turned on or off (by the user, or
 // reset by platform staff). Sent so the owner notices a change they did not make.
 const METHOD_NAMES = { totp: 'the authenticator app', email: 'email codes', whatsapp: 'WhatsApp codes', all: 'all two-step methods' };
@@ -324,6 +363,7 @@ module.exports = {
   qualityAlertEmail,
   billingAlertEmail,
   signInCodeEmail,
+  passwordResetCodeEmail,
   twoStepChangedEmail,
   deliveryMode,
   invitationEmail,
