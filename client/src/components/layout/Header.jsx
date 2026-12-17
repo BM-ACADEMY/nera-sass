@@ -6,6 +6,7 @@ import { Separator } from '@/components/ui/separator';
 import { C } from '../../constants/theme.js';
 import { SECTIONS } from './AppSidebar.jsx';
 import PageBreadcrumbs from './PageBreadcrumbs.jsx';
+import NotificationBell from './NotificationBell.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { mySections, hasSection } from '../../views/settings/teamPolicy.js';
 import { findSection } from '../../views/settings/settingsPolicy.js';
@@ -76,15 +77,6 @@ export const Header = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef(null);
-  const [dataMode, setDataMode] = useState(localStorage.getItem('leados_data_mode') || 'live');
-
-  const handleDataModeChange = (mode) => {
-    setDataMode(mode);
-    localStorage.setItem('leados_data_mode', mode);
-    window.location.reload();
-  };
-
-
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
@@ -122,6 +114,7 @@ export const Header = () => {
         <button type="button" onClick={() => setSearchOpen(true)} className="ml-auto hidden h-9 w-56 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground hover:bg-muted md:flex">
           <Search size={15} /> Search pages <kbd className="ml-auto rounded border border-border bg-muted px-1.5 text-[10px]">Ctrl K</kbd>
         </button>
+        <NotificationBell />
       </header>
 
       {searchOpen && (

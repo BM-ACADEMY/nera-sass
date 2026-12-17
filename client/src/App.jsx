@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import WhatsAppNumberPage from './views/whatsapp/WhatsAppNumberPage.jsx';
 import { Header } from './components/layout/Header.jsx';
+import NoticesProvider from './components/NoticesProvider.jsx';
 import { useAuth, syncCurrentUser } from './hooks/useAuth.js';
 import { NOTICE_KEY } from './services/session.js';
 import { Dashboard } from './views/Dashboard.jsx';
@@ -173,6 +174,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       <SupportChatContext.Provider value={workspace.support_chat_enabled ? openChat : null}>
       <SidebarProvider className="h-svh overflow-hidden">
         <AppSidebar workspace={workspace} onLogout={logout} />
+        <NoticesProvider>
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
           {/* Room below the last row, so the chat button covers nothing. */}
@@ -183,7 +185,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
                   Any other address, typed or old, goes to the dashboard. */}
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               {/* API only workspaces get their own dashboard: API usage and shortcuts, no leads. */}
-              <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome>{apiOnly ? <ApiOnlyDashboard /> : <Dashboard />}</SectionRoute>} />
+              <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome>{apiOnly ? <ApiOnlyDashboard workspace={workspace} /> : <Dashboard />}</SectionRoute>} />
               <Route path="/leads" element={<SectionRoute user={user} section="leads"><LeadsView onLeadClick={handleLeadClick} refreshTrigger={leadRefresh} /></SectionRoute>} />
               <Route path="/sales-tasks" element={<SectionRoute user={user} section="sales_tasks"><SalesTasksView /></SectionRoute>} />
               <Route path="/inbox" element={<SectionRoute user={user} section="inbox"><InboxView /></SectionRoute>} />
@@ -217,6 +219,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
             </WorkspaceTypeGuard>
           </div>
         </SidebarInset>
+        </NoticesProvider>
       </SidebarProvider>
       {workspace.support_chat_enabled && <SupportChat open={chatOpen} onOpenChange={setChatOpen} />}
       </SupportChatContext.Provider>
