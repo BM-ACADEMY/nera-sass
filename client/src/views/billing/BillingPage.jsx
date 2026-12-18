@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
-  FiCreditCard, FiPackage, FiZap, FiUsers, FiSmartphone, FiFileText, FiExternalLink, FiPlus, FiRefreshCw, FiAlertTriangle, FiCheck, FiInfo,
+  FiPackage, FiZap, FiUsers, FiSmartphone, FiFileText, FiExternalLink, FiPlus, FiRefreshCw, FiAlertTriangle, FiCheck, FiInfo,
 } from 'react-icons/fi';
 import { C } from '../../constants/theme.js';
 import { api } from '../../services/api.js';
+import { Page, PageHeader } from '../../components/layout/PageKit.jsx';
 import {
   formatInr, formatRupees, canManageBilling, allowanceBar, aiStatusLine, planAction, validTopup, ledgerLabel,
   paymentsOpen, PAYMENTS_SOON_NOTICE, isTrial, trialLine,
@@ -185,7 +186,7 @@ export default function BillingPage() {
   if (error && !summary) {
     return (
       <div className="p-4 md:p-8">
-        <Card className="max-w-xl items-center gap-3 px-6 py-12 text-center">
+        <Card className="rounded-2xl shadow-xs max-w-xl items-center gap-3 px-6 py-12 text-center">
           <FiAlertTriangle className="size-7 text-amber-500" />
           <div className="font-semibold">Billing could not be loaded</div>
           <p className="text-sm text-muted-foreground">{error}</p>
@@ -196,11 +197,11 @@ export default function BillingPage() {
   }
   if (!summary) {
     return (
-      <div className="flex max-w-6xl flex-col gap-5 p-4 md:p-8">
+      <Page>
         <Skeleton className="h-10 w-48 rounded-lg" />
         <div className="grid gap-4 md:grid-cols-3"><Skeleton className="h-40 rounded-xl" /><Skeleton className="h-40 rounded-xl" /><Skeleton className="h-40 rounded-xl" /></div>
         <Skeleton className="h-64 rounded-xl" />
-      </div>
+      </Page>
     );
   }
 
@@ -211,14 +212,8 @@ export default function BillingPage() {
   const alerts = summary.alerts || [];
 
   return (
-    <div className="flex max-w-6xl flex-col gap-5 p-4 md:p-8">
-      <div className="flex items-center gap-3.5">
-        <span className="flex size-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-4 ring-blue-100"><FiCreditCard size={20} /></span>
-        <div>
-          <h1 className="text-lg font-extrabold tracking-tight">Billing</h1>
-          <p className="text-[13px] text-muted-foreground">Your plan, usage, wallet and invoices.</p>
-        </div>
-      </div>
+    <Page>
+      <PageHeader title="Billing" text="Your plan, usage, wallet and invoices." />
 
       {!open && <Callout><FiInfo className="mr-1 inline" /> {PAYMENTS_SOON_NOTICE}</Callout>}
       {open && !manage && <Callout><FiInfo className="mr-1 inline" /> Only the workspace Owner or an Admin can change the plan or add money.</Callout>}
@@ -230,12 +225,12 @@ export default function BillingPage() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         {/* Current plan */}
-        <Card className="gap-3 px-5 py-5">
+        <Card className="rounded-2xl shadow-xs gap-3 px-5 py-5">
           <div className="flex items-center justify-between">
             <span className="text-[13px] font-medium text-muted-foreground">Current plan</span>
             {trial ? <Badge variant="info">Free trial</Badge> : active ? <Badge variant="success">Active</Badge> : sub?.status === 'expired' ? <Badge variant="danger">Expired</Badge> : <Badge variant="muted">No plan</Badge>}
           </div>
-          <div className="text-2xl font-extrabold">{active ? sub.plan_name : 'None'}</div>
+          <div className="text-2xl font-semibold tracking-tight">{active ? sub.plan_name : 'None'}</div>
           <p className="text-[13px] text-muted-foreground">
             {trial
               ? trialLine(summary)
@@ -254,7 +249,7 @@ export default function BillingPage() {
         </Card>
 
         {/* Usage */}
-        <Card className="gap-1 px-5 py-5">
+        <Card className="rounded-2xl shadow-xs gap-1 px-5 py-5">
           <span className="text-[13px] font-medium text-muted-foreground">Usage this period</span>
           <div className="mt-1 text-sm">{aiStatusLine(summary)}</div>
           {bar && <div className="mt-2 flex flex-col gap-1"><Bar percent={bar.percent} tone={bar.tone} /><span className="text-xs text-muted-foreground">{bar.label}</span></div>}
@@ -271,9 +266,9 @@ export default function BillingPage() {
         </Card>
 
         {/* Wallet */}
-        <Card className="gap-3 px-5 py-5">
+        <Card className="rounded-2xl shadow-xs gap-3 px-5 py-5">
           <span className="text-[13px] font-medium text-muted-foreground">Wallet</span>
-          <div className="text-2xl font-extrabold tabular-nums">{formatInr(summary.wallet.balance_paise)}</div>
+          <div className="text-2xl font-semibold tracking-tight tabular-nums">{formatInr(summary.wallet.balance_paise)}</div>
           <p className="text-[13px] text-muted-foreground">{trial ? 'Trial replies are free. Your wallet will not be charged when you reach the limit.' : 'Pays for extra AI replies, seats and numbers.'}</p>
           {open && manage && topupOn && (
             <div className="mt-auto flex items-end gap-2">
@@ -288,7 +283,7 @@ export default function BillingPage() {
       </div>
 
       {/* Plans */}
-      <Card id="plans" className="gap-4">
+      <Card id="plans" className="rounded-2xl shadow-xs gap-4">
         <CardHeader className="block">
           <CardTitle>Plans</CardTitle>
           <div className="mt-2 space-y-1 text-sm text-muted-foreground">
@@ -301,12 +296,12 @@ export default function BillingPage() {
           {plans.map((plan) => {
             const currentPlan = active && sub.plan_code === plan.code;
             return (
-              <div key={plan.code} className={cn('flex flex-col gap-2 rounded-xl border p-4', currentPlan ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500' : 'border-border')}>
+              <div key={plan.code} className={cn('flex flex-col gap-2 rounded-xl border p-4 sm:p-5', currentPlan ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[15px] font-extrabold">{plan.name}</span>
+                  <span className="text-[15px] font-semibold">{plan.name}</span>
                   {currentPlan && <Badge variant="info">{trial ? 'On free trial' : 'Current plan'}</Badge>}
                 </div>
-                <div className="text-2xl font-extrabold">{formatRupees(plan.price_inr)}<span className="text-xs font-medium text-muted-foreground"> / month + GST</span></div>
+                <div className="text-2xl font-semibold tracking-tight">{formatRupees(plan.price_inr)}<span className="text-xs font-medium text-muted-foreground"> / month + GST</span></div>
                 {plan.description && <p className="text-[13px] text-muted-foreground">{plan.description}</p>}
                 <ul className="flex flex-col gap-1.5 text-[13px]">
                   {[...plan.features,
@@ -328,7 +323,7 @@ export default function BillingPage() {
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
         {/* Invoices */}
-        <Card className="gap-3">
+        <Card className="rounded-2xl shadow-xs gap-3">
           <CardHeader className="block">
             <CardTitle>Invoices</CardTitle>
             <CardDescription className="mt-1">GST tax invoices for plan payments. Open one to print or save it as a PDF.</CardDescription>
@@ -360,7 +355,7 @@ export default function BillingPage() {
       </div>
 
       {/* Wallet history */}
-      <Card className="gap-3">
+      <Card className="rounded-2xl shadow-xs gap-3">
         <CardHeader className="block"><CardTitle>Wallet history</CardTitle></CardHeader>
         <CardContent>
           {ledger.length === 0 ? (
@@ -389,7 +384,7 @@ export default function BillingPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </Page>
   );
 }
 
@@ -422,7 +417,7 @@ function InvoiceDetails({ details, manage, onSaved }) {
   );
 
   return (
-    <Card className="gap-3">
+    <Card className="rounded-2xl shadow-xs gap-3">
       <CardHeader className="block">
         <CardTitle>Invoice details</CardTitle>
         <CardDescription className="mt-1">The business name and GSTIN printed on your invoices.</CardDescription>

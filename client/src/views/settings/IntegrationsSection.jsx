@@ -104,12 +104,12 @@ export const IntegrationsSection = () => {
   const canManage = Boolean(status?.can_manage);
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <SettingsPageHeader section="integrations" />
       {off ? (
         <Callout><FiInfo className="mr-1 inline" /> Facebook Lead Ads is not available for your workspace yet. Leads from Click-to-WhatsApp ads already arrive in your Inbox.</Callout>
       ) : error && !status ? (
-        <Card className="items-center gap-3 px-6 py-10 text-center">
+        <Card className="rounded-2xl shadow-xs items-center gap-3 px-6 py-10 text-center">
           <FiAlertTriangle className="size-6 text-amber-500" />
           <p className="text-sm text-muted-foreground">{error}</p>
           <Button variant="outline" onClick={load}><FiRefreshCw /> Try again</Button>
@@ -117,7 +117,7 @@ export const IntegrationsSection = () => {
       ) : state === 'loading' ? (
         <Skeleton className="h-48 rounded-2xl" />
       ) : (
-        <Card>
+        <Card className="rounded-2xl shadow-xs">
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-start gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-4 ring-blue-100"><FiFacebook size={20} /></span>

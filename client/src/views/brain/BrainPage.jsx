@@ -64,7 +64,7 @@ function StatusCard({ brain, busy, onToggle, brandName }) {
   return (
     <Card className="flex-row flex-wrap items-center justify-between gap-4 p-5">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><FiCpu className="size-5" /></span>
+        <FiCpu className="mt-0.5 size-5 shrink-0 text-teal-700" />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-bold">{brandName ? `AI replies for ${brandName}` : 'AI replies'}</span>

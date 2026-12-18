@@ -4,14 +4,13 @@ import { FiChevronLeft, FiChevronRight, FiDownload, FiList, FiRefreshCw, FiSearc
 import { api } from '../../services/api.js';
 import { FormRow } from '../settings/SettingsKit.jsx';
 import { when, logCsv, logQuery, pageCount, LOG_PAGE_SIZE, STATUS_BADGE, STATUS_LABELS, TYPE_LABELS } from './developerPolicy.js';
-import { CopyButton, LoadError, PageHeader } from './DeveloperKit.jsx';
+import { Empty, LoadError, Page, PageHeader, Panel, TableSkeleton } from '../../components/layout/PageKit.jsx';
+import { CopyButton } from './DeveloperKit.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const EMPTY = { phone: '', type: 'all', status: 'all', api_key_id: 'all', from: '', to: '' };
@@ -70,13 +69,13 @@ export default function DeliveryLogPage() {
   };
 
   return (
-    <div className="flex max-w-6xl flex-col gap-5 p-4 md:p-8">
-      <PageHeader icon={FiList} title="Delivery Log" text="Every OTP and notification sent through your API keys, newest first. Numbers are masked; codes are never shown.">
+    <Page>
+      <PageHeader title="Delivery Log" text="Every OTP and notification sent through your API keys, newest first. Numbers are masked; codes are never shown.">
         <Button variant="outline" disabled={!rows.length} onClick={exportCsv}><FiDownload /> Export CSV</Button>
       </PageHeader>
 
-      <Card className="px-5 py-4">
-        <form onSubmit={apply} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Panel>
+        <form onSubmit={apply} className="grid grid-cols-2 items-end gap-3 p-4 sm:p-5 @min-[56rem]:grid-cols-4">
           <FormRow label="Number" htmlFor="log-phone">
             <Input id="log-phone" value={draft.phone} inputMode="numeric" placeholder="Last digits, e.g. 3210" onChange={set('phone')} />
           </FormRow>
@@ -112,24 +111,42 @@ export default function DeliveryLogPage() {
           </FormRow>
           <FormRow label="From" htmlFor="log-from"><Input id="log-from" type="date" value={draft.from} onChange={set('from')} /></FormRow>
           <FormRow label="To" htmlFor="log-to"><Input id="log-to" type="date" value={draft.to} onChange={set('to')} /></FormRow>
-          <div className="flex gap-2 lg:col-span-2">
-            <Button type="submit"><FiSearch /> Apply</Button>
+          <div className="col-span-2 flex gap-2">
+            <Button type="submit" className="max-sm:flex-1"><FiSearch /> Apply</Button>
             <Button type="button" variant="outline" onClick={clear}>Clear</Button>
             <Button type="button" variant="ghost" onClick={load} aria-label="Refresh"><FiRefreshCw /></Button>
           </div>
         </form>
-      </Card>
+      </Panel>
 
-      <Card className="gap-0 py-0">
+      <Panel className="overflow-hidden">
         {!data ? (
-          <div className="flex flex-col gap-2 p-5"><Skeleton className="h-8 rounded-md" /><Skeleton className="h-8 rounded-md" /><Skeleton className="h-8 rounded-md" /></div>
+          <TableSkeleton rows={6} />
         ) : rows.length === 0 ? (
-          <p className="p-6 text-sm text-muted-foreground">No messages match these filters.</p>
+          <Empty icon={FiList} title="No messages to show" text="Nothing matches these filters, or no message has been sent yet.">
+            <Button variant="outline" size="sm" onClick={clear}>Clear filters</Button>
+          </Empty>
         ) : (
-          <Table className={loading ? 'opacity-60' : undefined}>
+          <div className={`transition-opacity ${loading ? 'opacity-60' : ''}`}>
+          <ul className="divide-y divide-border @min-[52rem]:hidden">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <button type="button" onClick={() => setOpen(row)} className="flex w-full cursor-pointer items-start justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/60">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{TYPE_LABELS[row.type] || row.type} <span className="font-normal text-slate-600 tabular-nums">{row.phone}</span></span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{when(row.time)}</span>
+                    {row.status !== 'sent' && row.reason_text && <span className="mt-1 block text-xs text-slate-600">{row.reason_text}</span>}
+                  </span>
+                  <Badge variant={STATUS_BADGE[row.status] || 'muted'}>{STATUS_LABELS[row.status] || row.status}</Badge>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden @min-[52rem]:block">
+          <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Time</TableHead>
+                <TableHead className="sm:pl-6">Time</TableHead>
                 <TableHead>Number</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Template</TableHead>
@@ -140,7 +157,7 @@ export default function DeliveryLogPage() {
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.id} className="cursor-pointer align-top" onClick={() => setOpen(row)}>
-                  <TableCell className="whitespace-nowrap">{when(row.time)}</TableCell>
+                  <TableCell className="whitespace-nowrap sm:pl-6">{when(row.time)}</TableCell>
                   <TableCell className="font-mono text-xs">{row.phone}</TableCell>
                   <TableCell>{TYPE_LABELS[row.type] || row.type}</TableCell>
                   <TableCell className="max-w-56 whitespace-normal">
@@ -155,11 +172,13 @@ export default function DeliveryLogPage() {
               ))}
             </TableBody>
           </Table>
+          </div>
+          </div>
         )}
-      </Card>
+      </Panel>
 
       {data && (
-        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
           <span>{(data.total ?? 0).toLocaleString('en-IN')} messages · {LOG_PAGE_SIZE} a page</span>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}><FiChevronLeft /> Previous</Button>
@@ -170,11 +189,11 @@ export default function DeliveryLogPage() {
       )}
 
       <Sheet open={Boolean(open)} onOpenChange={(next) => { if (!next) setOpen(null); }}>
-        <SheetContent className="overflow-y-auto">
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
           {open && <MessageDetail row={open} />}
         </SheetContent>
       </Sheet>
-    </div>
+    </Page>
   );
 }
 

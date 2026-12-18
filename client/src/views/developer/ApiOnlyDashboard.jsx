@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BookOpen, CalendarDays, ChevronRight, FileText, Info, KeyRound,
+  ArrowRight, BookOpen, ChevronRight, FileText, Info, KeyRound,
   Layers, MessageSquareText, RefreshCw, ShieldCheck, Smartphone, Users,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '../../services/api.js';
+import { MessageSplit } from './DeveloperKit.jsx';
 import { hasSection } from '../settings/teamPolicy.js';
 import {
   canSeeDeveloper, dashboardUsage, monthLabel, STATUS_BADGE, STATUS_LABELS, TYPE_LABELS, when,
@@ -19,45 +20,13 @@ const linkStyle = 'inline-flex items-center gap-1 text-[13px] font-semibold text
 const progressColor = { ok: 'bg-teal-300', warn: 'bg-amber-300', error: 'bg-rose-300' };
 
 function MessageBreakdown({ summary }) {
-  const { used } = summary;
-  const otpPercent = used.total ? 100 * used.otp / used.total : 0;
-  const segments = [
-    { label: 'OTPs', count: used.otp, percent: Math.round(otpPercent), color: 'bg-teal-600' },
-    { label: 'Notifications', count: used.notification, percent: 100 - Math.round(otpPercent), color: 'bg-indigo-400' },
-  ];
   return (
-    <section className={panel + ' @container/usage flex flex-col gap-5 p-5 sm:p-6'}>
+    <section className={panel + ' flex flex-col justify-between gap-5 p-5 sm:p-6'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Messages sent</h3>
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <CalendarDays size={14} /> {monthLabel(summary.month) || 'This month'}
-        </span>
+        <h3 className="font-semibold text-slate-900">Messages sent</h3>
+        <span className="text-[13px] text-muted-foreground">{monthLabel(summary.month) || 'This month'}</span>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-evenly gap-3 @min-[21rem]/usage:flex-row @min-[21rem]/usage:gap-8">
-        <div className="relative grid size-40 shrink-0 place-items-center">
-          <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute inset-0 -rotate-90 fill-none" strokeWidth="9">
-            <circle cx="50" cy="50" r="44" className={used.total ? 'stroke-indigo-400' : 'stroke-slate-100'} />
-            <circle cx="50" cy="50" r="44" className="stroke-teal-600" pathLength="100" strokeDasharray={`${otpPercent} 100`} />
-          </svg>
-          <div className="text-center">
-            <div className={`font-bold tracking-tight tabular-nums ${used.total >= 100000 ? 'text-xl' : 'text-2xl'}`}>{num(used.total)}</div>
-            <div className="text-xs text-muted-foreground">Total sent</div>
-          </div>
-        </div>
-        <dl className="grid w-full grid-cols-2 gap-2 divide-border @min-[21rem]/usage:max-w-72 @min-[21rem]/usage:flex-1 @min-[21rem]/usage:grid-cols-1 @min-[21rem]/usage:gap-0 @min-[21rem]/usage:divide-y">
-          {segments.map(({ label, count, percent, color }) => (
-            <div key={label} className="flex flex-col gap-1 py-1 @min-[21rem]/usage:py-3">
-              <dt className="flex items-center gap-2 text-[13px] text-slate-600">
-                <span className={`size-2.5 rounded-full ${color}`} />{label}
-              </dt>
-              <dd className="flex flex-wrap items-baseline gap-x-2 tabular-nums @min-[21rem]/usage:pl-[18px]">
-                <strong className="text-lg tracking-tight @min-[21rem]/usage:text-xl">{num(count)}</strong>
-                {used.total > 0 && <span className="text-xs text-muted-foreground">{count && !percent ? '<1' : percent}%</span>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <MessageSplit used={summary.used} />
     </section>
   );
 }
@@ -108,7 +77,7 @@ function RecentMessages({ messages }) {
       </div>
       {!messages.length ? (
         <div className="flex min-h-48 flex-1 flex-col items-center justify-center gap-2 border-t border-border p-5 text-center">
-          <span className="grid size-12 place-items-center rounded-full bg-teal-50 text-teal-700"><MessageSquareText /></span>
+          <MessageSquareText size={28} className="mb-1 text-slate-400" />
           <strong className="text-sm font-semibold">No messages yet</strong>
           <p className="text-[13px] text-muted-foreground">Send your first OTP or notification to see its status here.</p>
           <Link to="/developer/docs" className={linkStyle}>Read the API docs <ArrowRight size={14} /></Link>
@@ -148,18 +117,18 @@ function RecentMessages({ messages }) {
 
 function QuickLinks({ workspace }) {
   const links = [
-    { to: '/developer/docs', icon: BookOpen, title: 'API Docs', text: 'Endpoints and code examples', color: 'bg-teal-50 text-teal-700' },
-    { to: '/templates', icon: FileText, title: 'Templates', text: 'OTP and notification templates', color: 'bg-indigo-50 text-indigo-600', hidden: !hasSection(workspace.sections, 'templates') },
-    { to: '/whatsapp', icon: Smartphone, title: 'WhatsApp Number', text: 'Manage your sending number', color: 'bg-emerald-50 text-emerald-700', hidden: !workspace.permissions?.manage_whatsapp },
-    { to: '/team', icon: Users, title: 'Team', text: 'Manage workspace access', color: 'bg-amber-50 text-amber-700', hidden: !workspace.permissions?.view_team },
+    { to: '/developer/docs', icon: BookOpen, title: 'API Docs', text: 'Endpoints and code examples' },
+    { to: '/templates', icon: FileText, title: 'Templates', text: 'OTP and notification templates', hidden: !hasSection(workspace.sections, 'templates') },
+    { to: '/whatsapp', icon: Smartphone, title: 'WhatsApp Number', text: 'Manage your sending number', hidden: !workspace.permissions?.manage_whatsapp },
+    { to: '/team', icon: Users, title: 'Team', text: 'Manage workspace access', hidden: !workspace.permissions?.view_team },
   ];
   return (
     <section className={panel}>
       <h3 className="px-5 pt-5 pb-2 font-semibold sm:px-6">Quick links</h3>
       <div className="divide-y divide-border px-5 sm:px-6">
-        {links.filter(link => !link.hidden).map(({ to, icon: Icon, title, text, color }) => (
+        {links.filter(link => !link.hidden).map(({ to, icon: Icon, title, text }) => (
           <Link key={to} to={to} className="group flex items-center gap-3 py-4 hover:text-teal-800">
-            <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${color}`}><Icon size={19} /></span>
+            <Icon size={20} className="shrink-0 text-slate-500 transition-colors group-hover:text-teal-800" />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">{title}</span>
               <span className="block text-xs leading-5 text-muted-foreground">{text}</span>

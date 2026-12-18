@@ -6,14 +6,13 @@ import { Callout, FormRow } from '../settings/SettingsKit.jsx';
 import {
   when, NAME_MAX, MIN_RATE_LIMIT, MAX_RATE_LIMIT, DEFAULT_RATE_LIMIT, MAX_ACTIVE_KEYS, activeKeys, atKeyLimit, validKeyForm, revokeConfirmed,
 } from './developerPolicy.js';
-import { CopyButton, LoadError, PageHeader } from './DeveloperKit.jsx';
+import { Empty, LoadError, Page, PageHeader, Panel, TableSkeleton } from '../../components/layout/PageKit.jsx';
+import { CopyButton } from './DeveloperKit.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
@@ -41,28 +40,40 @@ export default function ApiKeysPage() {
   const full = atKeyLimit(keys);
 
   return (
-    <div className="flex max-w-6xl flex-col gap-5 p-4 md:p-8">
-      <PageHeader icon={FiKey} title="API Keys" text="Keys let your own systems send OTPs and notifications through the Getnera Messaging API.">
-        <div className="flex flex-col items-end gap-1">
-          <Button disabled={!keys || full} onClick={() => setCreateOpen(true)}><FiPlus /> Create key</Button>
-          {full && <span className="text-xs text-muted-foreground">Revoke one first ({MAX_ACTIVE_KEYS} active keys is the most).</span>}
-        </div>
+    <Page>
+      <PageHeader title="API Keys" text="Keys let your own systems send OTPs and notifications through the Getnera Messaging API.">
+        <Button disabled={!keys || full} onClick={() => setCreateOpen(true)}><FiPlus /> Create key</Button>
       </PageHeader>
 
-      <Callout tone="warn">
-        <FiShield className="mr-1 inline" /> Use API keys only from your own server. Never put a key in app or website code, where anyone can read it.
-      </Callout>
-
-      <Card className="gap-0 py-0">
-        {!keys ? (
-          <div className="flex flex-col gap-2 p-5"><Skeleton className="h-8 rounded-md" /><Skeleton className="h-8 rounded-md" /><Skeleton className="h-8 rounded-md" /></div>
-        ) : keys.length === 0 ? (
-          <p className="p-6 text-sm text-muted-foreground">No API keys yet. Create one for each system that will send messages.</p>
+      <Panel title="Your keys" className="overflow-hidden"
+        text={keys ? `${activeKeys(keys).length} of ${MAX_ACTIVE_KEYS} active${full ? '. Revoke one to create another.' : ''}` : 'Loading your keys'}>
+        <div className="mx-5 mt-4 mb-5 flex items-start gap-2.5 rounded-lg bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900 sm:mx-6">
+          <FiShield className="mt-0.5 shrink-0" /> Use keys only on your own server. Never put one in app or website code, where anyone can read it.
+        </div>
+        <div className="border-t border-border">
+        {!keys ? <TableSkeleton rows={3} /> : keys.length === 0 ? (
+          <Empty icon={FiKey} title="No API keys yet" text="Create one for each system that will send messages.">
+            <Button onClick={() => setCreateOpen(true)}><FiPlus /> Create key</Button>
+          </Empty>
         ) : (
+          <>
+          <ul className="divide-y divide-border @min-[52rem]:hidden">
+            {keys.map((key) => (
+              <li key={key.id} className={cn('flex items-start gap-3 px-5 py-4', key.revoked_at && 'text-muted-foreground')}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2"><span className="min-w-0 text-sm font-semibold break-words">{key.name}</span><KeyType apiKey={key} /><KeyStatus apiKey={key} /></div>
+                  <code className="mt-1.5 block text-xs break-all text-slate-600">{key.key_prefix}…</code>
+                  <p className="mt-1.5! text-xs text-muted-foreground">{key.rate_limit_per_minute} requests a minute. {key.last_used_at ? `Last used ${when(key.last_used_at)}` : 'Never used'}</p>
+                </div>
+                <KeyMenu apiKey={key} onRevoke={setRevoking} />
+              </li>
+            ))}
+          </ul>
+          <div className="hidden @min-[52rem]:block">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
+                <TableHead className="sm:pl-6">Name</TableHead>
                 <TableHead>Key</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Rate limit</TableHead>
@@ -75,42 +86,46 @@ export default function ApiKeysPage() {
             <TableBody>
               {keys.map((key) => (
                 <TableRow key={key.id} className={cn(key.revoked_at && 'text-muted-foreground')}>
-                  <TableCell className="font-medium">{key.name}</TableCell>
+                  <TableCell className="font-medium sm:pl-6">{key.name}</TableCell>
                   <TableCell><code className="rounded bg-muted px-1.5 py-0.5 text-xs">{key.key_prefix}…</code></TableCell>
-                  <TableCell>{key.type === 'test' ? <Badge variant="muted">Test</Badge> : <Badge variant="success">Live</Badge>}</TableCell>
+                  <TableCell><KeyType apiKey={key} /></TableCell>
                   <TableCell className="tabular-nums">{key.rate_limit_per_minute} / min</TableCell>
                   <TableCell className="whitespace-nowrap">{key.last_used_at ? when(key.last_used_at) : 'Never'}</TableCell>
                   <TableCell className="whitespace-nowrap">{when(key.created_at)}</TableCell>
-                  <TableCell>
-                    {key.revoked_at
-                      ? <Badge variant="muted" title={`Revoked ${when(key.revoked_at)}`}>Revoked</Badge>
-                      : <Badge variant="success">Active</Badge>}
-                  </TableCell>
-                  <TableCell>
-                    {!key.revoked_at && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button size="icon" variant="ghost" aria-label={`Actions for ${key.name}`}><FiMoreVertical /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem variant="destructive" onSelect={() => setRevoking(key)}><FiTrash2 /> Revoke</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </TableCell>
+                  <TableCell><KeyStatus apiKey={key} /></TableCell>
+                  <TableCell><KeyMenu apiKey={key} onRevoke={setRevoking} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          </div>
+          </>
         )}
-      </Card>
-      {keys && <p className="text-xs text-muted-foreground">{activeKeys(keys).length} of {MAX_ACTIVE_KEYS} active keys.</p>}
+        </div>
+      </Panel>
 
       <CreateKeyDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={load} />
       <RevokeDialog apiKey={revoking} onClose={() => setRevoking(null)} onRevoked={load} />
-    </div>
+    </Page>
   );
 }
+
+const KeyType = ({ apiKey }) => (apiKey.type === 'test' ? <Badge variant="muted">Test</Badge> : <Badge variant="info">Live</Badge>);
+
+const KeyStatus = ({ apiKey }) => (apiKey.revoked_at
+  ? <Badge variant="muted" title={`Revoked ${when(apiKey.revoked_at)}`}>Revoked</Badge>
+  : <Badge variant="success">Active</Badge>);
+
+const KeyMenu = ({ apiKey, onRevoke }) => !apiKey.revoked_at && (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button size="icon" variant="ghost" aria-label={`Actions for ${apiKey.name}`}><FiMoreVertical /></Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end">
+      <DropdownMenuItem variant="destructive" onSelect={() => onRevoke(apiKey)}><FiTrash2 /> Revoke</DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
 
 function CreateKeyDialog({ open, onOpenChange, onCreated }) {
   const [name, setName] = useState('');

@@ -1,27 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FiActivity, FiCheck, FiInfo } from 'react-icons/fi';
+import { FiCheck } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import { formatRupees } from '../settings/billingPolicy.js';
 import { Callout } from '../settings/SettingsKit.jsx';
 import { API_PLANS, EXTRA_MESSAGE_NOTE, monthLabel, usageBar } from './developerPolicy.js';
-import { LoadError, PageHeader } from './DeveloperKit.jsx';
+import { CardsSkeleton, HeaderSkeleton, LoadError, Page, PageHeader, Panel } from '../../components/layout/PageKit.jsx';
+import { MessageSplit } from './DeveloperKit.jsx';
 import UsageAlertsCard from './UsageAlertsCard.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-const BAR_COLORS = { error: 'bg-red-500', warn: 'bg-amber-500', ok: 'bg-green-600' };
+const BAR_COLORS = { error: 'bg-red-500', warn: 'bg-amber-500', ok: 'bg-teal-600' };
 const num = (n) => Number(n || 0).toLocaleString('en-IN');
-
-const Stat = ({ label, value, hint }) => (
-  <div className="flex flex-col gap-0.5">
-    <span className="text-[13px] text-muted-foreground">{label}</span>
-    <span className="text-xl font-extrabold tabular-nums">{value}</span>
-    {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-  </div>
-);
 
 // Developer > Usage & Plan (read-only): GET /api/api-keys/usage. Plan changes
 // go through Getnera until online payment for API plans opens.
@@ -42,86 +34,63 @@ export default function UsagePlanPage() {
   if (error && !summary) return <LoadError title="Usage could not be loaded" error={error} onRetry={load} />;
   if (!summary) {
     return (
-      <div className="flex max-w-6xl flex-col gap-5 p-4 md:p-8">
-        <Skeleton className="h-10 w-48 rounded-lg" />
-        <div className="grid gap-4 md:grid-cols-2"><Skeleton className="h-40 rounded-xl" /><Skeleton className="h-40 rounded-xl" /></div>
-        <Skeleton className="h-64 rounded-xl" />
-      </div>
+      <Page>
+        <HeaderSkeleton />
+        <CardsSkeleton count={2} className="lg:grid-cols-2" height="h-56" />
+        <Skeleton className="h-64 rounded-2xl" />
+      </Page>
     );
   }
 
   const { plan, used } = summary;
   const bar = usageBar(summary);
-  const otpShare = used.total ? Math.round((used.otp / used.total) * 100) : 0;
 
   return (
-    <div className="flex max-w-6xl flex-col gap-5 p-4 md:p-8">
-      <PageHeader icon={FiActivity} title="Usage & Plan" text={`Messages sent through the Messaging API in ${monthLabel(summary.month) || 'this month'} (India time).`} />
+    <Page>
+      <PageHeader title="Usage & Plan" text={`Messages sent through the Messaging API in ${monthLabel(summary.month) || 'this month'} (India time).`} />
 
       {!summary.enabled && <Callout tone="warn">The Messaging API is switched off for this workspace. Contact us to switch it on.</Callout>}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="gap-3 px-5 py-5">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium text-muted-foreground">Current API plan</span>
-            {plan ? <Badge variant="success">Active</Badge> : <Badge variant="muted">No plan</Badge>}
-          </div>
-          <div className="text-2xl font-extrabold">{plan ? plan.name : 'None'}</div>
-          <p className="text-[13px] text-muted-foreground">
-            {plan ? `${formatRupees(plan.price_inr)} a month + GST · ${num(plan.messages_month)} messages a month` : 'No API plan yet. Contact us to choose one.'}
-          </p>
+      <div className="grid gap-5 @min-[52rem]:grid-cols-2">
+        <Panel title={plan ? `${plan.name} plan` : 'API plan'} action={plan ? <Badge variant="success">Active</Badge> : <Badge variant="muted">No plan</Badge>}
+          text={plan ? `${formatRupees(plan.price_inr)} a month + GST` : 'No API plan yet. Contact us to choose one.'}>
           {bar && (
-            <div className="mt-1 flex flex-col gap-1">
-              <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                <div className={cn('h-full rounded-full', BAR_COLORS[bar.tone])} style={{ width: `${bar.percent}%` }} />
+            <div className="flex flex-col gap-3 p-5 sm:px-6">
+              <div>
+                <span className="text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">{num(summary.messages_left)}</span>
+                <span className="ml-2 text-sm text-muted-foreground">of {num(plan.messages_month)} messages left</span>
               </div>
-              <span className={cn('text-xs', bar.tone === 'error' ? 'text-red-700' : bar.tone === 'warn' ? 'text-amber-700' : 'text-muted-foreground')}>
-                {bar.label} · {num(summary.messages_left)} left
-              </span>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className={cn('bar-grow h-full rounded-full', BAR_COLORS[bar.tone])} style={{ width: `${bar.percent}%` }} />
+              </div>
+              <span className={cn('text-[13px]', bar.tone === 'error' ? 'text-red-700' : bar.tone === 'warn' ? 'text-amber-700' : 'text-muted-foreground')}>{bar.label}</span>
             </div>
           )}
-        </Card>
+          <p className="mt-auto! border-t border-border px-5 py-3.5 text-[13px] text-muted-foreground sm:px-6">
+            {summary.included_otps
+              ? <><strong className="font-semibold text-slate-900">{num(summary.included_otps_left)} of {num(summary.included_otps)} free OTPs left</strong> with your Getnera plan</>
+              : 'The WhatsApp and Complete plans include free OTPs.'}
+          </p>
+        </Panel>
 
-        <Card className="gap-4 px-5 py-5">
-          <span className="text-[13px] font-medium text-muted-foreground">This month</span>
-          <div className="grid grid-cols-3 gap-3">
-            <Stat label="Total" value={num(used.total)} />
-            <Stat label="OTPs" value={num(used.otp)} hint={used.total ? `${otpShare}%` : null} />
-            <Stat label="Notifications" value={num(used.notification)} hint={used.total ? `${100 - otpShare}%` : null} />
-          </div>
-          {used.total > 0 && (
-            <div className="flex h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden>
-              <div className="h-full bg-blue-600" style={{ width: `${otpShare}%` }} />
-              <div className="h-full bg-violet-400" style={{ width: `${100 - otpShare}%` }} />
-            </div>
-          )}
-          <div className="border-t pt-3">
-            <Stat
-              label="Free OTPs with your Getnera plan"
-              value={summary.included_otps ? `${num(Math.min(used.otp, summary.included_otps))} used · ${num(summary.included_otps_left)} left` : 'None'}
-              hint={summary.included_otps ? `${num(summary.included_otps)} free OTPs a month` : 'The WhatsApp and Complete plans include free OTPs.'}
-            />
-          </div>
-        </Card>
+        <Panel title="Messages sent" text={monthLabel(summary.month) || 'This month'}>
+          <div className="p-5 sm:px-6 sm:pb-6"><MessageSplit used={used} /></div>
+        </Panel>
       </div>
 
       <UsageAlertsCard />
 
-      <Card className="gap-4">
-        <CardHeader className="block">
-          <CardTitle>API plans</CardTitle>
-          <CardDescription className="mt-1">Prices are per month, plus GST. Messages count OTPs and notifications together.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Panel title="API plans" text="Prices are per month, plus GST. Messages count OTPs and notifications together.">
+        <div className="grid gap-4 p-5 sm:grid-cols-2 sm:px-6 @min-[52rem]:grid-cols-3">
           {API_PLANS.map((p) => {
             const current = plan?.code === p.code;
             return (
-              <div key={p.code} className={cn('flex flex-col gap-2 rounded-xl border p-4', current ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500' : 'border-border')}>
+              <div key={p.code} className={cn('flex flex-col gap-2 rounded-xl border p-5', current ? 'border-teal-600 bg-teal-50/50 ring-1 ring-teal-600' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[15px] font-extrabold">{p.name}</span>
+                  <span className="text-[15px] font-semibold">{p.name}</span>
                   {current && <Badge variant="info">Current plan</Badge>}
                 </div>
-                <div className="text-2xl font-extrabold">{formatRupees(p.price_inr)}<span className="text-xs font-medium text-muted-foreground"> / month + GST</span></div>
+                <div className="text-2xl font-semibold tracking-tight">{formatRupees(p.price_inr)}<span className="text-xs font-medium text-muted-foreground"> / month + GST</span></div>
                 <ul className="flex flex-col gap-1.5 text-[13px]">
                   <li className="flex gap-2"><FiCheck className="mt-0.5 shrink-0 text-green-600" /> {num(p.messages_month)} messages a month</li>
                   <li className="flex gap-2"><FiCheck className="mt-0.5 shrink-0 text-green-600" /> OTPs and notifications</li>
@@ -132,9 +101,9 @@ export default function UsagePlanPage() {
               </div>
             );
           })}
-        </CardContent>
-        <p className="px-6 text-xs text-muted-foreground"><FiInfo className="mr-1 inline" />{EXTRA_MESSAGE_NOTE}</p>
-      </Card>
-    </div>
+        </div>
+        <p className="px-5 pb-5 text-[13px] text-muted-foreground sm:px-6">{EXTRA_MESSAGE_NOTE}</p>
+      </Panel>
+    </Page>
   );
 }

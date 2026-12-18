@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { FiBell } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import { ALERT_OPTIONS, alertsChanged, cleanAlerts } from './developerPolicy.js';
 import { Button } from '@/components/ui/button';
@@ -48,9 +47,9 @@ export default function UsageAlertsCard() {
   };
 
   return (
-    <Card className="gap-4">
+    <Card className="gap-4 rounded-2xl shadow-xs">
       <CardHeader className="block">
-        <CardTitle className="flex items-center gap-2"><FiBell /> Alerts</CardTitle>
+        <CardTitle className="text-slate-900">Alerts</CardTitle>
         <CardDescription className="mt-1">We tell the workspace owner once a month when messages reach these levels of the API plan.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -63,7 +62,7 @@ export default function UsageAlertsCard() {
                 <fieldset key={group.key} className="flex flex-col gap-2">
                   <legend className="mb-1 text-[13px] font-medium text-muted-foreground">{group.title}</legend>
                   {ALERT_OPTIONS.filter((o) => o.group === group.key).map((o) => (
-                    <label key={o.key} className="flex items-center gap-2 text-[13px]">
+                    <label key={o.key} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-[13px] transition-colors hover:bg-muted/60">
                       <input
                         type="checkbox"
                         className="size-4 accent-blue-600"

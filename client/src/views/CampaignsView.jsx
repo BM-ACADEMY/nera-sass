@@ -4,8 +4,9 @@ import {
   Gauge, ShieldCheck, Pencil, Ban, BarChart3, Info,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { C } from '../constants/theme.js';
+import { PANEL as C } from '../constants/theme.js';
 import { api } from '../services/api.js';
+import { TableSkeleton } from '../components/layout/PageKit.jsx';
 import { campaignsApi } from '../services/campaignsApi.js';
 import {
   DEFAULT_TZ, getTemplateVariables, getCampaignTemplateError, createDefaultParameterMappings, SOURCE_LABELS, renderPreview,
@@ -58,7 +59,7 @@ const Field = ({ label, hint, children, action }) => (
 const inputStyle = { width: '100%', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, padding: '9px 11px', fontSize: 13, outline: 'none' };
 const linkButton = { background: 'transparent', border: 'none', color: C.accent, fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0 };
 const secondaryButton = { background: C.surface, border: `1px solid ${C.border}`, color: C.text, padding: '9px 14px', borderRadius: 8, fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
-const primaryButton = { background: C.accent, border: 'none', color: '#fff', padding: '10px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
+const primaryButton = { whiteSpace: 'nowrap', flexShrink: 0, background: C.accent, border: 'none', color: '#fff', padding: '10px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
 
 const Modal = ({ label, children, maxWidth = 560 }) => (
   <div role="dialog" aria-label={label} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: 16 }}>
@@ -83,7 +84,7 @@ const ModalHeader = ({ title, subtitle, onClose, extra }) => (
 
 const Stat = ({ label, value, tone = 'grey', big }) => (
   <div style={{ background: TONES[tone].bg, border: `1px solid ${TONES[tone].border}`, borderRadius: 10, padding: big ? '12px 14px' : '10px 12px', minWidth: 0 }}>
-    <div className="cmp-count" key={String(value)} style={{ fontSize: big ? 24 : 18, fontWeight: 800, color: TONES[tone].fg, lineHeight: 1.1 }}>{value}</div>
+    <div className="cmp-count" key={String(value)} style={{ fontSize: big ? 24 : 18, fontWeight: 700, color: TONES[tone].fg, lineHeight: 1.1 }}>{value}</div>
     <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>{label}</div>
   </div>
 );
@@ -538,11 +539,11 @@ export const CampaignsView = () => {
 
   // ── render ────────────────────────────────────────────────
   return (
-    <div className="p-mobile" style={{ padding: 26, overflowY: 'auto', height: '100%' }}>
+    <div className="mx-auto max-w-[86rem] p-4 sm:p-6 xl:p-8">
       <style>{PAGE_CSS}</style>
       <div className="flex-col-mobile" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 20 }}>
         <div>
-          <h1 style={{ fontSize: 21, fontWeight: 800, color: C.text }}>Bulk Campaigns</h1>
+          <h1 style={{ fontSize: 21, fontWeight: 700, color: C.text }}>Bulk Campaigns</h1>
           <p style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>Send an approved WhatsApp template to many contacts at once, now or later.</p>
         </div>
         {tab === 'list' && (
@@ -558,7 +559,7 @@ export const CampaignsView = () => {
 
       {tab === 'list' ? (
         <>
-          <div className="grid-responsive" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
+          <div className="mb-[18px] grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[['Campaigns', formatNumber(campaigns.length), C.accent], ['Scheduled', formatNumber(upcoming), C.blue], ['Messages sent', formatNumber(totalSent), C.green], ['Read rate', readRate, C.purple]].map(([label, value, color]) => (
               <div key={label} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 11, padding: '14px 18px' }}>
                 <p style={{ fontSize: 11, color: C.muted, marginBottom: 5 }}>{label}</p>
@@ -571,7 +572,7 @@ export const CampaignsView = () => {
 
           <div className="table-responsive" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, overflow: 'hidden' }}>
             {loading && !campaigns.length ? (
-              <p style={{ padding: 24, color: C.muted, fontSize: 13 }}>Loading campaigns…</p>
+              <TableSkeleton />
             ) : !campaigns.length ? (
               <div style={{ padding: 36, textAlign: 'center' }}>
                 <Send size={28} color={C.dim} style={{ margin: '0 auto 10px' }} />

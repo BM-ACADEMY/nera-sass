@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState, useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import { Building2, Globe, Mail, Phone, MapPin, FileText, ShieldCheck, ArrowRight, Lock } from 'lucide-react';
@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import WhatsAppNumberPage from './views/whatsapp/WhatsAppNumberPage.jsx';
 import { Header } from './components/layout/Header.jsx';
+import { AppSkeleton } from './components/layout/PageKit.jsx';
+import './components/layout/panel.css';
 import NoticesProvider from './components/NoticesProvider.jsx';
 import { useAuth, syncCurrentUser } from './hooks/useAuth.js';
 import { NOTICE_KEY } from './services/session.js';
@@ -117,6 +119,9 @@ function WorkspaceTypeGuard({ apiOnly, user, children }) {
   return children;
 }
 
+// Pages that keep their own colours and layout (components/layout/panel.css).
+const OWN_LOOK = ['/inbox', '/whatsapp', '/templates'];
+
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -124,6 +129,12 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [chatOpen, setChatOpen] = useState(false);
+  const ownLook = OWN_LOOK.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  useLayoutEffect(() => {
+    if (ownLook) return undefined;
+    document.documentElement.dataset.panel = 'teal';
+    return () => { delete document.documentElement.dataset.panel; };
+  }, [ownLook]);
   const openChat = useCallback(() => setChatOpen(true), []);
   useEffect(() => {
     let active = true;
@@ -146,18 +157,15 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
 
   // Mount navigation and routes together from the same tenant response.
   if (!workspace) {
+    if (!failed) return <AppSkeleton />;
     return (
-      <div className="flex h-svh items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
-        {failed ? (
-          <>
+      <div className="flex h-svh items-center justify-center gap-3 p-4 text-sm text-muted-foreground" role="alert">
             Could not load your workspace.
             <button className="text-primary underline" onClick={() => {
               setFailed(false);
               setAttempt((value) => value + 1);
             }}>Retry</button>
             <button onClick={logout}>Sign out</button>
-          </>
-        ) : 'Loading workspace...'}
       </div>
     );
   }
@@ -180,6 +188,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
           {/* Room below the last row, so the chat button covers nothing. */}
           <div className={`min-h-0 flex-1 overflow-y-auto bg-background ${workspace.support_chat_enabled && pathname !== '/inbox' ? 'pb-16' : ''}`}>
             <WorkspaceTypeGuard apiOnly={apiOnly} user={user}>
+            <div key={pathname.split('/')[1]} className={ownLook ? 'h-full' : 'page-enter'}>
             <Routes>
               {/* Only the pages in the sidebar (and Settings and Billing in the profile menu).
                   Any other address, typed or old, goes to the dashboard. */}
@@ -216,6 +225,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               <Route path="/developer/docs" element={<ApiDocsPage />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </div>
             </WorkspaceTypeGuard>
           </div>
         </SidebarInset>

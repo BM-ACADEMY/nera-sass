@@ -1,12 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Search, X, FileText } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
-import { C } from '../../constants/theme.js';
 import { SECTIONS } from './AppSidebar.jsx';
 import PageBreadcrumbs from './PageBreadcrumbs.jsx';
 import NotificationBell from './NotificationBell.jsx';
+import PageSearch from './PageSearch.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { mySections, hasSection } from '../../views/settings/teamPolicy.js';
 import { findSection } from '../../views/settings/settingsPolicy.js';
@@ -75,96 +75,36 @@ export const Header = () => {
   const apiOnly = useApiOnly();
 
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const searchInputRef = useRef(null);
+  const sections = mySections(user);
+  const pages = SEARCH_PAGES.filter((p) => inWorkspace(p, apiOnly) && hasSection(sections, p.section) && (!p.owner || user?.role === 'owner') && (!p.notStaff || user?.role !== 'staff'));
+
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setSearchOpen(true);
-      }
-      if (e.key === 'Escape' && searchOpen) {
-        setSearchOpen(false);
+        setSearchOpen((open) => !open);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [searchOpen]);
-
-  useEffect(() => {
-    if (searchOpen && searchInputRef.current) {
-      searchInputRef.current.focus();
-      setSearchQuery('');
-    }
-  }, [searchOpen]);
-
-  const sections = mySections(user);
-  const filteredPages = SEARCH_PAGES.filter((p) => inWorkspace(p, apiOnly) && hasSection(sections, p.section) && (!p.owner || user?.role === 'owner') && (!p.notStaff || user?.role !== 'staff')).filter(p => 
-    p.label.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    p.desc.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
-    <>
-      <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b border-border bg-card px-4 md:px-6">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-        <PageBreadcrumbs items={breadcrumbsFor(location.pathname)} />
-        {PRODUCT_LABEL && <span className="hidden text-xs text-muted-foreground sm:inline">{PRODUCT_LABEL}</span>}
-        <button type="button" onClick={() => setSearchOpen(true)} className="ml-auto hidden h-9 w-56 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground hover:bg-muted md:flex">
-          <Search size={15} /> Search pages <kbd className="ml-auto rounded border border-border bg-muted px-1.5 text-[10px]">Ctrl K</kbd>
+    <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b border-border bg-card px-4 md:px-6">
+      <SidebarTrigger className="-ml-1" />
+      <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
+      <PageBreadcrumbs items={breadcrumbsFor(location.pathname)} />
+      {PRODUCT_LABEL && <span className="hidden text-xs text-muted-foreground sm:inline">{PRODUCT_LABEL}</span>}
+      <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+        <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search pages" aria-haspopup="dialog"
+          className="group flex size-10 cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-border bg-background text-sm text-muted-foreground outline-none transition-[width,background-color,border-color,color] duration-300 ease-out hover:border-slate-300 hover:bg-card hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600 motion-reduce:transition-none lg:w-60 lg:justify-start lg:px-3 lg:hover:w-72 lg:focus-visible:w-72">
+          <Search size={17} className="shrink-0" />
+          <span className="hidden whitespace-nowrap lg:inline">Search pages</span>
+          <kbd className="ml-auto hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] lg:inline">Ctrl K</kbd>
         </button>
         <NotificationBell />
-      </header>
-
-      {searchOpen && (
-        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.6)',backdropFilter:'blur(4px)',zIndex:1000,display:'flex',alignItems:'flex-start',justifyContent:'center',paddingTop:'12vh'}} onClick={() => setSearchOpen(false)}>
-          <div style={{background:C.surface,border:'1px solid '+C.border,borderRadius:12,width:'90%',maxWidth:520,boxShadow:'0 20px 40px rgba(0,0,0,0.5)',overflow:'hidden'}} onClick={e => e.stopPropagation()}>
-            <div style={{display:'flex',alignItems:'center',padding:'16px 20px',borderBottom:'1px solid '+C.border, background: C.card}}>
-              <Search size={18} color={C.accent} style={{marginRight:12}} />
-              <input 
-                ref={searchInputRef}
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search for pages..." 
-                style={{flex:1,background:'transparent',border:'none',color:C.text,fontSize:15,outline:'none'}} 
-              />
-              <button onClick={() => setSearchOpen(false)} style={{background:'transparent',border:'none',cursor:'pointer',color:C.muted, display: 'flex', alignItems: 'center'}}>
-                <X size={18} />
-              </button>
-            </div>
-            <div style={{maxHeight:380,overflowY:'auto',padding:'8px 0'}}>
-              {filteredPages.length > 0 ? (
-                filteredPages.map(page => (
-                  <div 
-                    key={page.path}
-                    onClick={() => { navigate(page.path); setSearchOpen(false); }}
-                    style={{display:'flex',alignItems:'center',padding:'12px 20px',cursor:'pointer',borderBottom:'1px solid transparent', transition: 'background 0.15s'}}
-                    onMouseEnter={e => e.currentTarget.style.background = C.accent+'15'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                  >
-                    <div style={{width: 32, height: 32, borderRadius: 8, background: C.accent+'22', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 14}}>
-                      <FileText size={16} color={C.accent} />
-                    </div>
-                    <div>
-                      <p style={{fontSize:13,fontWeight:600,color:C.text,marginBottom:2}}>{page.label}</p>
-                      <p style={{fontSize:11,color:C.muted}}>{page.desc}</p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div style={{padding:'40px 20px',textAlign:'center'}}>
-                  <Search size={24} color={C.muted} style={{marginBottom: 10, opacity: 0.5}} />
-                  <p style={{color:C.muted,fontSize:13}}>No pages found matching "{searchQuery}"</p>
-                </div>
-              )}
-            </div>
-            <div style={{padding: '10px 20px', background: C.card, borderTop: '1px solid '+C.border, display: 'flex', justifyContent: 'flex-end', fontSize: 10, color: C.muted}}>
-              Press Esc to close
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+      </div>
+      <PageSearch open={searchOpen} onOpenChange={setSearchOpen} pages={pages} onPick={(path) => { setSearchOpen(false); navigate(path); }} />
+    </header>
   );
 };

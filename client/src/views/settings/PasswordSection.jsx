@@ -46,13 +46,13 @@ export const PasswordSection = ({ onSignedOutEverywhere }) => {
   };
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <SettingsPageHeader section="password" />
       <div className="flex flex-col gap-5">
-        <Card className="gap-4">
+        <Card className="rounded-2xl shadow-xs gap-4">
           <CardHeader className="block"><CardTitle>Change password</CardTitle></CardHeader>
           <CardContent>
-            <form onSubmit={changePassword} className="flex flex-col gap-4">
+            <form onSubmit={changePassword} className="flex max-w-xl flex-col gap-4">
               <FormRow label="Current password" htmlFor="current-password">
                 <Input id="current-password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
               </FormRow>
@@ -66,7 +66,7 @@ export const PasswordSection = ({ onSignedOutEverywhere }) => {
           </CardContent>
         </Card>
 
-        <Card className="gap-4">
+        <Card className="rounded-2xl shadow-xs gap-4">
           <CardHeader className="block">
             <CardTitle>Sessions</CardTitle>
             <CardDescription className="mt-1">Signs you out everywhere, including this browser. You will need to sign in again.</CardDescription>

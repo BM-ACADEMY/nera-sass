@@ -155,7 +155,7 @@ export default function SupportChat({ open, onOpenChange }) {
   if (open) return <ChatPanel onClose={() => onOpenChange(false)} />;
   return (
     <button type="button" aria-label="Open support chat" title="Support chat" onClick={() => onOpenChange(true)}
-      className={cn('fixed right-4 z-40 flex size-13 cursor-pointer items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition-colors hover:bg-blue-700 focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:outline-none', overComposer ? 'bottom-40' : 'bottom-4')}>
+      className={cn('fixed right-4 z-40 flex size-13 cursor-pointer items-center justify-center rounded-full bg-[#086561] text-white shadow-lg transition-colors hover:bg-[#064b4d] focus-visible:ring-4 focus-visible:ring-teal-300 focus-visible:outline-none', overComposer ? 'bottom-40' : 'bottom-4')}>
       <FiMessageCircle className="size-6" />
     </button>
   );

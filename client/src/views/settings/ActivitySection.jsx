@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FiRefreshCw, FiChevronLeft, FiChevronRight, FiX, FiAlertTriangle } from 'react-icons/fi';
 import { api } from '../../services/api.js';
+import { TableSkeleton } from '../../components/layout/PageKit.jsx';
 import { canViewActivity } from './settingsPolicy.js';
 import {
   ACTIVITY_GROUPS, activityQuery, activityFilterProblem, hasActivityFilters, emptyActivityFilters, actorText, activityTime, groupTone, groupLabel,
@@ -11,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 // Settings > Activity: who in the workspace did what, and when
@@ -52,7 +52,7 @@ export const ActivitySection = ({ me }) => {
 
   if (!allowed) {
     return (
-      <div className="max-w-6xl">
+      <div>
         <SettingsPageHeader section="activity" />
         <Callout tone="warn">Only the workspace owner and admins can see the activity log.</Callout>
       </div>
@@ -63,11 +63,11 @@ export const ActivitySection = ({ me }) => {
   const staff = data?.staff || [];
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <SettingsPageHeader section="activity" />
 
-      <Card className="mb-4 gap-0 py-4">
-        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_150px_150px_auto] lg:items-end">
+      <Card className="rounded-2xl shadow-xs mb-4 gap-0 py-4">
+        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <FormRow label="Team member" htmlFor="activity-user">
             <Select value={filters.user} onValueChange={change('user')}>
               <SelectTrigger id="activity-user" className="w-full"><SelectValue /></SelectTrigger>
@@ -96,7 +96,7 @@ export const ActivitySection = ({ me }) => {
           <FormRow label="To" htmlFor="activity-to">
             <Input id="activity-to" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => change('to')(e.target.value)} />
           </FormRow>
-          <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
+          <div className="flex justify-end gap-2 sm:col-span-2 xl:col-span-4">
             {hasActivityFilters(filters) && (
               <Button variant="ghost" onClick={() => { setFilters(emptyActivityFilters()); setPage(1); }}><FiX /> Clear</Button>
             )}
@@ -111,9 +111,9 @@ export const ActivitySection = ({ me }) => {
       {error && !problem && <Callout tone="error" className="mb-4"><FiAlertTriangle className="mr-1.5 inline" />{error}</Callout>}
 
       {loading && !data ? (
-        <div className="flex flex-col gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14 rounded-xl" />)}</div>
+        <Card className="gap-0 overflow-hidden rounded-2xl py-0 shadow-xs"><TableSkeleton /></Card>
       ) : !events.length ? (
-        <Card className="items-center px-6 py-12 text-center">
+        <Card className="rounded-2xl shadow-xs items-center px-6 py-12 text-center">
           <div className="font-semibold">No activity found</div>
           <p className="text-sm text-muted-foreground">
             {hasActivityFilters(filters) ? 'Nothing matches these filters. Try a wider date range or another team member.' : 'Changes made by your team will show up here.'}
@@ -122,7 +122,7 @@ export const ActivitySection = ({ me }) => {
       ) : (
         <>
           {/* Wide screens: a table. */}
-          <Card className="hidden gap-0 overflow-hidden py-0 md:flex">
+          <Card className="rounded-2xl shadow-xs hidden gap-0 overflow-hidden py-0 md:flex">
             <Table>
               <TableHeader>
                 <TableRow>

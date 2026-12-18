@@ -1,9 +1,9 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { FiChevronLeft, FiChevronRight, FiLifeBuoy, FiMail, FiMessageSquare, FiPlus } from 'react-icons/fi';
 import { api } from '../../services/api.js';
-import { LoadError, PageHeader } from '../developer/DeveloperKit.jsx';
+import { Empty, LoadError, Page, PageHeader, Panel, TableSkeleton } from '../../components/layout/PageKit.jsx';
 import { when } from '../developer/developerPolicy.js';
 import { TYPE_LABELS, supportChannels } from './supportPolicy.js';
 import { SupportChatContext } from './SupportChatContext.js';
@@ -12,9 +12,6 @@ import { useSupportUpdates } from './useSupportUpdates.js';
 import NewTicketDialog from './NewTicketDialog.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const PAGE_SIZE = 20;
 const CHANNEL_ICONS = { mail: FiMail, chatbot: FiMessageSquare };
@@ -43,54 +40,52 @@ export default function SupportPage() {
   };
 
   return (
-    <div className="flex max-w-6xl flex-col gap-5 p-4 md:p-8">
-      <PageHeader icon={FiLifeBuoy} title="Support" text="Ask the Getnera team for help and follow the answers.">
-        <Button onClick={() => setCreating(true)}><FiPlus /> New Ticket</Button>
+    <Page>
+      <PageHeader title="Help & Support" text="Ask the Getnera team for help and follow the answers.">
+        <Button onClick={() => setCreating(true)}><FiPlus /> New ticket</Button>
       </PageHeader>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {supportChannels(openChat).map(({ id, title, text, ready }) => {
-          const Icon = CHANNEL_ICONS[id];
-          return (
-          <Card key={id} className={`flex-row items-start gap-3 px-4 py-4 ${ready ? '' : 'bg-muted/50 shadow-none'}`}>
-            <Icon className={`mt-0.5 size-5 shrink-0 ${ready ? 'text-blue-600' : 'text-slate-400'}`} />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{title}{!ready && <Badge variant="muted">Coming soon</Badge>}</div>
-              <p className="mt-0.5 text-[13px] text-muted-foreground">{text}</p>
-            </div>
-            {id === 'chatbot' && ready && <Button size="sm" variant="outline" className="ml-auto" onClick={openChat}>Start chat</Button>}
-          </Card>
-          );
-        })}
-      </div>
+      <Panel className="overflow-hidden">
+        <div className="grid divide-y divide-border @min-[44rem]:grid-cols-2 @min-[44rem]:divide-x @min-[44rem]:divide-y-0">
+          {supportChannels(openChat).map(({ id, title, text, ready }) => {
+            const Icon = CHANNEL_ICONS[id];
+            return (
+              <div key={id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-5 sm:px-6">
+                <Icon className={`size-5 shrink-0 ${ready ? 'text-teal-700' : 'text-slate-400'}`} />
+                <div className="min-w-0 flex-1 basis-48">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">{title}{!ready && <Badge variant="muted">Coming soon</Badge>}</div>
+                  <p className="mt-0.5! text-[13px] text-muted-foreground">{text}</p>
+                </div>
+                {id === 'chatbot' && ready && <Button size="sm" variant="outline" onClick={openChat}>Start chat</Button>}
+              </div>
+            );
+          })}
+        </div>
+      </Panel>
 
-      <Card className="gap-0 overflow-hidden py-0">
-        <h2 className="border-b border-border px-5 py-4 text-sm font-semibold">My Tickets</h2>
-        {!data ? (
-          <div className="flex flex-col gap-2 p-5"><Skeleton className="h-8 rounded-md" /><Skeleton className="h-8 rounded-md" /><Skeleton className="h-8 rounded-md" /></div>
-        ) : data.tickets.length === 0 ? (
-          <p className="p-6 text-sm text-muted-foreground">No tickets yet. Use New Ticket when you need help.</p>
+      <Panel title="My tickets" text={data?.total ? `${data.total} in total` : undefined} className="overflow-hidden">
+        {!data ? <TableSkeleton rows={4} /> : data.tickets.length === 0 ? (
+          <Empty icon={FiLifeBuoy} title="No tickets yet" text="Raise a ticket when something is not working. We reply within 24 hours.">
+            <Button variant="outline" onClick={() => setCreating(true)}><FiPlus /> New ticket</Button>
+          </Empty>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow><TableHead>Ticket ID</TableHead><TableHead>Subject</TableHead><TableHead>Type</TableHead><TableHead>Status</TableHead><TableHead>Last update</TableHead></TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.tickets.map((t) => (
-                <TableRow key={t.id} className="cursor-pointer" onClick={() => navigate(`/support/tickets/${t.ticket_no}`)}>
-                  <TableCell className="whitespace-nowrap">
-                    <button type="button" className="cursor-pointer font-semibold text-blue-700 hover:underline">{t.ticket_no}</button>
-                  </TableCell>
-                  <TableCell className="max-w-80 truncate" title={t.subject}>{t.subject}</TableCell>
-                  <TableCell>{TYPE_LABELS[t.type] || t.type}</TableCell>
-                  <TableCell><StatusBadge status={t.status} /></TableCell>
-                  <TableCell className="whitespace-nowrap">{when(t.last_activity_at)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <ul className="mt-4 divide-y divide-border border-t border-border">
+            {data.tickets.map((t) => (
+              <li key={t.id}>
+                <Link to={`/support/tickets/${t.ticket_no}`} className="group flex items-center gap-4 px-5 py-4 transition-colors outline-none hover:bg-muted/60 focus-visible:bg-muted sm:px-6">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-slate-900 group-hover:text-teal-800">{t.subject}</span>
+                    <span className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-muted-foreground"><span className="font-medium text-slate-600">{t.ticket_no}</span><span>{TYPE_LABELS[t.type] || t.type}</span><span className="sm:hidden">{when(t.last_activity_at)}</span></span>
+                  </span>
+                  <span className="hidden text-right text-[13px] text-muted-foreground sm:block">{when(t.last_activity_at)}</span>
+                  <span className="flex shrink-0 justify-end sm:w-24"><StatusBadge status={t.status} /></span>
+                  <FiChevronRight className="hidden shrink-0 text-slate-400 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 sm:block" />
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
-      </Card>
+      </Panel>
 
       {pages > 1 && (
         <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
@@ -101,6 +96,6 @@ export default function SupportPage() {
       )}
 
       {creating && <NewTicketDialog onClose={() => setCreating(false)} onCreated={created} />}
-    </div>
+    </Page>
   );
 }
