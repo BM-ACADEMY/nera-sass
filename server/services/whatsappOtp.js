@@ -22,8 +22,6 @@ const { createOtpStore, MAX_ATTEMPTS } = require('./otpStore');
 const otpLimits = require('./otpLimits');
 
 const sys = (fn) => runAsSystem(fn, 'whatsapp-otp');
-// Fixed: the Meta template's footer tells the user the code lasts 10 minutes.
-const CODE_MINUTES = 10;
 const LOGIN_DAILY_LIMIT = 3;
 const DAILY_LIMIT_MESSAGE = `You have used all ${LOGIN_DAILY_LIMIT} WhatsApp sign-in codes for today. Use another method or a recovery code. New WhatsApp codes are available after midnight (India time).`;
 
@@ -50,7 +48,9 @@ const TEMPLATE_DEFINITION = Object.freeze({
   category: 'AUTHENTICATION',
   components: [
     { type: 'BODY', add_security_recommendation: true },
-    { type: 'FOOTER', code_expiration_minutes: 10 },
+    // Matches the expiry_minutes OTP limit (5, #651). If staff change that
+    // limit, resubmit the template with the same number of minutes.
+    { type: 'FOOTER', code_expiration_minutes: 5 },
     { type: 'BUTTONS', buttons: [{ type: 'OTP', otp_type: 'COPY_CODE', text: 'Copy code' }] },
   ],
 });
