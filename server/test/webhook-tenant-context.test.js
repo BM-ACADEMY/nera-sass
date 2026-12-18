@@ -195,6 +195,7 @@ test('P0 Webhook Tenant Context & Isolation Suite', async (t) => {
       assert.deepStrictEqual([chat.name, chat.ai_paused], ['Getnera Support', true]);
       assert.ok(await runAsTenant(tenant1Id, () => Messages.exists({ wa_msg_id: 'wamid.ticket' })));
       assert.ok(!tenant1Lead.ai_paused, 'a customer chat is untouched');
+      assert.strictEqual(await require('../services/platformInbox').platformNumber(), '918000011111');
 
       // Meta sends such a template as "unsupported": the chat shows the text we sent.
       process.env.NERA_APP_URL = 'https://app.nera.test';

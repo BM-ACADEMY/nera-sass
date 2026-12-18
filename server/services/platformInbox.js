@@ -485,17 +485,21 @@ async function platformWabaId() {
   return phone?.waba_id || null;
 }
 
-// True when a message came from the platform's own number (a ticket update to a
-// workspace's connected number). Its digits are kept per phone number id.
+// The platform's own number (digits, kept per phone number id). A workspace gets
+// ticket updates from it in its WhatsApp Chat.
 let platformDigits = { id: null, value: null };
-async function isPlatformNumber(phone) {
+async function platformNumber() {
   const id = platformPhoneId();
-  if (!id) return false;
+  if (!id) return null;
   if (platformDigits.id !== id || !platformDigits.value) {
     const row = await runAsSystem(() => MetaWhatsappPhoneNumbers.findOne({ phone_number_id: id }, { _id: 0, display_phone_number: 1 }).lean(), 'platform-number');
     platformDigits = { id, value: digits(row?.display_phone_number) || null };
   }
-  return Boolean(platformDigits.value) && digits(phone) === platformDigits.value;
+  return platformDigits.value;
+}
+async function isPlatformNumber(phone) {
+  const number = await platformNumber();
+  return Boolean(number) && digits(phone) === number;
 }
 
 /**
@@ -749,6 +753,7 @@ module.exports = {
   sendTyping,
   mediaKind,
   platformWabaId,
+  platformNumber,
   isPlatformNumber,
   sentTemplateText,
 };

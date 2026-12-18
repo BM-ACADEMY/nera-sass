@@ -146,13 +146,12 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   // One panel at a time: both open in the same corner.
   const showChat = useCallback((open) => { setChatOpen(open); if (open) setAssistantOpen(false); }, []);
   const openChat = useCallback(() => showChat(true), [showChat]);
-  // The assistant's button sits above "Need help?"; in WhatsApp Chat above the Send button and the 24-hour notice.
-  const inChat = pathname === '/inbox';
-  let assistantBottom = supportChat ? 'bottom-16' : 'bottom-4';
-  if (inChat) assistantBottom = 'bottom-40';
+  // The assistant's button sits above "Need help?"; WhatsApp Chat does not show it.
+  const assistantShown = workspace?.assistant_enabled && pathname !== '/inbox';
+  const assistantBottom = supportChat ? 'bottom-16' : 'bottom-4';
   let cornerRoom = '';
   if (supportChat) cornerRoom = 'pb-16';
-  if (workspace?.assistant_enabled && !inChat) cornerRoom = supportChat ? 'pb-28' : 'pb-16';
+  if (assistantShown) cornerRoom = supportChat ? 'pb-28' : 'pb-16';
   useEffect(() => {
     let active = true;
     api.getTenant()
@@ -214,7 +213,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome>{apiOnly ? <ApiOnlyDashboard workspace={workspace} /> : <Dashboard />}</SectionRoute>} />
               <Route path="/leads" element={<SectionRoute user={user} section="leads"><LeadsView onLeadClick={handleLeadClick} refreshTrigger={leadRefresh} /></SectionRoute>} />
               <Route path="/sales-tasks" element={<SectionRoute user={user} section="sales_tasks"><SalesTasksView /></SectionRoute>} />
-              <Route path="/inbox" element={<SectionRoute user={user} section="inbox"><InboxView /></SectionRoute>} />
+              <Route path="/inbox" element={<SectionRoute user={user} section="inbox"><InboxView supportNumber={workspace.support_number} /></SectionRoute>} />
               {/* Connecting the WhatsApp number is for Owners. */}
               <Route path="/whatsapp" element={user?.role === 'owner' ? <WhatsAppNumberPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
               <Route path="/templates/:itemId?" element={<SectionRoute user={user} section="templates"><TemplatesRoute /></SectionRoute>} />
@@ -249,7 +248,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
         </NoticesProvider>
       </SidebarProvider>
       {supportChat && <SupportChat open={chatOpen} onOpenChange={showChat} />}
-      {workspace.assistant_enabled && (
+      {assistantShown && (
         <AssistantChat ask={askAssistant} suggestions={ASSISTANT_SUGGESTIONS} open={assistantOpen} bottom={assistantBottom}
           onOpenChange={(open) => { setAssistantOpen(open); if (open) setChatOpen(false); }} />
       )}
