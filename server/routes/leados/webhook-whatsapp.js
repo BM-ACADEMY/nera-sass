@@ -365,6 +365,8 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               console.log(`[Webhook] Ignored a message from an erased contact (tenant ${client.tenant_id})`);
               continue;
             }
+            // Getnera's own ticket updates are shown in the chat; the AI never answers or follows them up.
+            const fromPlatform = await platformInbox.isPlatformNumber(phone);
             const isForwarded = msg.context?.forwarded || msg.context?.frequently_forwarded || false;
             const waMessageId = msg.id;
             const referralAdId = msg.referral?.source_id ? String(msg.referral.source_id) : null;
@@ -401,7 +403,8 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
 
             if (!lead) {
               const newLead = await Leads.create({
-                name: value.contacts?.[0]?.profile?.name || phone,
+                name: value.contacts?.[0]?.profile?.name || (fromPlatform ? 'Getnera Support' : phone),
+                ...(fromPlatform ? { ai_paused: true, ai_paused_at: new Date() } : {}),
                 phone,
                 source: referralAdId ? 'facebook' : 'WhatsApp',
                 client_id: client.id,
@@ -562,9 +565,9 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
 
               // The customer wrote: the AI follow-up schedule restarts from now, unless
               // they opted out or refused (above) or the one-follow-up cap is used.
-              await aiAutomation.recordInbound(lead.id);
+              if (!fromPlatform) await aiAutomation.recordInbound(lead.id);
 
-              const shouldTriggerAI = ['text', 'button', 'interactive', 'audio'].includes(msg.type) && consentChange?.kind !== 'opt_out';
+              const shouldTriggerAI = !fromPlatform && ['text', 'button', 'interactive', 'audio'].includes(msg.type) && consentChange?.kind !== 'opt_out';
               const aiWanted = shouldTriggerAI && process.env.N8N_WEBHOOK_URL && process.env.NODE_ENV !== 'test';
               // Paused chats (handed to a person), opted-out customers, blocked
               // workspaces and the hourly cap never reach n8n.

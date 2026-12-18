@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { api } from '../../services/api.js';
 
 /**
- * Asks for a WhatsApp number while a ticket is raised, only when the person has
- * none saved. Optional: left empty, updates come by email.
+ * Asks for a WhatsApp number while a ticket is raised, only when neither
+ * the person nor the workspace has one. Optional: left empty, updates come by email.
  */
 export function useTicketPhone() {
   const [ask, setAsk] = useState(false);

@@ -10,28 +10,26 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 
-// The signed-in person's own number; everyone sets their own.
+// Updates go to the connected WhatsApp number; a person may choose their own instead.
 function SupportPhone() {
-  const [saved, setSaved] = useState(null); // null: not loaded
+  const [target, setTarget] = useState(null); // { phone, own }; null: not loaded
+  const [changing, setChanging] = useState(false);
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     let alive = true;
-    const show = (value) => { setSaved(value); setPhone(value); };
-    api.getSupportPhone().then((d) => { if (alive) show(d.phone ? `+${d.phone}` : ''); })
+    api.getSupportPhone().then((d) => { if (alive) setTarget(d); })
       .catch(() => { if (alive) setError('Could not load your number. Refresh the page to try again.'); });
     return () => { alive = false; };
   }, []);
-  const save = async (event) => {
-    event.preventDefault();
+  const save = async (value) => {
     setBusy(true);
     setError('');
     try {
-      const value = (await api.saveSupportPhone(phone)).phone;
-      setSaved(value ? `+${value}` : '');
-      setPhone(value ? `+${value}` : '');
-      toast.success(value ? 'WhatsApp number saved' : 'WhatsApp number removed');
+      setTarget(await api.saveSupportPhone(value));
+      setChanging(false);
+      toast.success('WhatsApp number saved');
     } catch (err) {
       setError(err.message || 'Could not save the number. Please try again.');
     } finally {
@@ -39,15 +37,32 @@ function SupportPhone() {
     }
   };
   return (
-    <form onSubmit={save} className="mt-5 border-t border-border pt-5">
-      <FormRow label="Your WhatsApp number" htmlFor="support-phone" hint="Messages about tickets you raise go to this number. Leave it empty for email only.">
-        <div className="flex flex-wrap gap-2">
-          <Input id="support-phone" type="tel" autoComplete="tel" maxLength={20} placeholder="98765 43210" className="w-full sm:w-64" value={phone} disabled={saved === null || busy} onChange={(e) => setPhone(e.target.value)} />
-          <Button type="submit" disabled={saved === null || busy || phone.trim() === saved}>{busy && <Spinner />} Save number</Button>
+    <div className="mt-5 border-t border-border pt-5">
+      {target && !changing && (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div>
+            <p>{target.phone ? <>Messages go to <strong className="whitespace-nowrap">+{target.phone}</strong></> : 'No WhatsApp number is connected, so updates come by email only.'}</p>
+            {target.phone && !target.own && <p className="mt-0.5 text-[13px] text-muted-foreground">The number on your workspace. You do not need to set anything.</p>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {target.own && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => save('')}>Use the default</Button>}
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { setPhone(target.own ? `+${target.own}` : ''); setChanging(true); }}>{target.phone ? 'Use another number' : 'Add a number'}</Button>
+          </div>
         </div>
-      </FormRow>
+      )}
+      {changing && (
+        <form onSubmit={(event) => { event.preventDefault(); save(phone); }}>
+          <FormRow label="Your WhatsApp number" htmlFor="support-phone" hint="Only for tickets you raise.">
+            <div className="flex flex-wrap gap-2">
+              <Input id="support-phone" type="tel" autoComplete="tel" autoFocus maxLength={20} placeholder="98765 43210" className="w-full sm:w-64" value={phone} disabled={busy} onChange={(e) => setPhone(e.target.value)} />
+              <Button type="submit" disabled={busy || !phone.trim()}>{busy && <Spinner />} Save number</Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setChanging(false); setError(''); }}>Cancel</Button>
+            </div>
+          </FormRow>
+        </form>
+      )}
       {error && <p role="alert" className="mt-2 text-[13px] text-red-700">{error}</p>}
-    </form>
+    </div>
   );
 }
 

@@ -182,6 +182,23 @@ test('P0 Webhook Tenant Context & Isolation Suite', async (t) => {
     const tenant2Msg = await runAsTenant(tenant2Id, () => Messages.findOne({ wa_msg_id: 'wamid.HBgLMTIzNDU2Nzg5MA==' }).lean());
     assert.strictEqual(tenant2Msg, null, 'Tenant 2 must NOT see Tenant 1 message');
 
+    // A ticket update from Getnera's own number is shown, and the AI stays off for that chat.
+    process.env.PLATFORM_WA_PHONE_NUMBER_ID = 'PHONE_PLATFORM';
+    try {
+      await runAsSystem(() => models.MetaWhatsappPhoneNumbers.create({ phone_number_id: 'PHONE_PLATFORM', waba_id: 'W', display_phone_number: '+91 80000 11111' }));
+      const update = structuredClone(incomingPayload);
+      const value = update.entry[0].changes[0].value;
+      value.contacts = [];
+      Object.assign(value.messages[0], { from: '918000011111', id: 'wamid.ticket', text: { body: 'Your support ticket #GN-1 has been received.' } });
+      assert.strictEqual((await signedWebhook(update)).status, 200);
+      const chat = await runAsTenant(tenant1Id, () => Leads.findOne({ phone: '918000011111' }).lean());
+      assert.deepStrictEqual([chat.name, chat.ai_paused], ['Getnera Support', true]);
+      assert.ok(await runAsTenant(tenant1Id, () => Messages.exists({ wa_msg_id: 'wamid.ticket' })));
+      assert.ok(!tenant1Lead.ai_paused, 'a customer chat is untouched');
+    } finally {
+      delete process.env.PLATFORM_WA_PHONE_NUMBER_ID;
+    }
+
     // Verify Socket.io event was emitted with Tenant 1 scope
     const socketEvent = emittedSocketEvents.find((e) => e.event === 'incoming_message');
     assert.ok(socketEvent, 'Must emit incoming_message socket event');

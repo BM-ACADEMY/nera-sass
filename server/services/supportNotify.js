@@ -51,6 +51,19 @@ function toE164(value) {
   return normalisePhone(digits);
 }
 
+/**
+ * Where WhatsApp updates go: the person's own number, else the owner's, else
+ * the workspace's connected WhatsApp number (read in its WhatsApp Chat).
+ */
+async function phoneFor(people, tenantId) {
+  const person = people.find((p) => toE164(p.phone));
+  if (person) return { to: toE164(person.phone), name: person.name };
+  const brands = await Clients.find({ tenant_id: tenantId, phone_number_id: { $nin: [null, ''] }, whatsapp_status: 'verified' }, { _id: 0, phone_number_id: 1, whatsapp_number: 1 }).sort({ id: 1 }).lean();
+  // Never the number that sends.
+  const brand = brands.find((b) => toE164(b.whatsapp_number) && String(b.phone_number_id) !== platformInbox.platformPhoneId());
+  return brand ? { to: toE164(brand.whatsapp_number), name: people[0]?.name } : null;
+}
+
 // Whoever raised the ticket first, then the workspace owner. Only active logins.
 async function peopleFor(ticket, tenant) {
   const ids = [ticket.created_by, tenant?.owner_user_id].filter((id) => id != null);
@@ -74,9 +87,9 @@ async function sendWhatsapp(ticket, event, people, tenant) {
     return skipped('WhatsApp is not set up (no platform number)');
   }
   if (tenant?.support_whatsapp === false) return skipped('The customer switched off support updates on WhatsApp');
-  const person = people.find((p) => toE164(p.phone));
+  const person = await phoneFor(people, ticket.tenant_id);
   if (!person) return skipped('No phone number');
-  const to = toE164(person.phone);
+  const { to } = person;
   const firstName = param(String(person.name || '').trim().split(/\s+/)[0] || 'there', 60);
   const language = env('SUPPORT_WA_TPL_LANG', 'en');
 
@@ -148,4 +161,4 @@ function ticketEvent(ticket, event, { key = event, ...extra } = {}) {
   }, 'support-notify').catch((error) => console.error(`[support] ${event} notifications for ${ticket.ticket_no} failed:`, error.message));
 }
 
-module.exports = { ticketEvent, toE164 };
+module.exports = { ticketEvent, toE164, peopleFor, phoneFor };

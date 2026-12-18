@@ -485,6 +485,19 @@ async function platformWabaId() {
   return phone?.waba_id || null;
 }
 
+// True when a message came from the platform's own number (a ticket update to a
+// workspace's connected number). Its digits are kept per phone number id.
+let platformDigits = { id: null, value: null };
+async function isPlatformNumber(phone) {
+  const id = platformPhoneId();
+  if (!id) return false;
+  if (platformDigits.id !== id || !platformDigits.value) {
+    const row = await runAsSystem(() => MetaWhatsappPhoneNumbers.findOne({ phone_number_id: id }, { _id: 0, display_phone_number: 1 }).lean(), 'platform-number');
+    platformDigits = { id, value: digits(row?.display_phone_number) || null };
+  }
+  return Boolean(platformDigits.value) && digits(phone) === platformDigits.value;
+}
+
 const VARIABLE = /\{\{\s*([a-z0-9_]+)\s*\}\}/gi;
 const MEDIA_HEADERS = ['IMAGE', 'VIDEO', 'DOCUMENT'];
 // Meta's sample template: it can only be sent from Meta's public test numbers
@@ -713,4 +726,5 @@ module.exports = {
   sendTyping,
   mediaKind,
   platformWabaId,
+  isPlatformNumber,
 };

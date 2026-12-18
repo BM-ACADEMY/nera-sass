@@ -235,16 +235,26 @@ test('no support workspace set: the platform number sends, and the chat shows it
 
 test('a person saves their own WhatsApp number, and the next ticket uses it', async () => {
   const phone = (method, body) => request(app)[method]('/api/support/phone').set(shop.memberHeaders).send(body);
-  assert.deepStrictEqual((await phone('get')).body, { phone: null, enabled: true });
+  assert.deepStrictEqual((await phone('get')).body, { phone: '919876543210', own: null, enabled: true });
   for (const bad of ['12345', 'call me', '98765 43210 ext 5 99', { a: 1 }]) assert.strictEqual((await phone('post', { phone: bad })).status, 400, JSON.stringify(bad));
   assert.strictEqual((await phone('post', {})).status, 400);
-  assert.deepStrictEqual((await phone('post', { phone: ' 91234 56789 ' })).body, { phone: '919123456789', enabled: true });
+  assert.deepStrictEqual((await phone('post', { phone: ' 91234 56789 ' })).body, { phone: '919123456789', own: '919123456789', enabled: true });
   const owner = await runAsSystem(() => models.Users.findOne({ id: shop.owner.id }).lean(), 'test');
   assert.strictEqual(owner.phone, '98765 43210', 'only their own');
   await settled((await create(shop.memberHeaders)).id, 2);
   assert.strictEqual(sends[0].body.to, '919123456789');
-  assert.deepStrictEqual((await phone('post', { phone: '' })).body, { phone: null, enabled: true });
+  assert.deepStrictEqual((await phone('post', { phone: '' })).body, { phone: '919876543210', own: null, enabled: true });
   assert.strictEqual((await request(app).get('/api/support/phone')).status, 401);
+});
+
+test('no personal number: the workspace\'s connected number gets the update', async () => {
+  await runAsSystem(() => models.Users.updateMany({}, { $unset: { phone: '' } }), 'test');
+  await runAsTenant(1, () => models.Clients.create([
+    { name: 'Shop', phone_number_id: 'PN-1', whatsapp_number: '917826990000', whatsapp_status: 'verified' },
+  ]));
+  assert.deepStrictEqual((await request(app).get('/api/support/phone').set(shop.headers)).body, { phone: '917826990000', own: null, enabled: true });
+  await settled((await create()).id, 2);
+  assert.deepStrictEqual([sends[0].body.to, sends[0].body.template.components[0].parameters[0].text], ['917826990000', 'Asha']);
 });
 
 test('numbers become E.164 digits', () => {
