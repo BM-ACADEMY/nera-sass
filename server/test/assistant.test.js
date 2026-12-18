@@ -114,6 +114,7 @@ test('each tool gives counts and names of the asking workspace', async () => {
   const whatsapp = await lookup(asAlpha, 'get_whatsapp_status');
   assert.deepStrictEqual([whatsapp.connected, whatsapp.quality], [true, 'not known']);
   assert.doesNotMatch(JSON.stringify(calls), /Secret Person|9800000001/);
+
   // At most five names, whatever the count.
   const other = await lookup((m) => post(beta, m), 'get_templates_summary');
   assert.deepStrictEqual([other.approved.count, other.approved.names.length], [7, 5]);
@@ -138,9 +139,25 @@ test('staff use only their sections, and see only their own leads', async () => 
   const staff = await person({ tenant_id: 1, role: 'staff', sections: ['leads'], email: 's@x.test' });
   const send = (m) => post(staff, m);
   assert.deepStrictEqual(await lookup(send, 'get_templates_summary'), { error: 'unknown tool' });
-  assert.deepStrictEqual(calls[0].tools.map((t) => t.function.name), ['get_leads_summary', 'get_contacts_count', 'get_plan_status', 'get_whatsapp_status']);
+  assert.deepStrictEqual(calls[0].tools.map((t) => t.function.name), ['get_leads_summary', 'find_leads', 'get_contacts_count', 'get_plan_status', 'get_whatsapp_status']);
   assert.strictEqual((await lookup(asAlpha, 'get_contacts_count')).contacts, 2);
   assert.strictEqual((await lookup(send, 'get_contacts_count')).contacts, 0, 'not the cached answer of the owner');
+});
+
+test('finds leads by name, also with a spelling mistake; no phone numbers, own workspace only', async () => {
+  const found = await lookup(asAlpha, 'find_leads', { name: 'secret' });
+  assert.deepStrictEqual([found.count, found.leads[0].name, found.leads[0].status], [1, 'Secret Person', 'hot']);
+  assert.doesNotMatch(JSON.stringify(calls), /9800000001/);
+  const typo = await lookup(asAlpha, 'find_leads', { name: 'Secert' });
+  assert.deepStrictEqual([typo.count, typo.similar_names.map((l) => l.name)], [0, ['Secret Person']], 'not the cached answer of another name');
+  assert.deepStrictEqual(await lookup(asAlpha, 'find_leads', { name: 'Beta Lead' }), { count: 0, similar_names: [] });
+  assert.strictEqual((await lookup(asAlpha, 'find_leads', { name: '.*' })).count, 0, 'the name is text, not a pattern');
+  assert.match((await lookup(asAlpha, 'find_leads', {})).error, /at least 2/);
+  const many = await lookup((m) => post(beta, m), 'find_leads', { name: 'lead' });
+  assert.strictEqual(many.leads.length, 5);
+  const staff = await person({ tenant_id: 1, role: 'staff', sections: ['leads'], email: 's2@x.test' });
+  assert.strictEqual((await lookup((m) => post(staff, m), 'find_leads', { name: 'secret' })).count, 0, 'not assigned to them');
+  assert.match((await lookup(admin, 'find_leads', { name: 'secret' })).error, /which workspace/);
 });
 
 test('tool calls are checked; unknown tools are refused', async () => {

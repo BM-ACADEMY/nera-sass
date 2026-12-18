@@ -106,6 +106,25 @@ async function leads(args, who) {
   return { range: label, new_leads: total, by_status: status, by_source: source, ...ownNote(who) };
 }
 
+// Finds leads by name. Never phone numbers, emails or notes: only what tells the person which lead it is.
+async function findLeads({ name }, who) {
+  if (!name || name.trim().length < 2) throw new ToolError('name needs at least 2 letters');
+  const text = name.trim();
+  const search = async (pattern) => {
+    const where = { ...own(who), name: { $regex: pattern, $options: 'i' } };
+    const [count, rows] = await Promise.all([
+      Leads.countDocuments(where),
+      Leads.find(where, { _id: 0, name: 1, status: 1, source: 1, created_at: 1 }).sort({ created_at: -1 }).limit(TOP).lean(),
+    ]);
+    return { count, leads: rows.map((row) => ({ name: String(row.name).slice(0, 60), status: row.status, source: row.source, added: istDate(new Date(row.created_at)) })) };
+  };
+  const found = await search(escapeRegex(text));
+  if (found.count || text.length < 4) return { ...found, ...ownNote(who) };
+  // A spelling mistake ("aakah"): names with a word that starts the same way.
+  const similar = await search(`(^|\\s)${escapeRegex(text.slice(0, 3))}`);
+  return { count: 0, similar_names: similar.leads, ...ownNote(who) };
+}
+
 async function contacts(args, who) {
   const [total, optedOut] = await Promise.all([Leads.countDocuments(own(who)), Leads.countDocuments({ ...own(who), opted_out: true })]);
   return { contacts: total, opted_out: optedOut, ...ownNote(who) };
@@ -202,6 +221,7 @@ async function platform(args) {
 const TOOLS = {
   get_templates_summary: { description: 'WhatsApp templates by status', params: {}, sections: ['templates'], run: templates },
   get_leads_summary: { description: 'New leads by status and source', params: RANGE_PARAMS, sections: ['leads', 'dashboard', 'reports'], run: leads },
+  find_leads: { description: 'Find leads by name', params: { name: { type: 'string' } }, sections: ['leads'], one: true, run: findLeads },
   get_contacts_count: { description: 'All contacts (leads) ever', params: {}, sections: ['leads', 'dashboard', 'reports'], run: contacts },
   get_campaigns_summary: { description: 'Campaign messages sent, delivered, read, failed', params: RANGE_PARAMS, sections: ['campaigns'], run: campaigns },
   get_messages_summary: { description: 'Chat messages received and sent', params: RANGE_PARAMS, sections: ['inbox', 'reports'], run: messages },
@@ -271,7 +291,7 @@ async function run(name, rawArgs, who) {
       throw new ToolError('not allowed');
     }
     const person = ownDataOnly(who.identity) ? who.user.id : 'all';
-    const key = JSON.stringify([target?.id ?? currentTenantId() ?? 'platform', person, name, clean.range, clean.from, clean.to]);
+    const key = JSON.stringify([target?.id ?? currentTenantId() ?? 'platform', person, name, clean]);
     const result = await cached(key, () => (target ? runAsTenant(target.id, () => tool.run(clean, who)) : tool.run(clean, who)));
     return JSON.stringify(target ? { workspace: target.name, ...result } : result);
   } catch (error) {
