@@ -187,11 +187,11 @@ async function platform(args) {
   ]);
   const live = subs.filter((sub) => subscriptions.isLive(sub)).length;
   return {
-    workspaces: ids.length,
+    total_workspaces: ids.length,
     suspended: tenants.filter((t) => t.status === 'suspended').length,
-    plan_active: live,
-    plan_expired: subs.length - live,
-    no_plan: ids.length - subs.length,
+    workspaces_with_active_plan: live,
+    workspaces_with_expired_plan: subs.length - live,
+    workspaces_without_plan: ids.length - subs.length,
     range: label,
     new_signups: tenants.filter((t) => t.created_at >= match.$gte && t.created_at < match.$lt).length,
     open_tickets: open,

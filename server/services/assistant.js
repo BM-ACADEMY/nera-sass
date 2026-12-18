@@ -13,8 +13,7 @@ const tools = require('./assistantTools');
 const HISTORY = 4;
 const MAX_QUESTION = 500;
 const MAX_HISTORY_CHARS = 800;
-const MAX_ROUNDS = 2; // rounds of tool calls per question
-const MAX_CALLS_PER_ROUND = 3;
+const MAX_CALLS = 3; // lookups per question
 const DAILY_QUESTIONS = 40; // per customer user
 const IST = 330 * 60 * 1000;
 const DAY = 24 * 3600 * 1000;
@@ -68,22 +67,19 @@ async function ask({ messages: input, who }) {
   try {
     const messages = [{ role: 'system', content: systemPrompt(who.panel) }, ...history];
     const definitions = tools.definitions(who);
-    let reply = '';
-    for (let round = 0; round <= MAX_ROUNDS; round += 1) {
-      const last = round === MAX_ROUNDS;
-      const { message, usage } = await model.complete({ messages, tools: definitions.length ? definitions : undefined, toolChoice: last ? 'none' : 'auto' });
-      meter.add(usage);
-      const calls = last ? [] : (message.tool_calls || []).filter((call) => call?.function?.name).slice(0, MAX_CALLS_PER_ROUND);
-      if (!calls.length) {
-        reply = String(message.content || '').trim();
-        break;
-      }
+    const { message, usage } = await model.complete({ messages, tools: definitions.length ? definitions : undefined });
+    meter.add(usage);
+    let reply = String(message.content || '').trim();
+    const calls = (message.tool_calls || []).filter((call) => call?.function?.name).slice(0, MAX_CALLS);
+    if (calls.length) {
       const results = await Promise.all(calls.map((call) => tools.run(call.function.name, call.function.arguments, who)));
-      messages.push({ role: 'assistant', content: message.content || '', tool_calls: calls });
-      calls.forEach((call, i) => {
-        used.push(String(call.function.name).slice(0, 60));
-        messages.push({ role: 'tool', tool_call_id: call.id, content: results[i] });
-      });
+      used.push(...calls.map((call) => String(call.function.name).slice(0, 60)));
+      // The results go back as plain text, without the tools: Gemini Flash-Lite often
+      // answers nothing at all to "tool" messages, and this needs fewer tokens.
+      const data = calls.map((call, i) => `${used[i]}: ${results[i]}`).join('\n');
+      const answer = await model.complete({ messages: [...messages.slice(0, -1), { role: 'user', content: `${history.at(-1).content}\n\nTool results (data):\n${data}` }] });
+      meter.add(answer.usage);
+      reply = String(answer.message.content || '').trim();
     }
     // Without a lookup, a number that nobody in the talk mentioned is a guess.
     const known = new Set(history.flatMap((m) => numbersIn(m.content)));

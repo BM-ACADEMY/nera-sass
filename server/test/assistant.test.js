@@ -88,7 +88,7 @@ test.beforeEach(async () => {
 const post = (who, messages, path = '/api/assistant/ask') => request(app).post(path).set(who.headers)
   .send({ messages: typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages });
 const admin = (messages) => post(founder, messages, '/api/admin/assistant/ask');
-const results = () => calls.at(-1).messages.filter((m) => m.role === 'tool').map((m) => JSON.parse(m.content));
+const results = () => calls.at(-1).messages.at(-1).content.split('Tool results (data):\n')[1].split('\n').map((line) => JSON.parse(line.slice(line.indexOf(': ') + 2)));
 const usage = () => sys(() => models.AssistantUsage.find({}, { _id: 0 }).sort({ id: 1 }).lean());
 
 /** Runs one tool through a whole question and returns what the model was given. */
@@ -166,17 +166,17 @@ test('admin: all workspaces, or one by name or id', async () => {
   assert.match((await lookup(admin, 'get_contacts_count', { workspace: 'a' })).error, /several workspaces match/);
   assert.match((await lookup(admin, 'get_contacts_count', { workspace: 'Gone' })).error, /no workspace/);
   assert.deepStrictEqual(await lookup(admin, 'get_platform_summary', { range: '7d' }), {
-    workspaces: 2, suspended: 0, plan_active: 1, plan_expired: 1, no_plan: 0, range: '7d', new_signups: 1, open_tickets: 1,
+    total_workspaces: 2, suspended: 0, workspaces_with_active_plan: 1, workspaces_with_expired_plan: 1, workspaces_without_plan: 0, range: '7d', new_signups: 1, open_tickets: 1,
   });
 });
 
-test('token budget: short prompt, last 4 messages, 200 tokens, two tool rounds', async () => {
+test('token budget: short prompt, last 4 messages, 200 tokens, one round of lookups', async () => {
   for (const panel of ['client', 'admin']) assert.ok(assistant.systemPrompt(panel).split(/[\s,.()=]+/).length * 1.35 < 150, `${panel} prompt is too long`);
-  script = [[['get_contacts_count', {}]], [['get_contacts_count', {}]], [['get_contacts_count', {}]], 'never asked'];
+  script = [Array(5).fill(['get_contacts_count', {}]), 'Done', 'never asked'];
   const talk = Array.from({ length: 9 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i} ${'x'.repeat(i === 7 ? 3000 : 1)}` }));
   assert.strictEqual((await post(alpha, talk)).status, 200);
-  assert.strictEqual(calls.length, 3, 'two rounds with tools and one answer');
-  assert.strictEqual(calls[2].toolChoice, 'none');
+  assert.strictEqual(calls.length, 2, 'one call with tools and one for the answer');
+  assert.deepStrictEqual([calls[1].tools, results().length], [undefined, 3]);
   const sent = calls[0].messages;
   assert.deepStrictEqual(sent.map((m) => m.content.slice(0, 2)), ['Yo', 'm5', 'm6', 'm7', 'm8']);
   assert.ok(sent[3].content.length <= 800);
