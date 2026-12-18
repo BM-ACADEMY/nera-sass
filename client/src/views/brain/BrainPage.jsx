@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import BrainGuide from './BrainGuide.jsx';
 import { AddBrandDialog, DeleteBrandDialog } from './BrandDialogs.jsx';
 
 // ABM's own server keeps its multi-brand editor.
@@ -431,6 +432,11 @@ export default function BrainPage() {
   const [brain, setBrain] = useState(null);
   const [form, setForm] = useState({});
   const [tab, setTab] = useState('business');
+  const tabsRef = useRef(null);
+  const openTab = (id) => {
+    setTab(id);
+    tabsRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState('');
@@ -548,8 +554,9 @@ export default function BrainPage() {
         </div>
       )}
       <StatusCard brain={brain} busy={toggling} onToggle={toggle} brandName={currentBrand?.name} />
+      <BrainGuide missing={brain.missing} enabled={Boolean(brain.ai_enabled)} onTab={openTab} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div ref={tabsRef} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1" role="tablist">
           {TABS.map(([id, label, Icon]) => (
             <button

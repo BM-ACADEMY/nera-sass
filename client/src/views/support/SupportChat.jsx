@@ -153,9 +153,9 @@ function ChatPanel({ onClose }) {
 export default function SupportChat({ open, onOpenChange }) {
   if (open) return <ChatPanel onClose={() => onOpenChange(false)} />;
   return (
-    <button type="button" aria-label="Open support chat" title="Support chat" onClick={() => onOpenChange(true)}
-      className="fixed right-4 bottom-4 z-40 flex size-13 cursor-pointer items-center justify-center rounded-full bg-[#086561] text-white shadow-lg transition-colors hover:bg-[#064b4d] focus-visible:ring-4 focus-visible:ring-teal-300 focus-visible:outline-none">
-      <FiMessageCircle className="size-6" />
+    <button type="button" aria-label="Need help? Open support chat" onClick={() => onOpenChange(true)}
+      className="fixed right-4 bottom-4 z-40 flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-[#086561] shadow-md transition-colors hover:bg-teal-50 focus-visible:ring-4 focus-visible:ring-teal-300 focus-visible:outline-none">
+      <FiMessageCircle className="size-4" /> Need help?
     </button>
   );
 }

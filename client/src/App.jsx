@@ -65,7 +65,8 @@ import { Toaster } from 'react-hot-toast';
 // /templates, /templates/new, /templates/<template id>
 function TemplatesRoute() {
   const { itemId } = useParams();
-  return <TemplatesPage itemId={itemId} basePath="/templates" />;
+  // Main buttons (Create template, Next, Submit) in the teal of the rest of the panel.
+  return <div className="contents" style={{ '--primary': '#086561' }}><TemplatesPage itemId={itemId} basePath="/templates" /></div>;
 }
 
 // A page this person was not given (Settings > Team sections). The server
