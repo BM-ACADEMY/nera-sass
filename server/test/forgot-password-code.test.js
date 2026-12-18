@@ -109,6 +109,15 @@ test('Forgot password by email code', async (t) => {
     await request(app).post('/api/auth/password/reset').send({ token: ok.body.token, password: NEW_PASSWORD }).expect(200);
   });
 
+  await t.test('F8. Emails carry Reply-To when EMAIL_REPLY_TO is set', async () => {
+    await seed();
+    process.env.EMAIL_REPLY_TO = 'support@getnera.in';
+    try {
+      await askCode('ops@nera.test');
+      assert.strictEqual(notify.outbox()[0].replyTo, 'support@getnera.in');
+    } finally { delete process.env.EMAIL_REPLY_TO; }
+  });
+
   await t.test('F6. An expired code fails', async () => {
     await seed();
     await askCode('ops@nera.test');

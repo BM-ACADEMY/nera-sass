@@ -57,7 +57,9 @@ async function send({ to, subject, text, html, from }) {
   const mode = deliveryMode();
   if (mode === 'off') return { delivered: false, mode };
   if (mode === 'unconfigured') throw new Error('Email delivery is not configured (set NERA_SMTP_* and NERA_MAIL_FROM)');
-  const message = { from: from || smtpSettings().from || `${productName()} <no-reply@localhost>`, to, subject, text, html };
+  // Replies go to the support inbox, not the noreply sender (NERA_MAIL_REPLY_TO / EMAIL_REPLY_TO).
+  const replyTo = process.env.NERA_MAIL_REPLY_TO || process.env.EMAIL_REPLY_TO || undefined;
+  const message = { from: from || smtpSettings().from || `${productName()} <no-reply@localhost>`, to, subject, text, html, ...(replyTo && { replyTo }) };
   let messageId = null;
 
   if (mode === 'memory') {
