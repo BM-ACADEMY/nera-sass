@@ -6,6 +6,7 @@ const express = require('express');
 const { auth } = require('../middleware/authMiddleware');
 const { rateLimit } = require('../utils/rateLimit');
 const support = require('../services/supportTickets');
+const phone = require('../services/supportPhone');
 const chat = require('../services/supportChat');
 const { acceptFiles, sendFile } = require('../services/supportFiles');
 
@@ -15,6 +16,7 @@ router.use(auth);
 const perUser = (max, message) => rateLimit({ windowMs: 60 * 60 * 1000, max, key: (req) => req.user.id, message });
 const createLimit = perUser(10, 'You have opened many tickets in the last hour. Please wait a while, or reply on an open ticket.');
 const intakeLimit = perUser(120, 'You have sent many answers in the last hour. Please wait a while and try again.');
+const phoneLimit = perUser(20, 'You have changed your number many times in the last hour. Please wait a while and try again.');
 const replyLimit = perUser(60, 'You have sent many messages in the last hour. Please wait a while and try again.');
 
 const handle = (fn) => async (req, res) => {
@@ -40,6 +42,10 @@ router.post('/tickets/:id/messages', replyLimit, acceptFiles, handle(async (req,
 )));
 
 router.get('/tickets/:id/files/:fileId', handle(async (req, res) => sendFile(res, await support.findAttachment({ ticketId: req.params.id, fileId: req.params.fileId }))));
+
+// The signed-in person's own WhatsApp number for ticket updates.
+router.get('/phone', handle(async (req, res) => res.json(await phone.get({ tenantId: req.identity.tenantId, userId: req.user.id }))));
+router.post('/phone', phoneLimit, handle(async (req, res) => res.json(await phone.set({ tenantId: req.identity.tenantId, userId: req.user.id, phone: req.body?.phone, req }))));
 
 // ── Chatbot (services/supportChat.js) ─────────────────────
 router.use('/chat', (req, res, next) => (chat.enabled() ? next() : res.status(404).json({ error: 'The support chat is not available.', code: 'CHAT_OFF' })));

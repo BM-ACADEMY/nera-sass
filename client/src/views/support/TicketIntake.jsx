@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { FiEdit2, FiImage, FiPaperclip, FiX } from 'react-icons/fi';
 import { FILE_TYPES, TYPE_LABELS, filesProblem } from './supportPolicy.js';
+import { TicketPhone } from './TicketPhone.jsx';
+import { useTicketPhone } from './useTicketPhone.js';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -44,9 +46,25 @@ const Row = ({ label, children }) => (
 export function IntakeSummary({ intake, busy, onStep }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(intake.draft);
+  const phone = useTicketPhone();
+  const [phoneError, setPhoneError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const raise = async (event) => {
+    event.preventDefault();
+    setPhoneError('');
+    setSaving(true);
+    try {
+      await phone.save();
+      await onStep({ action: 'raise', ...draft });
+    } catch (error) {
+      setPhoneError(error.message || 'Could not save the number. Try again, or leave it empty.');
+    } finally {
+      setSaving(false);
+    }
+  };
   const set = (key) => (event) => setDraft({ ...draft, [key]: event.target.value });
   return (
-    <form className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 text-sm shadow-sm" onSubmit={(e) => { e.preventDefault(); onStep({ action: 'raise', ...draft }); }}>
+    <form className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 text-sm shadow-sm" onSubmit={raise}>
       <Row label="Type">
         {editing
           ? <select className="h-9 rounded-md border border-border bg-card px-2 text-sm" value={draft.type} onChange={set('type')} aria-label="Type">{Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
@@ -67,8 +85,10 @@ export function IntakeSummary({ intake, busy, onStep }) {
           </span>
         ))}
       </Row>
+      <TicketPhone field={phone} disabled={busy || saving} />
+      {phoneError && <p role="alert" className="text-[13px] text-red-700">{phoneError}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={busy || !draft.subject.trim() || !draft.details.trim()}>Raise ticket</Button>
+        <Button type="submit" size="sm" disabled={busy || saving || !draft.subject.trim() || !draft.details.trim()}>Raise ticket</Button>
         {!editing && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setEditing(true)}><FiEdit2 /> Edit</Button>}
         <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onStep({ action: 'cancel' })}>Cancel</Button>
       </div>

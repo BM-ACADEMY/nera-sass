@@ -3,6 +3,8 @@ import { api } from '../../services/api.js';
 import { FormRow } from '../settings/SettingsKit.jsx';
 import { TYPE_LABELS } from './supportPolicy.js';
 import { FilePicker } from './SupportKit.jsx';
+import { TicketPhone } from './TicketPhone.jsx';
+import { useTicketPhone } from './useTicketPhone.js';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -13,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 export default function NewTicketDialog({ onClose, onCreated }) {
   const [form, setForm] = useState({ subject: '', type: '', description: '' });
   const [files, setFiles] = useState([]);
+  const phone = useTicketPhone();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value?.target ? value.target.value : value }));
@@ -25,6 +28,7 @@ export default function NewTicketDialog({ onClose, onCreated }) {
     setBusy(true);
     setError('');
     try {
+      await phone.save();
       onCreated((await api.createSupportTicket(form, files)).ticket);
     } catch (err) {
       setError(err.message || 'Could not create the ticket. Try again.');
@@ -54,6 +58,7 @@ export default function NewTicketDialog({ onClose, onCreated }) {
           <FormRow label="Description" htmlFor="ticket-description">
             <Textarea id="ticket-description" rows={6} value={form.description} maxLength={10000} onChange={set('description')} disabled={busy} placeholder="What happened, and what did you expect?" />
           </FormRow>
+          <TicketPhone field={phone} disabled={busy} />
           <FilePicker files={files} onChange={setFiles} disabled={busy} />
           {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">{error}</p>}
           <DialogFooter>

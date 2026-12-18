@@ -233,6 +233,20 @@ test('no support workspace set: the platform number sends, and the chat shows it
   }
 });
 
+test('a person saves their own WhatsApp number, and the next ticket uses it', async () => {
+  const phone = (method, body) => request(app)[method]('/api/support/phone').set(shop.memberHeaders).send(body);
+  assert.deepStrictEqual((await phone('get')).body, { phone: null, enabled: true });
+  for (const bad of ['12345', 'call me', '98765 43210 ext 5 99', { a: 1 }]) assert.strictEqual((await phone('post', { phone: bad })).status, 400, JSON.stringify(bad));
+  assert.strictEqual((await phone('post', {})).status, 400);
+  assert.deepStrictEqual((await phone('post', { phone: ' 91234 56789 ' })).body, { phone: '919123456789', enabled: true });
+  const owner = await runAsSystem(() => models.Users.findOne({ id: shop.owner.id }).lean(), 'test');
+  assert.strictEqual(owner.phone, '98765 43210', 'only their own');
+  await settled((await create(shop.memberHeaders)).id, 2);
+  assert.strictEqual(sends[0].body.to, '919123456789');
+  assert.deepStrictEqual((await phone('post', { phone: '' })).body, { phone: null, enabled: true });
+  assert.strictEqual((await request(app).get('/api/support/phone')).status, 401);
+});
+
 test('numbers become E.164 digits', () => {
   for (const [input, out] of [['98765 43210', '919876543210'], ['09876543210', '919876543210'], ['+91-98765-43210', '919876543210'], ['0091 9876543210', '919876543210'], ['12345', null], ['', null], [null, null]]) {
     assert.strictEqual(supportNotify.toE164(input), out, String(input));

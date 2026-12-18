@@ -656,6 +656,15 @@ class LeadOSAPI {
     return (await this.post('/assistant/ask', { messages })).reply;
   }
 
+  // The signed-in person's own WhatsApp number for ticket updates: { phone, enabled }.
+  async getSupportPhone() {
+    return this.get('/support/phone');
+  }
+
+  async saveSupportPhone(phone) {
+    return this.post('/support/phone', { phone });
+  }
+
   // Support chatbot: each call answers { session }.
   async getSupportChat() {
     return this.get('/support/chat');

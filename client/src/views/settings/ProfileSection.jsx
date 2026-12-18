@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { FiInfo } from 'react-icons/fi';
 import { api } from '../../services/api.js';
@@ -6,8 +6,50 @@ import { canEditWorkspace, roleLabel, workspaceInfo, languageOptions } from './s
 import { SettingsPageHeader, InfoList, FormRow, Callout } from './SettingsKit.jsx';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+
+// The signed-in person's own number; everyone sets their own.
+function SupportPhone() {
+  const [saved, setSaved] = useState(null); // null: not loaded
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    const show = (value) => { setSaved(value); setPhone(value); };
+    api.getSupportPhone().then((d) => { if (alive) show(d.phone ? `+${d.phone}` : ''); })
+      .catch(() => { if (alive) setError('Could not load your number. Refresh the page to try again.'); });
+    return () => { alive = false; };
+  }, []);
+  const save = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const value = (await api.saveSupportPhone(phone)).phone;
+      setSaved(value ? `+${value}` : '');
+      setPhone(value ? `+${value}` : '');
+      toast.success(value ? 'WhatsApp number saved' : 'WhatsApp number removed');
+    } catch (err) {
+      setError(err.message || 'Could not save the number. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={save} className="mt-5 border-t border-border pt-5">
+      <FormRow label="Your WhatsApp number" htmlFor="support-phone" hint="Messages about tickets you raise go to this number. Leave it empty for email only.">
+        <div className="flex flex-wrap gap-2">
+          <Input id="support-phone" type="tel" autoComplete="tel" maxLength={20} placeholder="98765 43210" className="w-full sm:w-64" value={phone} disabled={saved === null || busy} onChange={(e) => setPhone(e.target.value)} />
+          <Button type="submit" disabled={saved === null || busy || phone.trim() === saved}>{busy && <Spinner />} Save number</Button>
+        </div>
+      </FormRow>
+      {error && <p role="alert" className="mt-2 text-[13px] text-red-700">{error}</p>}
+    </form>
+  );
+}
 
 // Profile & workspace: who is signed in and the workspace facts, read-only.
 // A customer changes the language and support updates on WhatsApp
@@ -109,6 +151,7 @@ export const ProfileSection = ({ tenantInfo, me, onSaved }) => {
                 <span className="mt-0.5 block text-[13px] text-muted-foreground">A WhatsApp message when a ticket is raised and when it is resolved.{!editable && ' Only the workspace Owner or an Admin can change this.'}</span>
               </span>
             </label>
+            {supportWhatsapp && <SupportPhone />}
           </CardContent>
         </Card>
       </div>
