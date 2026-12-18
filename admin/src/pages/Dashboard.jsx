@@ -38,6 +38,16 @@ import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import AttentionList from '../components/AttentionList';
+import AssistantChat from '../components/assistant/AssistantChat';
+
+const ASSISTANT_SUGGESTIONS = ['How many workspaces are active?', 'How many new signups this week?', 'How many support tickets are open?'];
+const askAssistant = async (messages) => {
+  try {
+    return (await axiosClient.post('/admin/assistant/ask', { messages })).data.reply;
+  } catch (err) {
+    throw new Error(err.response?.data?.error || 'Getnera AI could not answer. Please try again.', { cause: err });
+  }
+};
 
 // Each sidebar section has its own URL (/dashboard/<slug>) so the address bar
 // follows the section and a refresh stays on it.
@@ -88,6 +98,8 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [userProfile, setUserProfile] = useState(null);
   const [permissions, setPermissions] = useState({});
+  const [assistantOn, setAssistantOn] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals
@@ -121,6 +133,7 @@ const Dashboard = () => {
       const res = await axiosClient.get('/admin/me');
       setUserProfile(res.data?.user || null);
       setPermissions(res.data?.permissions || {});
+      setAssistantOn(Boolean(res.data?.assistant_enabled));
     } catch (err) {
       console.error('Failed to fetch admin profile', err);
     }
@@ -338,7 +351,7 @@ const Dashboard = () => {
           </div>
         )}
 
-        <div className={cn('flex-1 p-4 md:p-8', activeTab === 'inbox' && 'hidden')}>
+        <div className={cn('flex-1 p-4 md:p-8', activeTab === 'inbox' && 'hidden', assistantOn && 'pb-20 md:pb-20')}>
           {activeTab === 'tenants' && detailTenantId && (
             <WorkspaceDetail
               tenantId={detailTenantId}
@@ -404,6 +417,12 @@ const Dashboard = () => {
           {activeTab === 'settings' && <AdminSettingsView userProfile={userProfile} section={itemId} permissions={permissions} onProfileChanged={fetchProfile} />}
         </div>
       </SidebarInset>
+
+      {/* In WhatsApp Chat the button stays above the Send button and the 24-hour notice. */}
+      {assistantOn && (
+        <AssistantChat ask={askAssistant} suggestions={ASSISTANT_SUGGESTIONS} open={assistantOpen} onOpenChange={setAssistantOpen}
+          bottom={activeTab === 'inbox' ? 'bottom-40' : 'bottom-4'} />
+      )}
 
       {/* Provision Workspace Modal */}
       <Dialog open={isTenantModalOpen} onOpenChange={setIsTenantModalOpen}>

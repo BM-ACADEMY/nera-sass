@@ -1,4 +1,4 @@
-const { AiReplyLogs, Tenants } = require('../models');
+const { AiReplyLogs, AssistantUsage, Tenants } = require('../models');
 
 const numeric = value => Number.isFinite(value) ? value : null;
 const positive = value => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null;
@@ -90,13 +90,27 @@ async function breakdown(from, now, hourly) {
   };
 }
 
+// Our own assistant key (services/assistantModel.js): never part of the reply figures above.
+async function assistantUsage(from, now) {
+  const rows = await AssistantUsage.aggregate([
+    { $match: { created_at: { $gte: from, $lte: now }, calls: { $gt: 0 } } },
+    { $group: {
+      _id: { feature: '$feature', panel: '$panel' }, requests: { $sum: 1 },
+      input_tokens: { $sum: '$input_tokens' }, output_tokens: { $sum: '$output_tokens' }, cost: { $sum: '$cost_usd' },
+      unknown: { $sum: { $cond: [{ $isNumber: '$cost_usd' }, 0, 1] } },
+    } },
+    { $sort: { '_id.feature': 1, '_id.panel': 1 } },
+  ]).option({ maxTimeMS: 10000 });
+  return rows.map(({ _id, ...row }) => ({ feature: _id.feature, panel: _id.panel, ...row }));
+}
+
 async function snapshot(days, now = new Date()) {
   // Include today from midnight in India, matching the admin calendar.
   const day = 86400000;
   const offset = 330 * 60000;
   const from = new Date((Math.floor((now.getTime() + offset) / day) - days + 1) * day - offset);
-  const [usage, logs, rate] = await Promise.all([provider(), breakdown(from, now, days === 1), exchange()]);
-  return { from, now, usage, ...logs, ...rate };
+  const [usage, logs, rate, assistant] = await Promise.all([provider(), breakdown(from, now, days === 1), exchange(), assistantUsage(from, now)]);
+  return { from, now, usage, ...logs, ...rate, assistant };
 }
 
 module.exports = { snapshot };

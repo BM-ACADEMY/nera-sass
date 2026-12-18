@@ -8,6 +8,7 @@
  */
 const express = require('express');
 const supportChat = require('../services/supportChat');
+const assistant = require('../services/assistant');
 const { Tenants, Invitations } = require('../models');
 const { runAsSystem } = require('../services/tenantContext');
 const { requirePermission, can, grantableSections, SECTIONS } = require('../services/permissions');
@@ -53,6 +54,7 @@ router.get('/tenant', async (req, res) => {
     return res.json({
       tenant: tenant && { ...tenant, workspace_type: workspaceType.typeOf(tenant), messaging_api_enabled: messagingApiEnabled },
       support_chat_enabled: supportChat.enabled(),
+      assistant_enabled: assistant.enabled(),
       lifecycle: { state: req.lifecycle.state, access: req.lifecycle.access },
       // Seats come from the plan (plus extra seats from the wallet); a
       // workspace without a plan keeps its single login.

@@ -47,6 +47,34 @@ function Breakdown({ data, money }) {
   </Card>;
 }
 
+const FEATURES = { assistant: 'Getnera AI', support_intake: 'Support ticket summaries' };
+const PANELS = { client: 'Customer panel', admin: 'Admin panel' };
+
+// Paid with the assistant's own key, so never part of the reply figures above.
+function AssistantUsage({ rows, money }) {
+  return <Card className="gap-0 overflow-hidden py-0">
+    <div className="p-5">
+      <h3 className="font-semibold">AI assistant</h3>
+      <p className="text-xs text-muted-foreground">Its own OpenRouter key · Not included in the figures above</p>
+    </div>
+    {rows.length ? <div className="overflow-x-auto">
+      <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
+        <thead className="bg-slate-50 text-xs text-muted-foreground">
+          <tr><th className="px-5 py-3 text-left">Feature</th>
+            {['Requests','Input tokens','Output tokens','Tokens / request','Spend'].map(h => <th key={h} className="px-5">{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>{rows.map(row => <tr key={row.feature + row.panel} className="border-t border-slate-100 hover:bg-slate-50">
+          <td className="px-5 py-4 text-left font-medium">{FEATURES[row.feature] || row.feature} <span className="font-normal text-muted-foreground">{PANELS[row.panel]}</span></td>
+          <td className="px-5">{number(row.requests)}</td><td className="px-5">{number(row.input_tokens)}</td><td className="px-5">{number(row.output_tokens)}</td>
+          <td className="px-5">{number(Math.round((row.input_tokens + row.output_tokens) / row.requests))}</td>
+          <td className="px-5">{row.unknown ? 'Incomplete' : money(row.cost)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div> : <p className="px-5 pb-5 text-sm text-muted-foreground">No assistant questions in this period.</p>}
+  </Card>;
+}
+
 export default function OpenRouterUsage() {
   const [days, setDays] = useState(30);
   const [choice, setChoice] = useState('INR');
@@ -148,6 +176,7 @@ export default function OpenRouterUsage() {
         {data.models.length ? <UsageChart key={days} data={data} days={days} money={money} scale={currency === 'INR' ? data.inrPerUsd : 1}/> : <p className="p-6 text-center text-muted-foreground">No replies in this period.</p>}
       </Card>
       {!!data.models.length && <Breakdown data={data} money={money}/>}
+      <AssistantUsage rows={data.assistant || []} money={money}/>
     </>}
   </section>;
 }

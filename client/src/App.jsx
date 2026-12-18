@@ -46,6 +46,7 @@ import { isApiOnly, hiddenForWorkspace } from './views/developer/workspaceTypePo
 import { ApiOnlyContext } from './views/developer/ApiOnlyContext.js';
 import { SupportChatContext } from './views/support/SupportChatContext.js';
 import SupportChat from './views/support/SupportChat.jsx';
+import AssistantChat from './components/assistant/AssistantChat.jsx';
 import ApiOnlyDashboard from './views/developer/ApiOnlyDashboard.jsx';
 
 
@@ -124,6 +125,9 @@ function WorkspaceTypeGuard({ apiOnly, user, children }) {
 // (components/layout/panel.css) and do not show the support chat.
 const OWN_LOOK = ['/inbox', '/whatsapp', '/templates'];
 
+const ASSISTANT_SUGGESTIONS = ['How many leads this week?', 'Which templates are approved?', 'How much of my plan is used?'];
+const askAssistant = (messages) => api.askAssistant(messages);
+
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -131,6 +135,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [chatOpen, setChatOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const ownLook = OWN_LOOK.some((path) => pathname === path || pathname.startsWith(`${path}/`));
   useLayoutEffect(() => {
     if (ownLook) return undefined;
@@ -138,7 +143,16 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
     return () => { delete document.documentElement.dataset.panel; };
   }, [ownLook]);
   const supportChat = workspace?.support_chat_enabled && !ownLook;
-  const openChat = useCallback(() => setChatOpen(true), []);
+  // One panel at a time: both open in the same corner.
+  const showChat = useCallback((open) => { setChatOpen(open); if (open) setAssistantOpen(false); }, []);
+  const openChat = useCallback(() => showChat(true), [showChat]);
+  // The assistant's button sits above "Need help?"; in WhatsApp Chat above the Send button and the 24-hour notice.
+  const inChat = pathname === '/inbox';
+  let assistantBottom = supportChat ? 'bottom-16' : 'bottom-4';
+  if (inChat) assistantBottom = 'bottom-40';
+  let cornerRoom = '';
+  if (supportChat) cornerRoom = 'pb-16';
+  if (workspace?.assistant_enabled && !inChat) cornerRoom = supportChat ? 'pb-28' : 'pb-16';
   useEffect(() => {
     let active = true;
     api.getTenant()
@@ -188,8 +202,8 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
         <NoticesProvider>
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
-          {/* Room below the last row, so the chat button covers nothing. */}
-          <div className={`min-h-0 flex-1 overflow-y-auto bg-background ${supportChat ? 'pb-16' : ''}`}>
+          {/* Room below the last row, so the corner buttons cover nothing. */}
+          <div className={`min-h-0 flex-1 overflow-y-auto bg-background ${cornerRoom}`}>
             <WorkspaceTypeGuard apiOnly={apiOnly} user={user}>
             <div key={pathname.split('/')[1]} className={ownLook ? 'h-full' : 'page-enter'}>
             <Routes>
@@ -234,7 +248,11 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
         </SidebarInset>
         </NoticesProvider>
       </SidebarProvider>
-      {supportChat && <SupportChat open={chatOpen} onOpenChange={setChatOpen} />}
+      {supportChat && <SupportChat open={chatOpen} onOpenChange={showChat} />}
+      {workspace.assistant_enabled && (
+        <AssistantChat ask={askAssistant} suggestions={ASSISTANT_SUGGESTIONS} open={assistantOpen} bottom={assistantBottom}
+          onOpenChange={(open) => { setAssistantOpen(open); if (open) setChatOpen(false); }} />
+      )}
       </SupportChatContext.Provider>
       </ApiOnlyContext.Provider>
     </>

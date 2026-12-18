@@ -192,4 +192,5 @@ module.exports = {
   Tickets: require('./Tickets'),
   TicketMessages: require('./TicketMessages'),
   ChatSessions: require('./ChatSessions'),
+  AssistantUsage: require('./AssistantUsage'),
 };

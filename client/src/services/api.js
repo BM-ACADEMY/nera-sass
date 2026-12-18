@@ -651,6 +651,11 @@ class LeadOSAPI {
     return this.postSupportForm(`/tickets/${id}/messages`, { body }, files);
   }
 
+  // Getnera AI: the last messages in, the answer text out.
+  async askAssistant(messages) {
+    return (await this.post('/assistant/ask', { messages })).reply;
+  }
+
   // Support chatbot: each call answers { session }.
   async getSupportChat() {
     return this.get('/support/chat');

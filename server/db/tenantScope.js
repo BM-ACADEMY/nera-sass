@@ -86,6 +86,8 @@ const TENANT_SCOPED = new Map([
   ['tickets', {}],
   ['ticket_messages', {}],
   ['chat_sessions', {}],
+  // AI assistant usage; a question from the admin panel has no tenant
+  ['assistant_usage', { optional: true }],
   // billing (plans is the platform price list and is not scoped)
   ['subscriptions', {}],
   ['wallet_ledger', {}],

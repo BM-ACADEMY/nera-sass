@@ -35,6 +35,7 @@ const n8nApi = require('../services/n8nApi');
 const billing = require('../services/billing');
 const launchOffers = require('../services/launchOffers');
 const workspaceWelcome = require('../services/workspaceWelcome');
+const assistant = require('../services/assistant');
 
 function fail(res, error) {
   if (error.status && error.status < 500) return res.status(error.status).json({ error: error.message, details: error.details, code: error.code });
@@ -85,10 +86,13 @@ async function tenantSummary(tenant) {
 function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   const router = express.Router();
 
-  router.get('/me', (req, res) => res.json({ user: req.user, permissions: Object.fromEntries(
+  router.get('/me', (req, res) => res.json({ user: req.user, assistant_enabled: assistant.enabled() && can(req.identity, 'platform.tenants.view'), permissions: Object.fromEntries(
     ['platform.tenants.view', 'platform.tenants.manage', 'platform.tenants.export', 'platform.tenants.delete', 'platform.tenants.create', 'platform.users.manage', 'platform.staff.manage', 'platform.audit.view', 'platform.meta', 'platform.meta.admin', 'platform.inbox', 'platform.billing.view', 'platform.billing.manage', 'platform.openrouter.view', 'platform.support']
       .map((p) => [p, can(req.identity, p)]),
   ) }));
+
+  // Getnera AI, the assistant in the admin panel.
+  router.post('/assistant/ask', permit('platform.tenants.view'), assistant.handler('admin'));
 
   // Platform Meta WhatsApp inventory (founder/ops; registration and cache
   // clearing founder only). Never writes a brand's number or credentials.

@@ -663,6 +663,8 @@ app.post('/webhook/razorpay/billing', async (req, res) => {
 app.use('/api', require('./routes/dataRights'));
 // Support tickets raised in the customer panel.
 app.use('/api/support', require('./routes/support'));
+// Getnera AI, the assistant in the customer panel (the admin one is in routes/admin.js).
+app.post('/api/assistant/ask', require('./middleware/authMiddleware').auth, require('./services/assistant').handler('client'));
 // Platform admin panel API: platform staff only.
 // The SalesOS maintenance routes POST /api/admin/{cleanup,retry,refresh-embeddings}
 // share this prefix. They pass through to SalesOS, which requires the internal
