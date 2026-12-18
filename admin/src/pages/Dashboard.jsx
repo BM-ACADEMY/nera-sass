@@ -36,6 +36,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/com
 import { cn } from '@/lib/utils';
 import { ErrorCard, Page, PageHeader, Panel, SearchBox } from '../components/layout/PageKit';
 import PageSearch from '../components/layout/PageSearch';
+import NotificationBell from '../components/layout/NotificationBell';
 import '../components/layout/panel.css';
 import AttentionList from '../components/AttentionList';
 import AssistantChat from '../components/assistant/AssistantChat';
@@ -352,6 +353,7 @@ const Dashboard = () => {
             <span className="hidden whitespace-nowrap lg:inline">Search pages</span>
             <kbd className="ml-auto hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] lg:inline">Ctrl K</kbd>
           </button>
+          {userProfile && <NotificationBell key={`${userProfile.id}-${canSupport}`} userId={userProfile.id} canSupport={canSupport} onOpen={(path) => navigate(path)} />}
           <PageSearch open={searchOpen} onOpenChange={setSearchOpen} pages={searchPages} onPick={(path) => { setSearchOpen(false); setSearchQuery(''); navigate(path); }} />
         </header>
 
