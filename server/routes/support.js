@@ -14,6 +14,7 @@ router.use(auth);
 
 const perUser = (max, message) => rateLimit({ windowMs: 60 * 60 * 1000, max, key: (req) => req.user.id, message });
 const createLimit = perUser(10, 'You have opened many tickets in the last hour. Please wait a while, or reply on an open ticket.');
+const intakeLimit = perUser(120, 'You have sent many answers in the last hour. Please wait a while and try again.');
 const replyLimit = perUser(60, 'You have sent many messages in the last hour. Please wait a while and try again.');
 
 const handle = (fn) => async (req, res) => {
@@ -43,7 +44,7 @@ router.get('/tickets/:id/files/:fileId', handle(async (req, res) => sendFile(res
 // ── Chatbot (services/supportChat.js) ─────────────────────
 router.use('/chat', (req, res, next) => (chat.enabled() ? next() : res.status(404).json({ error: 'The support chat is not available.', code: 'CHAT_OFF' })));
 const withChat = (fn) => handle(async (req, res) => res.json({
-  session: await fn({ tenantId: req.identity.tenantId, userId: req.user.id, role: req.identity.role, sessionId: req.params.id, input: req.body }),
+  session: await fn({ tenantId: req.identity.tenantId, userId: req.user.id, role: req.identity.role, identity: req.identity, sessionId: req.params.id, input: req.body, files: req.files }),
 }));
 
 router.get('/chat', withChat(chat.current));
@@ -51,6 +52,8 @@ router.post('/chat/messages', replyLimit, withChat(chat.say));
 router.post('/chat/:id/messages', replyLimit, withChat(chat.say));
 router.post('/chat/:id/rating', withChat(chat.rate));
 router.post('/chat/:id/handoff', withChat(chat.talkToTeam));
+// The questions before a ticket; a form, because an answer may carry a screenshot.
+router.post('/chat/:id/intake', intakeLimit, acceptFiles, withChat(chat.intakeStep));
 router.post('/chat/:id/close', withChat(chat.close));
 
 module.exports = router;

@@ -32,7 +32,7 @@ export function chatRows(session) {
   const handedOff = Boolean(session.ticket);
   const talk = session.messages.map((m) => ({
     key: `chat-${m.id}`, id: m.id, mine: m.from === 'user', author: m.from === 'user' ? 'You' : 'Assistant', body: m.body, rating: m.rating,
-    rateable: m.from === 'bot' && m.kind === 'answer' && !handedOff,
+    rateable: m.from === 'bot' && m.kind === 'answer' && !handedOff && !session.intake,
   }));
   const replies = session.replies.map((m) => ({ key: `ticket-${m.id}`, mine: m.from === 'customer', author: m.from === 'customer' ? 'You' : m.author_name, body: m.body, files: m.attachments.length }));
   return [...talk, ...(handedOff ? [{ key: 'ticket', ticket: session.ticket }] : []), ...replies];

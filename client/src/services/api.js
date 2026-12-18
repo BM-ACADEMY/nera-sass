@@ -673,6 +673,11 @@ class LeadOSAPI {
     return this.post(`/support/chat/${sessionId}/handoff`, {});
   }
 
+  // One step of the questions before a ticket (server/services/supportChat.js, intakeStep).
+  async supportChatIntake(sessionId, step, files) {
+    return this.postSupportForm(`/chat/${sessionId}/intake`, step, files);
+  }
+
   async closeSupportChat(sessionId) {
     return this.post(`/support/chat/${sessionId}/close`, {});
   }

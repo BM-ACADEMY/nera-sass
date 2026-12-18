@@ -1,6 +1,6 @@
 /**
- * Support chatbot: answers from the knowledge base only, passes the chat to the
- * team as a ticket, stays private to its person, has limits and an off switch.
+ * Support chatbot: answers from the knowledge base only, asks a few questions
+ * before it raises a ticket for the team (test/support-intake.test.js), stays private to its person, has limits and an off switch.
  * The model is replaced by a stub.
  */
 const test = require('node:test');
@@ -24,6 +24,7 @@ test.before(async () => {
   notify = require('../services/notify');
   openRouter = require('../services/openrouter');
   bot = require('../services/supportBot');
+  ({ UNSURE } = require('../services/supportChat'));
   realGenerate = openRouter.models.generateContent;
   openRouter.models.generateContent = async (options) => {
     calls.push(options);
@@ -38,6 +39,7 @@ test.after(async () => {
 });
 
 const ANSWER = { kind: 'answer', reply: 'The WhatsApp plan has 1,000 AI replies and costs Rs 1,999 a month.', sources: ['plans-and-billing'] };
+let UNSURE;
 const hash = bcrypt.hashSync('Original-Pass-1', 4);
 const headers = (user, options) => ({ Authorization: `Bearer ${makeToken(user, options)}` });
 async function person(tenantId, role = 'owner', email = `${role}${tenantId}@shop.test`) {
@@ -63,6 +65,18 @@ async function ask(who, body, session) {
   const res = await post(who, session ? `/${session.id}/messages` : '/messages', { body });
   assert.strictEqual(res.status, 200, JSON.stringify(res.body));
   return res.body.session;
+}
+// One step of the questions before a ticket.
+async function step(who, session, body) {
+  const res = await post(who, `/${session.id}/intake`, body);
+  assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+  return res.body.session;
+}
+// Skips every question and raises the ticket.
+async function raise(who, session) {
+  let next = session;
+  while (next.intake.stage !== 'review') next = await step(who, next, next.intake.stage === 'fix' ? { action: 'fixed', value: 'no' } : { action: 'skip' });
+  return step(who, next, { action: 'raise' });
 }
 const adminTicket = async (id) => (await request(app).get(`/api/admin/support/tickets/${id}`).set(admin.headers)).body;
 const ticketCount = () => runAsSystem(() => models.Tickets.countDocuments({}), 'test');
@@ -112,16 +126,18 @@ test('answers from the knowledge base and the person\'s own workspace only', asy
   assert.strictEqual(calls[1].contents.match(/<\/conversation>/g).length, 1);
 });
 
-test('not sure: the chat becomes a ticket with the transcript and the bot stops', async () => {
+test('not sure: after the questions the chat becomes a ticket with the transcript and the bot stops', async () => {
   let session = await ask(shop, 'How much is the WhatsApp plan?');
   reply = { kind: 'unsure', reply: 'maybe', sources: [] };
   session = await ask(shop, 'Can I pay in dollars?', session);
+  assert.deepStrictEqual([session.status, await ticketCount()], ['bot', 0]);
+  assert.strictEqual(session.messages.at(-2).body, UNSURE);
+  session = await raise(shop, session);
   assert.strictEqual(session.status, 'handed_off');
   assert.match(session.ticket.ticket_no, /^GN-\d+$/);
-  assert.strictEqual(session.messages.at(-1).body, "I'm not sure, let me connect you to our team.");
 
   const { ticket, messages } = await adminTicket(session.ticket.id);
-  assert.deepStrictEqual([ticket.channel, ticket.subject, ticket.customer, messages.length], ['chatbot', 'How much is the WhatsApp plan?', 'Shop One', 1]);
+  assert.deepStrictEqual([ticket.channel, ticket.subject, ticket.customer, messages.length], ['chatbot', 'Can I pay in dollars?', 'Shop One', 1]);
   for (const line of ['Customer: How much is the WhatsApp plan?', `Assistant: ${ANSWER.reply}`, 'Customer: Can I pay in dollars?']) assert.ok(messages[0].body.includes(line), line);
   for (let i = 0; i < 100 && !notify.outbox().length; i += 1) await new Promise((r) => setTimeout(r, 20));
   assert.ok(notify.outbox()[0].subject.includes(ticket.ticket_no), 'the usual ticket mail');
@@ -145,8 +161,9 @@ test('what the model may not say never reaches the customer', async () => {
   ]) {
     reply = bad;
     const session = await ask(shop, 'Question');
-    assert.strictEqual(session.status, 'handed_off', JSON.stringify(bad));
-    assert.strictEqual(session.messages.at(-1).body, "I'm not sure, let me connect you to our team.");
+    assert.ok(session.intake, JSON.stringify(bad));
+    assert.strictEqual(session.messages[1].body, UNSURE);
+    if (bad.reply) assert.ok(!JSON.stringify(session).includes(bad.reply));
   }
   // Outside our product: a fixed answer, no ticket.
   const tickets = await ticketCount();
@@ -168,7 +185,10 @@ test('thumbs down makes one ticket with the transcript; thumbs up does not', asy
   const both = await Promise.all([1, 2].map(() => post(shop, `/${session.id}/rating`, { message_id: answerId, rating: 'down' })));
   assert.deepStrictEqual(both.map((r) => r.status), [200, 200]);
   session = await current(shop);
-  assert.strictEqual(session.status, 'handed_off');
+  assert.strictEqual(await ticketCount(), 0);
+  const started = session.messages.length;
+  session = await raise(shop, session);
+  assert.strictEqual(started, 3, 'the two clicks started the questions once');
   assert.strictEqual(await ticketCount(), 1);
   const { messages } = await adminTicket(session.ticket.id);
   assert.ok(messages[0].body.includes('Customer: Where are my invoices?'));
@@ -177,10 +197,12 @@ test('thumbs down makes one ticket with the transcript; thumbs up does not', asy
 
 test('talk to team, with a running chat or with the first message; new chat', async () => {
   let session = await ask(shop, 'Hi there');
-  session = (await post(shop, `/${session.id}/handoff`)).body.session;
+  session = await raise(shop, (await post(shop, `/${session.id}/handoff`)).body.session);
   assert.strictEqual(session.status, 'handed_off');
-  const direct = (await post(shop, '/messages', { body: 'Please call me', team: true })).body.session;
-  assert.deepStrictEqual([direct.status, calls.length], ['handed_off', 1]);
+  reply = { kind: 'unsure', reply: '', sources: [] };
+  const direct = await raise(shop, (await post(shop, '/messages', { body: 'Please call me', team: true })).body.session);
+  assert.strictEqual(direct.status, 'handed_off');
+  reply = ANSWER;
   assert.strictEqual((await adminTicket(direct.ticket.id)).ticket.subject, 'Please call me');
 
   const other = await ask(shop, 'New question');
@@ -190,7 +212,7 @@ test('talk to team, with a running chat or with the first message; new chat', as
 });
 
 test('a staff reply shows in the chat and in My Tickets; a note does not', async () => {
-  const { id, ticket } = (await post(shop, '/messages', { body: 'Help', team: true })).body.session;
+  const { id, ticket } = await raise(shop, (await post(shop, '/messages', { body: 'Help', team: true })).body.session);
   const adminReply = (body) => request(app).post(`/api/admin/support/tickets/${ticket.id}/messages`).set(admin.headers).send(body);
   await adminReply({ body: 'secret note', internal: true });
   await adminReply({ body: 'We are on it.' });
@@ -210,7 +232,7 @@ test('isolation: another workspace or colleague cannot see or use a chat', async
   const colleague = await person(1, 'staff');
   for (const who of [stranger, colleague]) {
     assert.strictEqual(await current(who), null);
-    for (const [path, body] of [['messages', { body: 'x' }], ['rating', { message_id: 2, rating: 'down' }], ['handoff', {}], ['close', {}]]) {
+    for (const [path, body] of [['messages', { body: 'x' }], ['rating', { message_id: 2, rating: 'down' }], ['handoff', {}], ['intake', { action: 'skip' }], ['close', {}]]) {
       assert.strictEqual((await post(who, `/${session.id}/${path}`, body)).status, 404, path);
     }
   }
@@ -230,7 +252,8 @@ test('30 questions an hour per person, then a friendly message; the team stays r
   assert.match(res.body.error, /try again a little later/);
   assert.strictEqual(calls.length, 1);
   await ask(await person(1, 'staff'), 'My first');
-  assert.strictEqual((await post(shop, `/${session.id}/handoff`)).body.session.status, 'handed_off');
+  const asking = (await post(shop, `/${session.id}/handoff`)).body.session;
+  assert.strictEqual((await raise(shop, asking)).status, 'handed_off');
   // Questions older than an hour do not count.
   await runAsTenant(1, () => models.ChatSessions.updateMany({ user_id: shop.user.id }, { $set: { 'messages.$[].at': new Date(now - 2 * 3600 * 1000) } }));
   await ask(shop, 'Later');
@@ -251,8 +274,8 @@ test('stats: chats, solved by bot, handoffs and ratings', async () => {
   await post(shop, `/${solved.id}/rating`, { message_id: 2, rating: 'up' });
   await post(shop, `/${solved.id}/close`);
   const bad = await ask(shop, 'Two');
-  await post(shop, `/${bad.id}/rating`, { message_id: 2, rating: 'down' });
-  await post(shop, '/messages', { body: 'Three', team: true });
+  await raise(shop, (await post(shop, `/${bad.id}/rating`, { message_id: 2, rating: 'down' })).body.session);
+  await raise(shop, (await post(shop, '/messages', { body: 'Three', team: true })).body.session);
   const { body } = await request(app).get('/api/admin/support/stats').query({ range: 'week' }).set(admin.headers);
   assert.deepStrictEqual(body.bot, { chats: 3, handoffs: 2, solved_percent: 33, up: 1, down: 1 });
   assert.deepStrictEqual(body.channels, [{ channel: 'mail', count: 0 }, { channel: 'chatbot', count: 2 }]);

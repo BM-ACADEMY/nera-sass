@@ -30,6 +30,7 @@ test('chat: one list with the ticket line between the bot talk and the team repl
   };
   assert.deepStrictEqual(chatRows(null), []);
   assert.deepStrictEqual(chatRows(session).map((r) => [r.mine, r.rateable]), [[true, false], [false, true], [false, false]]);
+  assert.ok(!chatRows({ ...session, intake: { stage: 'ask' } }).some((r) => r.rateable), 'not during the questions before a ticket');
   const handedOff = { ...session, ticket: { ticket_no: 'GN-1' }, replies: [{ id: 1, from: 'admin', author_name: 'Getnera Support', body: 'Hi', attachments: [{}] }, { id: 2, from: 'customer', author_name: 'Asha', body: 'Ok', attachments: [] }] };
   const rows = chatRows(handedOff);
   assert.deepStrictEqual(rows.map((r) => r.key), ['chat-1', 'chat-2', 'chat-3', 'ticket', 'ticket-1', 'ticket-2']);

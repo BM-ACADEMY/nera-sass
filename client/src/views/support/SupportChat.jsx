@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FiCheckCircle, FiMessageCircle, FiPlus, FiSend, FiThumbsDown, FiThumbsUp, FiUsers, FiX } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import { chatRows } from './supportPolicy.js';
+import { IntakeQuestion, IntakeSummary } from './TicketIntake.jsx';
 import { useSupportUpdates } from './useSupportUpdates.js';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -23,7 +24,7 @@ const Typing = () => (
 
 const Rate = ({ rating, disabled, onRate }) => (
   <div className="-mt-1.5 flex gap-1 self-start">
-    {[['up', 'Helpful', FiThumbsUp], ['down', 'Not helpful, connect me to the team', FiThumbsDown]].map(([value, label, Icon]) => (
+    {[['up', 'Helpful', FiThumbsUp], ['down', 'Not helpful, I need the team', FiThumbsDown]].map(([value, label, Icon]) => (
       <button key={value} type="button" title={label} aria-label={label} aria-pressed={rating === value} disabled={disabled} onClick={() => onRate(value)}
         className={cn('cursor-pointer rounded-md p-1.5 text-slate-400 hover:bg-muted hover:text-foreground disabled:cursor-default', rating === value && 'text-blue-600')}><Icon className="size-3.5" /></button>
     ))}
@@ -49,7 +50,7 @@ function ChatPanel({ onClose }) {
   useSupportUpdates((change) => { if (!busy && session?.ticket && change?.ticket_id === session.ticket.id) load(); });
 
   const rows = chatRows(session);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [rows.length, pending, error]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [rows.length, pending, error, session?.intake?.stage]);
 
   const run = async (work) => {
     setBusy(true);
@@ -68,12 +69,14 @@ function ChatPanel({ onClose }) {
 
   const handedOff = Boolean(session?.ticket);
   const closed = session?.status === 'closed';
+  const intake = session?.intake || null; // the questions before a ticket
+  const step = (fields, files) => run(() => api.supportChatIntake(session.id, fields, files));
   const send = async (team) => {
     const body = draft.trim();
     if (!body || busy || loading) return;
-    setPending({ body, typing: !team && !handedOff });
+    setPending({ body, typing: !handedOff });
     setDraft('');
-    if (await run(() => api.sendSupportChat(session?.id, body, team))) setToTeam(false);
+    if (await (intake ? step({ action: 'answer', body }) : run(() => api.sendSupportChat(session?.id, body, team)))) setToTeam(false);
     else setDraft(body);
     setPending(null);
     input.current?.focus();
@@ -94,11 +97,12 @@ function ChatPanel({ onClose }) {
 
   let placeholder = 'Type your question';
   if (handedOff) placeholder = 'Write to our team';
+  else if (intake) placeholder = 'Type your answer';
   else if (toTeam) placeholder = 'What can our team help you with?';
 
   return (
     <section role="dialog" aria-label="Support chat" onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      className="fixed right-4 bottom-4 z-40 flex h-[min(36rem,calc(100svh-2rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+      className="fixed right-4 bottom-4 z-50 flex h-[min(36rem,calc(100svh-2rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
       <header className="flex items-center gap-2 border-b border-border px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-bold">Getnera Support</h2>
@@ -109,7 +113,7 @@ function ChatPanel({ onClose }) {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4" aria-live="polite">
-        {!handedOff && <Bubble author="Assistant">Hi! Ask me about your plan, WhatsApp number, templates, team or AI Brain. If I cannot help, I pass the chat to our team.</Bubble>}
+        {!handedOff && <Bubble author="Assistant">Hi! Ask me about your plan, WhatsApp number, templates, team or AI Brain. If I cannot help, I raise a ticket for our team.</Bubble>}
         {rows.map((row) => (row.ticket ? (
           <div key={row.key} className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2.5 text-[13px] text-green-900">
             <FiCheckCircle className="mt-0.5 shrink-0" />
@@ -124,13 +128,16 @@ function ChatPanel({ onClose }) {
             {row.rateable && <Rate rating={row.rating} disabled={busy} onRate={(rating) => run(() => api.rateSupportChat(session.id, row.id, rating))} />}
           </div>
         )))}
+        {intake && !pending && (intake.stage === 'review'
+          ? <IntakeSummary key={session.id} intake={intake} busy={busy} onStep={step} />
+          : <IntakeQuestion intake={intake} busy={busy} onStep={step} />)}
         {pending && <Bubble mine>{pending.body}</Bubble>}
         {pending?.typing && <Typing />}
         {error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">{error}</p>}
         <div ref={end} />
       </div>
 
-      <footer className="flex flex-col gap-2 border-t border-border p-3">
+      {intake?.stage !== 'review' && <footer className="flex flex-col gap-2 border-t border-border p-3">
         {closed ? (
           <p className="py-1 text-center text-[13px] text-muted-foreground">This ticket is closed. Start a new chat if you still need help.</p>
         ) : (
@@ -141,10 +148,11 @@ function ChatPanel({ onClose }) {
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(toTeam); } }} />
               <Button type="submit" size="icon" aria-label="Send" disabled={busy || loading || !draft.trim()}><FiSend /></Button>
             </form>
-            {!handedOff && <Button size="sm" variant="outline" disabled={busy || loading || toTeam} onClick={talkToTeam}><FiUsers /> Talk to team</Button>}
+            {intake && <Button size="sm" variant="ghost" disabled={busy} onClick={() => step({ action: 'cancel' })}>Cancel, no ticket needed</Button>}
+            {!handedOff && !intake && <Button size="sm" variant="outline" disabled={busy || loading || toTeam} onClick={talkToTeam}><FiUsers /> Talk to team</Button>}
           </>
         )}
-      </footer>
+      </footer>}
     </section>
   );
 }

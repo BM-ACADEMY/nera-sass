@@ -123,14 +123,23 @@ async function createTicket({ tenantId, userId, input, files }) {
   return openTicket({ userId, subject, type: input.type, description, channel: 'mail', attachments: await saveFiles(files, tenantId) });
 }
 
-// A chat the bot passed on: the first question is the subject, the transcript the first message.
-function createFromChat({ userId, question, transcript }) {
-  const line = question.replace(/\s+/g, ' ');
-  const subject = line.length > MAX_SUBJECT ? `${line.slice(0, MAX_SUBJECT - 1)}…` : line;
-  return openTicket({ userId, subject, type: 'other', description: transcript, channel: 'chatbot', attachments: [] });
+/** The chatbot's summary as the customer left it: { type, subject, details }. */
+function checkDraft(input) {
+  if (!TYPES.includes(input.type)) throw new SupportError(400, 'Choose what the ticket is about.');
+  return {
+    type: input.type,
+    subject: requiredText(input.subject, 'Subject', MAX_SUBJECT).replace(/\s+/g, ' '),
+    details: requiredText(input.details, 'Details', MAX_BODY),
+  };
 }
 
-async function openTicket({ userId, subject, type, description, channel, attachments }) {
+// A chat passed on by the bot: the details and the transcript are the first message.
+// Its files stay with the chat when this fails, so the customer can try again.
+function createFromChat({ userId, type, subject, details, transcript, attachments }) {
+  return openTicket({ userId, subject, type, description: `${details}\n\n${transcript}`, channel: 'chatbot', attachments, keepFiles: true });
+}
+
+async function openTicket({ userId, subject, type, description, channel, attachments, keepFiles = false }) {
   const now = new Date();
   let id;
   let ticket;
@@ -143,7 +152,7 @@ async function openTicket({ userId, subject, type, description, channel, attachm
     await TicketMessages.create({ ticket_id: id, from: 'customer', author_id: userId, body: description, attachments, created_at: now });
   } catch (error) {
     if (ticket) await Tickets.deleteOne({ id }).catch(() => {});
-    await removeFiles(attachments);
+    if (!keepFiles) await removeFiles(attachments);
     throw error;
   }
   ticketEvent(ticket, 'created');
@@ -469,6 +478,6 @@ async function closeStale(now = new Date()) {
 
 module.exports = {
   SupportError, rangeStart,
-  createTicket, createFromChat, presentMessages, listOwnTickets, getOwnTicket, replyAsCustomer, findAttachment,
+  createTicket, checkDraft, createFromChat, presentMessages, listOwnTickets, getOwnTicket, replyAsCustomer, findAttachment,
   listTickets, getTicket, updateTicket, replyAsAdmin, openCount, stats, closeStale,
 };
