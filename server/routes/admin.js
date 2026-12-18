@@ -20,6 +20,7 @@ const messagingApiRules = require('../services/messagingApiRules');
 const messagingApiUsage = require('../services/messagingApiUsage');
 const billingSubscriptions = require('../services/billing/subscriptions');
 const alerts = require('../services/alerts');
+const otpLimits = require('../services/otpLimits');
 const invitations = require('../services/invitations');
 const userAdmin = require('../services/userAdmin');
 const teamMembers = require('../services/teamMembers');
@@ -975,6 +976,26 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
         },
       });
     } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // ── OTP limits (#651): staff change them here, no release needed ──────
+  router.get('/otp-limits', permit('platform.staff.manage'), async (req, res) => {
+    try {
+      return res.json({ limits: await otpLimits.describeSettings() });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  router.put('/otp-limits', permit('platform.staff.manage'), async (req, res) => {
+    try {
+      await otpLimits.updateSettings(req.body, { by: req.user.id });
+      await audit.record(audit.EVENTS.OTP_LIMITS_CHANGED, { req, targetType: 'otp_limits', summary: `OTP limits changed: ${Object.keys(req.body).join(', ')}`, meta: { changes: req.body } });
+      return res.json({ limits: await otpLimits.describeSettings() });
+    } catch (error) {
+      if (error instanceof otpLimits.OtpLimitError) return res.status(error.status).json({ error: error.message, code: error.code });
       return fail(res, error);
     }
   });

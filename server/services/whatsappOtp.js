@@ -19,6 +19,7 @@ const { runAsSystem } = require('./tenantContext');
 const platformInbox = require('./platformInbox');
 const mfa = require('./mfa');
 const { createOtpStore, MAX_ATTEMPTS } = require('./otpStore');
+const otpLimits = require('./otpLimits');
 
 const sys = (fn) => runAsSystem(fn, 'whatsapp-otp');
 // Fixed: the Meta template's footer tells the user the code lasts 10 minutes.
@@ -191,7 +192,8 @@ const store = createOtpStore({
   prefix: 'mfa_wa_code',
   scope: 'whatsapp-otp',
   ErrorClass: WhatsappOtpError,
-  ttlMinutes: CODE_MINUTES,
+  // Code expiry is the expiry_minutes OTP limit (otpLimits.js, a setting).
+  ttlMinutes: () => otpLimits.cachedSettings().expiry_minutes,
   describeTarget: (user, to) => maskNumber(to),
   deliver: async ({ code, to }) => {
     try {
@@ -207,10 +209,37 @@ const store = createOtpStore({
   },
 });
 
-async function sendCode(user, purpose) {
+// An OTP limit refusal (otpLimits.js) in this module's error type.
+const asWhatsappError = (error) => {
+  if (!(error instanceof otpLimits.OtpLimitError)) return error;
+  const e = new WhatsappOtpError(error.status, error.message, error.code);
+  e.extra = error.extra;
+  return e;
+};
+
+/** opts.ip: the IP that asked for the code (counted by the per-IP OTP limits). */
+async function sendCode(user, purpose, { ip = null } = {}) {
   if (!available()) throw new WhatsappOtpError(400, 'WhatsApp codes are not available yet', 'WHATSAPP_NOT_AVAILABLE');
   const to = destination(user, purpose);
   if (!to) throw new WhatsappOtpError(400, 'Add your WhatsApp number first', 'WHATSAPP_NUMBER_MISSING');
+  // Kamar's OTP limits (per number, per IP, whole system, wrong-code block).
+  let limitSlot;
+  try {
+    limitSlot = await otpLimits.take({ phone: to, ip, kind: `mfa_${purpose}` });
+  } catch (error) {
+    throw asWhatsappError(error);
+  }
+  try {
+    return await sendCodeInner(user, purpose, to);
+  } catch (error) {
+    // Nothing went out: the OTP limits count is given back too.
+    const notAttempted = ['WHATSAPP_DAILY_LIMIT', 'WHATSAPP_BUSY', 'WHATSAPP_TOO_MANY', 'OTP_RESEND_WAIT', 'MFA_CODE_LOCKED'].includes(error.code);
+    if (notAttempted || error.refused) await limitSlot.giveBack();
+    throw error;
+  }
+}
+
+async function sendCodeInner(user, purpose, to) {
   // Every sign-in send (the first one and resends) passes here.
   let daily = null;
   if (purpose === 'login') {
@@ -236,7 +265,16 @@ async function sendCode(user, purpose) {
 async function verifyCode(user, code, purpose) {
   const to = destination(user, purpose);
   if (!to) return false;
-  return store.verifyCode(user, code, purpose, { to });
+  try {
+    await otpLimits.assertNotBlocked(to);
+  } catch (error) {
+    throw asWhatsappError(error);
+  }
+  const ok = await store.verifyCode(user, code, purpose, { to });
+  // Wrong codes count toward the number's block (wrong_attempts, block_minutes).
+  if (ok) await otpLimits.clearWrong(to);
+  else if (/^\d{6}$/.test(String(code || '').replace(/\s/g, ''))) await otpLimits.recordWrong(to);
+  return ok;
 }
 
 // The setup code still waiting to be entered, for a reopened setup screen.

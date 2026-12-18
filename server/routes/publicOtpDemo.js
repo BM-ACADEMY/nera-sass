@@ -6,7 +6,8 @@
  *
  * Rules: opt-in tick-box required (wording stored), India numbers only, one
  * code per number per India-time day (unique index), per-connection rate limit,
- * a daily cap for the whole demo, 10-minute codes, five tries. Sent from the
+ * a daily cap for the whole demo, and the OTP limits of #651 (otpLimits.js:
+ * per number, per IP, whole system, code expiry, wrong-code block). Sent from the
  * Getnera platform number with the approved AUTHENTICATION template, never
  * from +91 78269 97187. Off unless OTP_DEMO_ENABLED=true.
  */
@@ -17,13 +18,12 @@ const { OtpDemoSends } = require('../models');
 const { runAsSystem } = require('../services/tenantContext');
 const whatsappOtp = require('../services/whatsappOtp');
 const platformInbox = require('../services/platformInbox');
+const otpLimits = require('../services/otpLimits');
 
 const router = express.Router();
 const sys = (fn) => runAsSystem(fn, 'otp-demo');
 
 const OPT_IN_TEXT = 'I agree that Getnera (Afra Ventures) may send me one verification code on WhatsApp for this demo.';
-const CODE_MINUTES = 10;
-const MAX_ATTEMPTS = 5;
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'];
 // Meta phone_number_id of +91 78269 97187 (AFRA Ventures): never a sender here.
 const FORBIDDEN_SENDER_IDS = ['1437780719414090'];
@@ -79,6 +79,15 @@ router.post('/send', sendLimit, async (req, res) => {
   const sentToday = await sys(() => OtpDemoSends.countDocuments({ day }));
   if (sentToday >= dailyCap()) return res.status(429).json({ error: 'Today’s demo codes are used up. Please try again tomorrow.', code: 'DEMO_DAILY_CAP' });
 
+  let slot;
+  try {
+    slot = await otpLimits.take({ phone: to, ip: req.ip, kind: 'demo' });
+  } catch (error) {
+    if (error instanceof otpLimits.OtpLimitError) return res.status(error.status).json({ error: error.message, code: error.code, ...error.extra });
+    throw error;
+  }
+  const CODE_MINUTES = slot.settings.expiry_minutes;
+
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   const phoneHash = keyed('phone', to);
   const utm = cleanUtm(req.body?.utm);
@@ -97,6 +106,7 @@ router.post('/send', sendLimit, async (req, res) => {
       opt_in_at: now,
     }));
   } catch (error) {
+    await slot.giveBack();
     if (error.code === 11000) return res.status(429).json({ error: 'This number already got its demo code today. Try again tomorrow.', code: 'ONE_PER_DAY' });
     console.error('[otp-demo] save failed:', error.message);
     return res.status(500).json({ error: 'Could not start the demo. Please try again.' });
@@ -110,7 +120,10 @@ router.post('/send', sendLimit, async (req, res) => {
     // The reason comes from Meta and never contains the code.
     console.error('[otp-demo] not sent:', error.message);
     // Meta refused (nothing went out): give the day's send back.
-    if (error.refused) await sys(() => OtpDemoSends.deleteOne({ id: row.id }));
+    if (error.refused) {
+      await sys(() => OtpDemoSends.deleteOne({ id: row.id }));
+      await slot.giveBack();
+    }
     return res.status(502).json({ error: 'The WhatsApp code could not be sent. Check the number has WhatsApp and try again.', code: 'SEND_FAILED' });
   }
 });
@@ -120,6 +133,13 @@ router.post('/verify', verifyLimit, async (req, res) => {
   const to = indiaNumber(req.body?.phone);
   const code = String(req.body?.code || '').replace(/\D/g, '');
   if (!to || code.length !== 6) return res.status(400).json({ error: 'Enter the 6-digit code from WhatsApp.' });
+  try {
+    await otpLimits.assertNotBlocked(to);
+  } catch (error) {
+    if (error instanceof otpLimits.OtpLimitError) return res.status(error.status).json({ error: error.message, code: error.code, ...error.extra });
+    throw error;
+  }
+  const MAX_ATTEMPTS = (await otpLimits.getSettings()).wrong_attempts;
   const phoneHash = keyed('phone', to);
   const row = await sys(() => OtpDemoSends.findOneAndUpdate(
     { phone_hash: phoneHash, day: whatsappOtp.indiaDay(), verified_at: null, attempts: { $lt: MAX_ATTEMPTS } },
@@ -129,10 +149,12 @@ router.post('/verify', verifyLimit, async (req, res) => {
   if (!row) return res.status(400).json({ error: 'No active code for this number. Request a new one tomorrow.', code: 'NO_CODE' });
   if (new Date(row.expires_at) < new Date()) return res.status(400).json({ error: 'This code has expired.', code: 'EXPIRED' });
   if (!sameHash(row.code_hash, keyed('code', `${phoneHash}:${code}`))) {
+    await otpLimits.recordWrong(to);
     const left = MAX_ATTEMPTS - row.attempts;
     return res.status(400).json({ error: left > 0 ? `Wrong code. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Wrong code. No tries left.', code: 'WRONG_CODE' });
   }
   await sys(() => OtpDemoSends.updateOne({ id: row.id }, { $set: { verified_at: new Date() } }));
+  await otpLimits.clearWrong(to);
   return res.json({ ok: true, verified: true });
 });
 

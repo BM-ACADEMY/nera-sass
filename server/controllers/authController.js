@@ -105,7 +105,7 @@ async function afterPassword(user, req) {
     }
     if (defaultMethod === 'whatsapp') {
       try {
-        out.whatsapp = await whatsappOtp.sendCode(user, 'login');
+        out.whatsapp = await whatsappOtp.sendCode(user, 'login', { ip: req.ip });
       } catch (error) {
         out.whatsapp_error = error instanceof whatsappOtp.WhatsappOtpError ? error.message : 'The WhatsApp code could not be sent. Try again or use another method.';
         if (!(error instanceof whatsappOtp.WhatsappOtpError)) console.error('[account] WhatsApp sign-in code not sent:', error.message);
@@ -286,7 +286,7 @@ exports.sendMfaWhatsapp = async (req, res) => {
     const { user, tokenExp } = await resolveIdentity(req.body?.mfa_token, { purpose: 'mfa' });
     if (!mfa.methodsOf(user).includes('whatsapp')) return res.status(400).json({ error: 'WhatsApp codes are not turned on for this account' });
     status = async () => ({ ...(await whatsappOtp.loginStatus(user.id)), step_expires_in: Math.max(0, tokenExp - Math.floor(Date.now() / 1000)) });
-    const sent = await whatsappOtp.sendCode(user, 'login');
+    const sent = await whatsappOtp.sendCode(user, 'login', { ip: req.ip });
     return res.json({ ...sent, whatsapp_status: await status() });
   } catch (error) {
     if (status && error instanceof whatsappOtp.WhatsappOtpError) {
@@ -310,7 +310,7 @@ exports.sendReauthCode = async (req, res) => {
     const user = await sys(() => Users.findOne({ id: req.user.id }, { _id: 0 }).lean());
     if (!user) throw new AuthError(401, 'Not signed in');
     if (!mfa.methodsOf(user).includes(req.params.channel)) return res.status(400).json({ error: channel.off });
-    return res.json(await channel.otp.sendCode(user, 'reauth'));
+    return res.json(await channel.otp.sendCode(user, 'reauth', { ip: req.ip }));
   } catch (error) {
     if (!(error instanceof channel.ErrorClass) && !(error instanceof AuthError)) {
       console.error('[account] Confirmation code not sent:', error.message);
@@ -613,7 +613,7 @@ exports.startWhatsappSetup = async (req, res) => {
     await sys(() => Users.updateOne({ id: user.id, mfa_whatsapp_enabled: { $ne: true } }, { $set: { mfa_whatsapp_pending_number: number } }));
     const fresh = await sys(() => Users.findOne({ id: user.id }, { _id: 0 }).lean());
     try {
-      const sentCode = await whatsappOtp.sendCode(fresh, 'setup');
+      const sentCode = await whatsappOtp.sendCode(fresh, 'setup', { ip: req.ip });
       if (viaSession && req.authSession) await sys(() => Users.updateOne({ id: user.id }, { $set: setupOwner('whatsapp', req) }));
       return res.json(sentCode);
     } catch (error) {

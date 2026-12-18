@@ -12,6 +12,7 @@ let sent = [];
 let failNext = null;
 
 test.before(async () => {
+  Object.assign(process.env, require('./otpLimitsRelaxed')); // #651 limits are tested in otp-limits.test.js
   process.env.NERA_NO_AUTOSTART = 'true';
   process.env.JOBS_ENABLED = 'false';
   process.env.AUTH_RATE_LIMIT = 'off';
