@@ -11,8 +11,10 @@
  * one conditional update before sending, so an event goes out at most once per
  * channel. Never throws: a failure is logged and recorded, nothing else.
  *
- *   SUPPORT_WA_TENANT_ID      workspace whose connected number sends (Getnera's own);
- *                             empty: no WhatsApp
+ * WhatsApp goes out from the platform number (admin panel "WhatsApp Chat",
+ * platformInbox.js) and shows up in that chat.
+ *
+ *   SUPPORT_WA_TENANT_ID      optional: send from this workspace's number instead
  *   SUPPORT_WA_TPL_RAISED     default support_ticket_raised
  *   SUPPORT_WA_TPL_RESOLVED   default support_ticket_resolved
  *   SUPPORT_WA_TPL_LANG       default en
@@ -27,6 +29,7 @@ const { postTemplate } = require('./messagingApiSend');
 const { param } = require('./alertWhatsapp');
 const { brandSenderForClientId } = require('./tenantSender');
 const { notifyStaff } = require('./realtime');
+const platformInbox = require('./platformInbox');
 const sendPolicy = require('./sendPolicy');
 const notify = require('./notify');
 
@@ -67,11 +70,23 @@ async function sendEmail(ticket, event, people, extra) {
 
 async function sendWhatsapp(ticket, event, people, tenant) {
   const senderTenantId = Number(env('SUPPORT_WA_TENANT_ID'));
-  if (!senderTenantId) return skipped('WhatsApp is not set up (SUPPORT_WA_TENANT_ID)');
+  if (!senderTenantId && !(platformInbox.platformPhoneId() && platformInbox.platformToken())) {
+    return skipped('WhatsApp is not set up (no platform number)');
+  }
   if (tenant?.support_whatsapp === false) return skipped('The customer switched off support updates on WhatsApp');
   const person = people.find((p) => toE164(p.phone));
   if (!person) return skipped('No phone number');
   const to = toE164(person.phone);
+  const firstName = param(String(person.name || '').trim().split(/\s+/)[0] || 'there', 60);
+  const language = env('SUPPORT_WA_TPL_LANG', 'en');
+
+  if (!senderTenantId) {
+    const { message } = await platformInbox.startConversation({
+      phone: to, name: person.name, templateName: TEMPLATES[event](), language,
+      values: { body: { 1: firstName, 2: ticket.ticket_no }, buttons: { 0: ticket.ticket_no } },
+    });
+    return sent(message.wa_message_id);
+  }
 
   return runAsTenant(senderTenantId, async () => {
     const brand = await Clients.findOne({ phone_number_id: { $nin: [null, ''] }, whatsapp_status: 'verified' }, { _id: 0, id: 1 }).sort({ id: 1 }).lean();
@@ -79,10 +94,9 @@ async function sendWhatsapp(ticket, event, people, tenant) {
     if (!sender) throw new Error('the support workspace has no verified WhatsApp number');
     const policy = await sendPolicy.checkSend({ lead: { phone: to }, kind: 'utility', messageType: 'template', phoneNumberId: sender.phoneNumberId });
     if (!policy.ok) return skipped(policy.message);
-    const firstName = String(person.name || '').trim().split(/\s+/)[0] || 'there';
     const text = (value) => ({ type: 'text', text: value });
-    return sent(await postTemplate(sender, to, { name: TEMPLATES[event](), language: env('SUPPORT_WA_TPL_LANG', 'en') }, [
-      { type: 'body', parameters: [text(param(firstName, 60)), text(ticket.ticket_no)] },
+    return sent(await postTemplate(sender, to, { name: TEMPLATES[event](), language }, [
+      { type: 'body', parameters: [text(firstName), text(ticket.ticket_no)] },
       { type: 'button', sub_type: 'url', index: '0', parameters: [text(ticket.ticket_no)] },
     ]));
   });

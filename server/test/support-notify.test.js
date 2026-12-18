@@ -197,6 +197,42 @@ test('phone: the creator\'s, else the owner\'s; none, no workspace set or switch
   await skippedWith(/No phone/);
 });
 
+test('no support workspace set: the platform number sends, and the chat shows it', async () => {
+  process.env.SUPPORT_WA_TENANT_ID = '';
+  Object.assign(process.env, { PLATFORM_WA_PHONE_NUMBER_ID: 'PN-PLATFORM', PLATFORM_WA_ACCESS_TOKEN: 'platform-token', PLATFORM_WA_BUSINESS_ACCOUNT_ID: 'WABA-P' });
+  try {
+    const template = (name, status) => ({
+      waba_id: 'WABA-P', name, language: 'en', status, category: 'UTILITY',
+      components: [
+        { type: 'BODY', text: 'Hi {{1}}, your support ticket #{{2}}.' },
+        { type: 'BUTTONS', buttons: [{ type: 'URL', text: 'View ticket', url: 'https://app.nera.test/support/tickets/{{1}}' }] },
+      ],
+    });
+    await runAsSystem(() => models.MetaWhatsappTemplates.create([template('support_ticket_raised', 'APPROVED'), template('support_ticket_resolved', 'PAUSED')]), 'test');
+    const ticket = await create();
+    const wa = (await settled(ticket.id, 2)).find((r) => r.channel === 'whatsapp');
+    assert.deepStrictEqual([wa.status, wa.messageId], ['sent', 'wamid.1']);
+    assert.match(sends[0].url, /\/PN-PLATFORM\/messages$/);
+    assert.strictEqual(sends[0].token, 'Bearer platform-token');
+    assert.deepStrictEqual([sends[0].body.to, sends[0].body.template], ['919876543210', {
+      name: 'support_ticket_raised', language: { code: 'en' },
+      components: [
+        { type: 'body', parameters: [{ type: 'text', text: 'Asha' }, { type: 'text', text: ticket.ticket_no }] },
+        { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: ticket.ticket_no }] },
+      ],
+    }]);
+    const [message] = await runAsSystem(() => models.PlatformWaMessages.find({}).lean(), 'test');
+    assert.ok(message.text.includes(ticket.ticket_no));
+
+    await setStatus(ticket.id, 'resolved'); // its template is not approved: recorded, nothing sent
+    const failed = (await settled(ticket.id, 4)).find((r) => r.event === 'resolved' && r.channel === 'whatsapp');
+    assert.strictEqual(failed.status, 'failed');
+    assert.strictEqual(sends.length, 1);
+  } finally {
+    for (const key of ['PLATFORM_WA_PHONE_NUMBER_ID', 'PLATFORM_WA_ACCESS_TOKEN', 'PLATFORM_WA_BUSINESS_ACCOUNT_ID']) delete process.env[key];
+  }
+});
+
 test('numbers become E.164 digits', () => {
   for (const [input, out] of [['98765 43210', '919876543210'], ['09876543210', '919876543210'], ['+91-98765-43210', '919876543210'], ['0091 9876543210', '919876543210'], ['12345', null], ['', null], [null, null]]) {
     assert.strictEqual(supportNotify.toE164(input), out, String(input));
