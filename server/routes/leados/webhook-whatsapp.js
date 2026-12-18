@@ -383,6 +383,10 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
             const described = describeInbound(msg);
             let text = described.text;
             let msgType = described.msgType;
+            if (fromPlatform && msg.type === 'unsupported') {
+              const sentText = await platformInbox.sentTemplateText({ to: value.metadata?.display_phone_number, at: Number(msg.timestamp) * 1000 || Date.now() });
+              if (sentText) { text = sentText; msgType = 'text'; }
+            }
             const mediaUrl = described.mediaId ? `https://graph.facebook.com/v18.0/${described.mediaId}` : null;
             if (!['text', 'image', 'audio', 'video', 'document', 'button', 'interactive'].includes(msg.type)) {
               console.log(`[Webhook] Message type: ${msg.type}`);

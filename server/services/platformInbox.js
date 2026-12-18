@@ -498,6 +498,29 @@ async function isPlatformNumber(phone) {
   return Boolean(platformDigits.value) && digits(phone) === platformDigits.value;
 }
 
+/**
+ * Meta delivers a template from one business number to another as
+ * "unsupported", without its text. This finds the text we sent: the template to
+ * that number made closest to `at`, within 10 minutes. Null when there is none.
+ */
+async function sentTemplateText({ to, at }) {
+  const when = new Date(at).getTime();
+  const span = 10 * 60 * 1000;
+  return runAsSystem(async () => {
+    const contact = await PlatformWaContacts.findOne({ wa_id: digits(to) }, { _id: 0, id: 1 }).lean();
+    if (!contact) return null;
+    const rows = await PlatformWaMessages.find(
+      { contact_id: contact.id, direction: 'outbound', type: 'template', status: { $ne: 'failed' }, created_at: { $gte: new Date(when - span), $lte: new Date(when + span) } },
+      { _id: 0, text: 1, template_name: 1, created_at: 1 },
+    ).lean();
+    const row = rows.sort((a, b) => Math.abs(a.created_at - when) - Math.abs(b.created_at - when))[0];
+    if (!row?.text) return null;
+    const ticketNo = /^support_ticket/.test(row.template_name || '') && row.text.match(/#([A-Z]+-\d+)/)?.[1];
+    const app = String(process.env.NERA_APP_URL || '').replace(/\/+$/, '');
+    return ticketNo && app ? `${row.text}\n\nView ticket: ${app}/support/tickets/${ticketNo}` : row.text;
+  }, 'platform-sent-text');
+}
+
 const VARIABLE = /\{\{\s*([a-z0-9_]+)\s*\}\}/gi;
 const MEDIA_HEADERS = ['IMAGE', 'VIDEO', 'DOCUMENT'];
 // Meta's sample template: it can only be sent from Meta's public test numbers
@@ -727,4 +750,5 @@ module.exports = {
   mediaKind,
   platformWabaId,
   isPlatformNumber,
+  sentTemplateText,
 };

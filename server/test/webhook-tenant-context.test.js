@@ -195,6 +195,21 @@ test('P0 Webhook Tenant Context & Isolation Suite', async (t) => {
       assert.deepStrictEqual([chat.name, chat.ai_paused], ['Getnera Support', true]);
       assert.ok(await runAsTenant(tenant1Id, () => Messages.exists({ wa_msg_id: 'wamid.ticket' })));
       assert.ok(!tenant1Lead.ai_paused, 'a customer chat is untouched');
+
+      // Meta sends such a template as "unsupported": the chat shows the text we sent.
+      process.env.NERA_APP_URL = 'https://app.nera.test';
+      const sentAt = 1700000000 * 1000;
+      const contact = await runAsSystem(() => models.PlatformWaContacts.create({ wa_id: '919876543210' }));
+      await runAsSystem(() => models.PlatformWaMessages.create([['#GN-1 has been received', 0], ['#GN-1 has been resolved', 120]].map(([text, after]) => (
+        { contact_id: contact.id, direction: 'outbound', type: 'template', template_name: 'support_ticket_raised', status: 'sent', text, created_at: new Date(sentAt + after * 1000) }))));
+      const contentOf = async (id, timestamp) => {
+        value.messages[0] = { from: '918000011111', id, timestamp: String(timestamp), type: 'unsupported', errors: [{ code: 131051 }] };
+        await signedWebhook(update);
+        return (await runAsTenant(tenant1Id, () => Messages.findOne({ wa_msg_id: id }).lean())).content;
+      };
+      assert.strictEqual(await contentOf('wamid.u1', 1700000002), '#GN-1 has been received\n\nView ticket: https://app.nera.test/support/tickets/GN-1');
+      assert.match(await contentOf('wamid.u2', 1700000121), /^#GN-1 has been resolved/);
+      assert.match(await contentOf('wamid.u3', 1700090000), /^WhatsApp does not pass/);
     } finally {
       delete process.env.PLATFORM_WA_PHONE_NUMBER_ID;
     }
