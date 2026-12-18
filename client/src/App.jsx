@@ -119,7 +119,8 @@ function WorkspaceTypeGuard({ apiOnly, user, children }) {
   return children;
 }
 
-// Pages that keep their own colours and layout (components/layout/panel.css).
+// WhatsApp Chat, Number and Templates keep their own colours and layout
+// (components/layout/panel.css) and do not show the support chat.
 const OWN_LOOK = ['/inbox', '/whatsapp', '/templates'];
 
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
@@ -135,6 +136,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
     document.documentElement.dataset.panel = 'teal';
     return () => { delete document.documentElement.dataset.panel; };
   }, [ownLook]);
+  const supportChat = workspace?.support_chat_enabled && !ownLook;
   const openChat = useCallback(() => setChatOpen(true), []);
   useEffect(() => {
     let active = true;
@@ -186,7 +188,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
           {/* Room below the last row, so the chat button covers nothing. */}
-          <div className={`min-h-0 flex-1 overflow-y-auto bg-background ${workspace.support_chat_enabled && pathname !== '/inbox' ? 'pb-16' : ''}`}>
+          <div className={`min-h-0 flex-1 overflow-y-auto bg-background ${supportChat ? 'pb-16' : ''}`}>
             <WorkspaceTypeGuard apiOnly={apiOnly} user={user}>
             <div key={pathname.split('/')[1]} className={ownLook ? 'h-full' : 'page-enter'}>
             <Routes>
@@ -231,7 +233,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
         </SidebarInset>
         </NoticesProvider>
       </SidebarProvider>
-      {workspace.support_chat_enabled && <SupportChat open={chatOpen} onOpenChange={setChatOpen} />}
+      {supportChat && <SupportChat open={chatOpen} onOpenChange={setChatOpen} />}
       </SupportChatContext.Provider>
       </ApiOnlyContext.Provider>
     </>

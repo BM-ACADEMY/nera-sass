@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { FiCheckCircle, FiMessageCircle, FiPlus, FiSend, FiThumbsDown, FiThumbsUp, FiUsers, FiX } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import { chatRows } from './supportPolicy.js';
@@ -149,13 +149,12 @@ function ChatPanel({ onClose }) {
   );
 }
 
-/** The floating chat button and its panel, on every page of the signed-in app. */
+/** The floating chat button and its panel. App.jsx leaves it out on the WhatsApp Chat, Number and Templates pages. */
 export default function SupportChat({ open, onOpenChange }) {
-  const overComposer = useLocation().pathname === '/inbox'; // stay above WhatsApp Chat's Send button and 24-hour notice
   if (open) return <ChatPanel onClose={() => onOpenChange(false)} />;
   return (
     <button type="button" aria-label="Open support chat" title="Support chat" onClick={() => onOpenChange(true)}
-      className={cn('fixed right-4 z-40 flex size-13 cursor-pointer items-center justify-center rounded-full bg-[#086561] text-white shadow-lg transition-colors hover:bg-[#064b4d] focus-visible:ring-4 focus-visible:ring-teal-300 focus-visible:outline-none', overComposer ? 'bottom-40' : 'bottom-4')}>
+      className="fixed right-4 bottom-4 z-40 flex size-13 cursor-pointer items-center justify-center rounded-full bg-[#086561] text-white shadow-lg transition-colors hover:bg-[#064b4d] focus-visible:ring-4 focus-visible:ring-teal-300 focus-visible:outline-none">
       <FiMessageCircle className="size-6" />
     </button>
   );
