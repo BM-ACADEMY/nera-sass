@@ -3,7 +3,9 @@ import { FiRefreshCw, FiExternalLink, FiDownload } from 'react-icons/fi';
 import axiosClient from '../api/axiosClient';
 import { formatMoney, csvReport } from '../api/usageReport';
 import UsageChart, { Toggle, color, number } from './UsageChart';
-import StatTile from './StatTile';
+import { CardsSkeleton, ErrorCard, Figures, PageHeader } from './layout/PageKit';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
@@ -125,34 +127,29 @@ export default function OpenRouterUsage() {
     cost: sum.cost+r.cost, sent: sum.sent+r.sent, tokens: sum.tokens+r.tokens, unknown: sum.unknown+r.unknown,
   }), {cost:0,sent:0,tokens:0,unknown:0});
   const lowKey = u?.remaining != null && u.remaining <= (u.limit || 0) * 0.1;
-  return <section className="flex flex-col gap-5">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <div className="flex items-center gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">OpenRouter status</h2>
-          {u && <span className={'rounded-full px-2.5 py-1 text-xs font-medium ' + (!error && u.status === 'connected' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-900')}>{error ? 'Stale data' : status[u.status]}</span>}
-          <a href="https://openrouter.ai/workspaces/default/activity" target="_blank" rel="noreferrer" aria-label="Open OpenRouter activity" className="text-muted-foreground hover:text-primary"><FiExternalLink /></a>
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">All workloads · Auto-refresh every minute{data && ' · Updated ' + date(data.now,true) + ' IST'}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {data?.inrPerUsd && <Toggle options={{INR:'₹ INR',USD:'$ USD'}} label="Currency" value={choice} change={setChoice}/>}
-        <Button variant="outline" disabled={loading} onClick={() => setRefresh(n=>n+1)} aria-label="Refresh usage" title="Refresh usage"><FiRefreshCw className={loading ? 'animate-spin' : ''}/></Button>
-        <Button disabled={!data} onClick={() => exportFile(data,days,currency)}><FiDownload/> Export CSV</Button>
-      </div>
-    </div>
-    {error && <p role="alert" className="text-destructive">{error} {data && 'Showing the last successful update.'}</p>}
-    {loading && !data && <div role="status" className="rounded-xl border p-8 text-center text-muted-foreground">Loading usage…</div>}
+  return <>
+    <PageHeader title="OpenRouter" text={`Balance and spend of every AI call. Refreshes every minute${data ? `, last at ${date(data.now, true)} IST` : ''}.`}
+      badge={<>
+        {u && <span className={'rounded-full px-2.5 py-1 text-xs font-medium ' + (!error && u.status === 'connected' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-900')}>{error ? 'Not up to date' : status[u.status]}</span>}
+        <a href="https://openrouter.ai/workspaces/default/activity" target="_blank" rel="noreferrer" aria-label="Open OpenRouter activity" className="text-muted-foreground hover:text-primary"><FiExternalLink /></a>
+      </>}>
+      {data?.inrPerUsd && <Toggle options={{INR:'₹ INR',USD:'$ USD'}} label="Currency" value={choice} change={setChoice}/>}
+      <Button variant="outline" disabled={loading} onClick={() => setRefresh(n=>n+1)} aria-label="Refresh usage" title="Refresh usage"><FiRefreshCw className={loading ? 'animate-spin' : ''}/></Button>
+      <Button disabled={!data} onClick={() => exportFile(data,days,currency)}><FiDownload/> Export CSV</Button>
+    </PageHeader>
+    {error && (data ? <p role="alert" className="text-sm text-destructive">{error} Showing the last successful update.</p>
+      : !loading && <ErrorCard title="Could not load the usage" error={error} onRetry={() => setRefresh(n => n + 1)} />)}
+    {loading && !data && <><CardsSkeleton height="h-24" /><Skeleton className="h-96 rounded-2xl" /></>}
     {data && <>
       {u.balance != null && u.balance <= u.threshold && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Low account balance. {money(u.balance)} remaining.</p>}
       {lowKey && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">API key budget is low. {money(u.remaining)} remaining.</p>}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-        <StatTile label="Account balance" value={u.balance == null ? 'Unavailable' : money(u.balance)} valueClassName="text-emerald-700" />
-        <StatTile label={u.remaining != null ? 'Key budget left' : 'Lifetime spend'} value={money(u.remaining ?? u.lifetime)} valueClassName="text-indigo-600"/>
-        <StatTile label="Today" value={money(u.today)} />
-        <StatTile label="This week" value={money(u.week)} />
-        <StatTile label="This month" value={money(u.month)} />
-      </div>
+      <Figures className="sm:grid-cols-3 xl:grid-cols-5 sm:max-xl:[&>:last-child]:col-span-2" rows={[
+        { label: 'Account balance', value: u.balance == null ? 'Unavailable' : money(u.balance) },
+        { label: u.remaining != null ? 'Key budget left' : 'Lifetime spend', value: money(u.remaining ?? u.lifetime) },
+        { label: 'Today', value: money(u.today) },
+        { label: 'This week', value: money(u.week) },
+        { label: 'This month', value: money(u.month) },
+      ]} />
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
         {u.remaining != null && <span>Lifetime spend <b className="text-foreground">{money(u.lifetime)}</b></span>}
         {u.limit != null && <span>Key limit <b className="text-foreground">{money(u.limit)}</b></span>}
@@ -162,13 +159,14 @@ export default function OpenRouterUsage() {
       </div>
       <Card className="gap-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-semibold">Getnera AI replies</h2>
+          <div><h2 className="font-semibold text-slate-900">Getnera AI replies</h2>
             <p className="text-xs text-muted-foreground">{date(data.from)} – {date(data.now)} IST · Sent AI Brain replies only</p></div>
-          <select aria-label="Reply reporting period" className="rounded-lg border border-slate-200 bg-background px-3 py-2 text-sm" value={days} onChange={e => {setData(null);setDays(Number(e.target.value));}}>
-            {[1,7,30,90].map(n => <option key={n} value={n}>{n===1 ? 'Today' : 'Last '+n+' days'}</option>)}
-          </select>
+          <Select value={String(days)} onValueChange={(v) => { setData(null); setDays(Number(v)); }}>
+            <SelectTrigger className="w-36" aria-label="Reply reporting period"><SelectValue /></SelectTrigger>
+            <SelectContent>{[1,7,30,90].map(n => <SelectItem key={n} value={String(n)}>{n===1 ? 'Today' : 'Last '+n+' days'}</SelectItem>)}</SelectContent>
+          </Select>
         </div>
-        <div className="grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 border-y border-border py-4 sm:grid-cols-4">
           {[['Sent replies',number(total.sent)],['Tokens',number(total.tokens)],['Est. spend',total.unknown ? 'Incomplete' : money(total.cost)],['Est. per reply',total.unknown || !total.sent ? '—' : money(total.cost/total.sent)]].map(([label,value]) =>
             <div key={label}><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-xl font-semibold tabular-nums">{value}</div></div>)}
         </div>
@@ -178,5 +176,5 @@ export default function OpenRouterUsage() {
       {!!data.models.length && <Breakdown data={data} money={money}/>}
       <AssistantUsage rows={data.assistant || []} money={money}/>
     </>}
-  </section>;
+  </>;
 }

@@ -9,9 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { Empty, ErrorCard, PageHeader, TableSkeleton } from '../layout/PageKit';
 import SupportCharts, { RangeSelect } from './SupportCharts';
 import { CHANNELS, STATUSES, StatusDot, TYPES, daysAgo, errorText } from './supportFormat';
 
@@ -111,12 +111,12 @@ const SupportTicketsView = ({ onOpen }) => {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <>
       {/* "New Ticket" for staff comes in a later phase. */}
-      <h2 className="text-xl font-semibold tracking-tight">Active Tickets</h2>
+      <PageHeader title="Support tickets" text="Customer requests from email and the support chatbot." />
 
       <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); change({ search: draft.search.trim(), range: draft.range }); }}>
-        <div className="relative min-w-60 flex-1">
+        <div className="relative min-w-0 flex-1 basis-full sm:basis-60">
           <FiSearch className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
           <Input value={draft.search} onChange={(e) => setDraft({ ...draft, search: e.target.value })} placeholder="Search ticket ID, subject or customer" aria-label="Search tickets" className="pl-9" />
         </div>
@@ -138,21 +138,39 @@ const SupportTicketsView = ({ onOpen }) => {
       </div>
 
       <Card className="gap-0 overflow-hidden py-0">
-        {error && <div role="alert" className="flex flex-wrap items-center gap-3 border-b bg-red-50 px-5 py-3 text-sm text-red-700">{error}<Button size="sm" variant="outline" onClick={load}>Try again</Button></div>}
-        {!data && loading && <div className="flex flex-col gap-2 p-5">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-9 rounded-md" />)}</div>}
-        {data && (
-          <Table className={loading ? 'opacity-60' : undefined}>
+        {error && !data && <ErrorCard title="Could not load the tickets" error={error} onRetry={load} className="rounded-none border-0" />}
+        {error && data && <div role="alert" className="flex flex-wrap items-center gap-3 border-b bg-red-50 px-5 py-3 text-sm text-red-700">{error}<Button size="sm" variant="outline" onClick={load}>Try again</Button></div>}
+        {!data && loading && <TableSkeleton />}
+        {data && !tickets.length && <Empty icon={FiSearch} title="No tickets match these filters" text="Try another period, status or search." />}
+        {tickets.length > 0 && (
+          <ul className={cn('divide-y divide-border md:hidden', loading && 'opacity-60')}>
+            {tickets.map((t) => (
+              <li key={t.id}>
+                <button type="button" onClick={() => onOpen(t.id)} className="flex w-full cursor-pointer flex-col gap-1.5 px-5 py-4 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted">
+                  <span className="flex w-full items-center justify-between gap-3 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-blue-700">{t.starred && <FiStar aria-label="Starred" className="size-3.5 fill-amber-400 text-amber-500" />}{t.ticket_no}</span>
+                    {daysAgo(t.last_activity_at)}
+                  </span>
+                  <span className="text-sm font-medium break-words text-slate-900">{t.subject}</span>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground"><StatusDot status={t.status} />{t.customer || 'Unknown customer'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {tickets.length > 0 && (
+          <Table className={cn('max-md:hidden', loading && 'opacity-60')}>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10">
-                  <input type="checkbox" className="size-4 cursor-pointer accent-blue-600" aria-label="Select all unresolved tickets on this page" checked={allSelected} disabled={!selectable.length || busy} onChange={() => setSelected(allSelected ? [] : selectable)} />
+                  <input type="checkbox" className="size-4 cursor-pointer accent-teal-700" aria-label="Select all unresolved tickets on this page" checked={allSelected} disabled={!selectable.length || busy} onChange={() => setSelected(allSelected ? [] : selectable)} />
                 </TableHead>
                 {COLUMNS.map(([key, label]) => {
                   const active = query.sort === key;
                   const Arrow = query.order === 'asc' ? FiArrowUp : FiArrowDown;
                   return (
                     <TableHead key={key} aria-sort={active ? `${query.order}ending` : 'none'}>
-                      <button type="button" onClick={() => sortBy(key)} className="inline-flex cursor-pointer items-center gap-1 uppercase hover:text-foreground">{label}<Arrow className={cn('size-3', !active && 'opacity-0')} /></button>
+                      <button type="button" onClick={() => sortBy(key)} className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground">{label}<Arrow className={cn('size-3', !active && 'opacity-0')} /></button>
                     </TableHead>
                   );
                 })}
@@ -162,7 +180,7 @@ const SupportTicketsView = ({ onOpen }) => {
               {tickets.map((t) => (
                 <TableRow key={t.id} className="cursor-pointer" onClick={() => onOpen(t.id)}>
                   <TableCell onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" className="size-4 cursor-pointer accent-blue-600 disabled:cursor-default" aria-label={`Select ${t.ticket_no}`} checked={selected.includes(t.id)} disabled={busy || !selectable.includes(t.id)}
+                    <input type="checkbox" className="size-4 cursor-pointer accent-teal-700 disabled:cursor-default" aria-label={`Select ${t.ticket_no}`} checked={selected.includes(t.id)} disabled={busy || !selectable.includes(t.id)}
                       onChange={() => setSelected(selected.includes(t.id) ? selected.filter((id) => id !== t.id) : [...selected, t.id])} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
@@ -181,13 +199,12 @@ const SupportTicketsView = ({ onOpen }) => {
                   <TableCell><Badge variant={CHANNELS[t.channel]?.badge || 'muted'}>{CHANNELS[t.channel]?.label || t.channel}</Badge></TableCell>
                 </TableRow>
               ))}
-              {!tickets.length && <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">No tickets match these filters.</TableCell></TableRow>}
             </TableBody>
           </Table>
         )}
-        {data && (
+        {tickets.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-sm text-muted-foreground">
-            <span>Showing {tickets.length} items</span>
+            <span>Showing {tickets.length} of {plural(total)}</span>
             <nav aria-label="Pages" className="flex flex-wrap items-center gap-1">
               <Button size="sm" variant="ghost" disabled={query.page <= 1} onClick={() => change({ page: 1 })}>First page</Button>
               {pageNumbers(query.page, pages).map((n) => (
@@ -195,13 +212,12 @@ const SupportTicketsView = ({ onOpen }) => {
               ))}
               <Button size="sm" variant="ghost" disabled={query.page >= pages} onClick={() => change({ page: pages })}>Last page</Button>
             </nav>
-            <span>Total: {total} items</span>
           </div>
         )}
       </Card>
 
       <SupportCharts />
-    </div>
+    </>
   );
 };
 

@@ -42,7 +42,7 @@ const ReplyRate = ({ data }) => {
         {data.reply_time.map((row) => (
           <div key={row.bucket} tabIndex={0} aria-label={`${BUCKETS[row.bucket]}: ${row.percent}%, ${row.count} tickets`} className="group relative grid grid-cols-[6.5rem_1fr_3rem] items-center gap-3 text-sm">
             <span className="text-muted-foreground">{BUCKETS[row.bucket]}</span>
-            <span className="h-5 border-l border-slate-300"><span className="block h-full rounded-r bg-[#3b82f6]" style={{ width: `${row.percent}%` }} /></span>
+            <span className="h-5 border-l border-slate-300"><span className="block h-full rounded-r bg-teal-600 bar-grow" style={{ width: `${row.percent}%` }} /></span>
             <span className="text-right font-medium tabular-nums">{row.percent}%</span>
             <span className="pointer-events-none absolute -top-7 left-28 z-10 hidden rounded-md bg-slate-900 px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block group-focus:block">{row.count} of {data.replied} answered tickets</span>
           </div>
@@ -100,7 +100,7 @@ const BotStats = ({ data: { bot } }) => {
     <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
       {stats.map(([label, value]) => (
         <div key={label} className="flex flex-col-reverse justify-end gap-0.5">
-          <dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-2xl font-bold">{value}</dd>
+          <dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
@@ -125,8 +125,8 @@ const ChartCard = ({ title, chart: Chart, className = '' }) => {
 
 const SupportCharts = () => (
   <div className="grid gap-5 lg:grid-cols-2">
-    <ChartCard title="Ticket reply rate" chart={ReplyRate} />
-    <ChartCard title="Tickets Channels" chart={ChannelPie} />
+    <ChartCard title="Time to first reply" chart={ReplyRate} />
+    <ChartCard title="Tickets by channel" chart={ChannelPie} />
     <ChartCard title="Support chatbot" chart={BotStats} className="lg:col-span-2" />
   </div>
 );

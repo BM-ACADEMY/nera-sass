@@ -1,21 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  FiUserPlus, FiMoreHorizontal, FiSearch, FiShield, FiSlash, FiCheckCircle, FiLogOut, FiKey,
-  FiRefreshCw, FiX, FiMail, FiClock, FiUsers, FiBriefcase, FiAlertTriangle,
+  FiUserPlus, FiMoreHorizontal, FiShield, FiSlash, FiCheckCircle, FiLogOut, FiKey,
+  FiRefreshCw, FiX, FiMail, FiClock, FiAlertTriangle,
 } from 'react-icons/fi';
 import axiosClient from '../../api/axiosClient';
 import { useLiveRefresh } from '../../api/realtime';
 import DataTable from '../DataTable';
 import UserAvatar from '../UserAvatar';
-import StatTile from '../StatTile';
+import { ErrorCard, Figures, PageHeader, Panel, SearchBox, Segmented } from '../layout/PageKit';
 import ConfirmDialog from '../ConfirmDialog';
 import InviteStaffDialog, { deliveryNotice } from './InviteStaffDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { userType } from '../../utils/roles';
 import { relativeTime, shortDate, fullDateTime } from '../../utils/time';
@@ -81,6 +79,7 @@ const UsersPage = ({ currentUser, permissions = {}, onChanged }) => {
   const [invitations, setInvitations] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [confirm, setConfirm] = useState(null);
 
@@ -91,8 +90,9 @@ const UsersPage = ({ currentUser, permissions = {}, onChanged }) => {
       setStaff(staffRes.data?.staff || []);
       setInvitations(staffRes.data?.invitations || []);
       setCustomers((usersRes.data?.users || []).filter((u) => !u.is_platform_staff && u.tenant_id != null));
+      setError('');
     } catch (err) {
-      toast.error(apiError(err, 'Failed to load users'));
+      setError(apiError(err, 'Check your connection and try again.'));
     } finally {
       setLoading(false);
     }
@@ -134,7 +134,7 @@ const UsersPage = ({ currentUser, permissions = {}, onChanged }) => {
   // ── Team ──
   const staffActions = (user) => {
     const isYou = Number(user.id) === Number(currentUser?.id);
-    if (!canManageTeam || isYou) return <span className="text-xs text-muted-foreground">{isYou ? '—' : ''}</span>;
+    if (!canManageTeam || isYou) return <span className="text-xs text-muted-foreground max-md:hidden">{isYou ? '—' : ''}</span>;
     const name = user.name || user.email;
     const toAdmin = user.staff_role !== 'founder';
     return (
@@ -240,7 +240,7 @@ const UsersPage = ({ currentUser, permissions = {}, onChanged }) => {
     {
       key: 'actions', title: '', className: 'text-right',
       render: (i) => canManageTeam && (
-        <div className="flex justify-end gap-2">
+        <div className="flex gap-2 md:justify-end">
           <Button size="sm" variant="outline" className="h-8" onClick={() => resendInvite(i)}>
             <FiRefreshCw /> Resend
           </Button>
@@ -323,109 +323,50 @@ const UsersPage = ({ currentUser, permissions = {}, onChanged }) => {
     { key: 'actions', title: '', className: 'text-right', render: customerActions },
   ];
 
-  const tabs = [
-    ['team', 'Team', staff.length, FiUsers],
-    ['customers', 'Customers', customers.length, FiBriefcase],
-  ];
+  const first = loading && !staff.length;
+  const header = (
+    <PageHeader title="Users & team" text="People who use this admin panel, and every customer login.">
+      {canManageTeam && <Button onClick={() => setInviteOpen(true)}><FiUserPlus /> Invite team member</Button>}
+    </PageHeader>
+  );
+  if (error && !staff.length) return <>{header}<ErrorCard title="Could not load the users" error={error} onRetry={() => load()} /></>;
+
+  const list = (title, text, table) => (
+    <Panel title={title} text={text}>
+      <div className="mt-4 overflow-hidden rounded-b-2xl border-t border-border">{table}</div>
+    </Panel>
+  );
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatTile label="Team members" value={activeStaff} valueClassName="text-indigo-600" />
-        <StatTile label="Pending invites" value={invitations.length} valueClassName="text-amber-600" />
-        <StatTile label="Customers" value={customers.length} valueClassName="text-green-600" />
-        <StatTile label="2-step off" value={withoutMfa} valueClassName={withoutMfa ? 'text-red-600' : 'text-green-600'} />
-      </div>
+    <>
+      {header}
+      {error && <p role="alert" className="text-sm text-destructive">Refresh failed: {error}</p>}
+      <Figures loading={first} rows={[
+        { label: 'Team members', value: activeStaff },
+        { label: 'Pending invites', value: invitations.length },
+        { label: 'Customers', value: customers.length },
+        { label: 'Two-step off', value: withoutMfa, hint: 'Active logins', tone: withoutMfa ? 'text-red-700' : undefined },
+      ]} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-border bg-muted/60 p-1" role="tablist">
-          {tabs.map(([key, label, count, Icon]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setTab(key)}
-              className={cn(
-                'flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors',
-                tab === key ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <Icon className="size-4" /> {label}
-              <span className="rounded-full bg-black/5 px-1.5 text-[11px] tabular-nums">{count}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-64">
-            <FiSearch className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder={tab === 'team' ? 'Search team...' : 'Search customers or workspaces...'}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-9 pl-9"
-            />
-          </div>
-          {tab === 'team' && canManageTeam && (
-            <Button onClick={() => setInviteOpen(true)} className="font-semibold">
-              <FiUserPlus /> Invite team member
-            </Button>
-          )}
-        </div>
+        <Segmented label="People" value={tab} onChange={setTab} className="w-full sm:w-72" options={[['team', 'Team', staff.length], ['customers', 'Customers', customers.length]]} />
+        <SearchBox value={search} onChange={setSearch} label={tab === 'team' ? 'Search team' : 'Search customer or workspace'} />
       </div>
 
       {tab === 'team' && (
         <>
-          <Card className="gap-4">
-            <CardHeader>
-              <div>
-                <CardTitle className="text-[15px]">Team members</CardTitle>
-                <CardDescription className="mt-1 text-xs">
-                  People who use this admin panel. Admin (Owner) has full access; Staff has everything except billing and team changes.
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="px-2">
-              <DataTable columns={teamColumns} data={visibleStaff} loading={loading} pageSize={10} emptyText={q ? 'No team member matches your search.' : 'No team members yet.'} />
-            </CardContent>
-          </Card>
-
-          <Card className="gap-4">
-            <CardHeader>
-              <div>
-                <CardTitle className="text-[15px]">Pending invitations</CardTitle>
-                <CardDescription className="mt-1 text-xs">
-                  Invited people who have not set their password yet. Resend gives them a fresh link; the old one stops working.
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="px-2">
-              <DataTable columns={inviteColumns} data={visibleInvites} loading={loading} pageSize={10} emptyText="No pending invitations." />
-            </CardContent>
-          </Card>
+          {list('Team members', 'Admin (Owner) has full access; Staff has everything except billing and team changes.',
+            <DataTable columns={teamColumns} data={visibleStaff} loading={loading} pageSize={10} emptyText={q ? 'No team member matches your search' : 'No team members yet'} />)}
+          {list('Pending invitations', 'People who have not set their password yet. Resend gives them a fresh link; the old one stops working.',
+            <DataTable columns={inviteColumns} data={visibleInvites} loading={loading} pageSize={10} emptyText="No pending invitations" />)}
         </>
       )}
-
-      {tab === 'customers' && (
-        <Card className="gap-4">
-          <CardHeader>
-            <div>
-              <CardTitle className="text-[15px]">Customer logins</CardTitle>
-              <CardDescription className="mt-1 text-xs">
-                Each workspace has one login, created with Provision Workspace. Deactivating it blocks that whole workspace from signing in.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent className="px-2">
-            <DataTable columns={customerColumns} data={visibleCustomers} loading={loading} pageSize={10} emptyText={q ? 'No customer matches your search.' : 'No customers yet. Provision a workspace to create one.'} />
-          </CardContent>
-        </Card>
-      )}
+      {tab === 'customers' && list('Customer logins', 'Deactivating a login stops that person from signing in. No data is deleted.',
+        <DataTable columns={customerColumns} data={visibleCustomers} loading={loading} pageSize={10} emptyText={q ? 'No customer matches your search' : 'No customers yet'} />)}
 
       <InviteStaffDialog open={inviteOpen} onOpenChange={setInviteOpen} onInvited={refresh} />
       <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />
-    </div>
+    </>
   );
 };
 

@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { FiChevronLeft, FiChevronRight, FiChevronUp, FiChevronDown, FiInbox } from 'react-icons/fi';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import { Empty, TableSkeleton } from './layout/PageKit';
 
 // Small client-side table on top of the shadcn Table primitives. Columns take
-// { key, title, render(row), sorter(a, b), className, width }.
+// { key, title, render(row), sorter(a, b), className, width }. On a phone every
+// row is a block: the first column on top, the rest as label and value, and
+// `wide` columns over the full width.
 const DataTable = ({ columns, data = [], rowKey = 'id', loading = false, pageSize = 10, emptyText = 'No data found.' }) => {
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState(null); // { key, dir: 1 | -1 }
@@ -33,15 +35,38 @@ const DataTable = ({ columns, data = [], rowKey = 'id', loading = false, pageSiz
     });
   };
 
+  if (!rows.length) return loading ? <TableSkeleton /> : <Empty icon={FiInbox} title={emptyText} />;
+
+  const cell = (col, row) => (col.render ? col.render(row) : row[col.key]);
+  const [main, ...others] = columns;
+  const facts = others.filter((col) => col.title && col.key !== 'actions');
+  const actions = others.find((col) => col.key === 'actions');
+
   return (
-    <div className="relative">
-      <Table>
+    <div aria-busy={loading} className={cn('transition-opacity', loading && 'opacity-60')}>
+      <ul className="divide-y divide-border md:hidden">
+        {rows.map((row) => (
+          <li key={row[rowKey]} className="flex flex-col gap-3 px-5 py-4">
+            <div>{cell(main, row)}</div>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+              {facts.map((col) => (
+                <div key={col.key} className={cn('min-w-0', col.wide && 'col-span-2')}>
+                  <dt className="mb-0.5 text-xs text-muted-foreground">{col.title}</dt>
+                  <dd className="text-sm break-words">{cell(col, row)}</dd>
+                </div>
+              ))}
+            </dl>
+            {actions && cell(actions, row)}
+          </li>
+        ))}
+      </ul>
+      <Table className="max-md:hidden">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             {columns.map((col) => (
               <TableHead key={col.key} style={col.width ? { width: col.width } : undefined} className={col.headClassName}>
                 {col.sorter ? (
-                  <button type="button" onClick={() => toggleSort(col.key)} className="inline-flex cursor-pointer items-center gap-1 uppercase hover:text-foreground">
+                  <button type="button" onClick={() => toggleSort(col.key)} className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground">
                     {col.title}
                     {sort?.key === col.key && (sort.dir === 1 ? <FiChevronUp /> : <FiChevronDown />)}
                   </button>
@@ -51,24 +76,11 @@ const DataTable = ({ columns, data = [], rowKey = 'id', loading = false, pageSiz
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.length === 0 ? (
-            <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={columns.length} className="py-12 text-center text-muted-foreground">
-                {loading ? (
-                  <Spinner className="mx-auto size-5" />
-                ) : (
-                  <div className="flex flex-col items-center gap-2">
-                    <FiInbox className="size-8 text-slate-300" />
-                    <span className="text-sm">{emptyText}</span>
-                  </div>
-                )}
-              </TableCell>
-            </TableRow>
-          ) : rows.map((row) => (
+          {rows.map((row) => (
             <TableRow key={row[rowKey]}>
               {columns.map((col) => (
                 <TableCell key={col.key} className={col.className}>
-                  {col.render ? col.render(row) : row[col.key]}
+                  {cell(col, row)}
                 </TableCell>
               ))}
             </TableRow>
@@ -76,21 +88,15 @@ const DataTable = ({ columns, data = [], rowKey = 'id', loading = false, pageSiz
         </TableBody>
       </Table>
 
-      {loading && rows.length > 0 && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/60">
-          <Spinner className="size-5" />
-        </div>
-      )}
-
       {pageCount > 1 && (
-        <div className="flex items-center justify-end gap-2 border-t border-border px-4 pt-3">
+        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3 sm:px-6">
           <span className="mr-2 text-xs text-muted-foreground">
             Page {page} of {pageCount}
           </span>
-          <Button variant="outline" size="icon" className={cn('size-8')} disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+          <Button variant="outline" size="icon" className="size-8" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
             <FiChevronLeft />
           </Button>
-          <Button variant="outline" size="icon" className="size-8" disabled={page >= pageCount} onClick={() => setPage((p) => p + 1)}>
+          <Button variant="outline" size="icon" className="size-8" aria-label="Next page" disabled={page >= pageCount} onClick={() => setPage((p) => p + 1)}>
             <FiChevronRight />
           </Button>
         </div>

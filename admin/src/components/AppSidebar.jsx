@@ -84,7 +84,7 @@ const AppSidebar = ({
                       <span className="getnera-nav-label">{label}</span>
                     </SidebarMenuButton>
                     {badge > 0 && (
-                      <SidebarMenuBadge className={`top-1/2! -translate-y-1/2 right-2 rounded-full ${whatsapp ? 'bg-[#25D366]' : 'bg-blue-600'} text-white peer-data-[active=true]/menu-button:text-white`}>
+                      <SidebarMenuBadge className="top-1/2! right-2 -translate-y-1/2 rounded-full bg-teal-300 text-teal-950 peer-data-[active=true]/menu-button:text-teal-950">
                         {badge > 99 ? '99+' : badge}
                       </SidebarMenuBadge>
                     )}

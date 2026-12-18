@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { ErrorCard } from '../layout/PageKit';
 import { CHANNELS, PRIORITIES, STATUSES, StatusDot, TYPES, downloadFile, errorText } from './supportFormat';
 
 const MAX_FILES = 5;
@@ -23,7 +24,7 @@ const bubble = (m) => {
 };
 
 const Message = ({ ticketId, message: m }) => (
-  <div className={cn('max-w-[88%] rounded-xl border px-4 py-3', bubble(m))}>
+  <div className={cn('max-w-[88%] rounded-2xl border px-4 py-3', bubble(m))}>
     <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
       <span className="font-semibold text-foreground">{m.author_name}</span>
       {m.internal && <span className="inline-flex items-center gap-1 font-semibold text-yellow-800"><FiLock /> Internal note</span>}
@@ -105,14 +106,14 @@ const TicketDetail = ({ ticketId, onBack }) => {
   useEffect(() => { load(); }, [load]);
   useLiveEvent('support:changed', (change) => { if (!change?.ticket_id || String(change.ticket_id) === ticketId) load(); });
 
-  const back = <Button variant="ghost" size="sm" className="self-start" onClick={onBack}><FiArrowLeft /> All tickets</Button>;
+  const back = <Button variant="ghost" size="sm" className="-ml-2 self-start" onClick={onBack}><FiArrowLeft /> All tickets</Button>;
   if (!data) {
     return (
       <div className="flex flex-col gap-4">
         {back}
         {error
-          ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">{error}<Button size="sm" variant="outline" onClick={load}>Try again</Button></div>
-          : <Skeleton className="h-64 rounded-xl" />}
+          ? <ErrorCard title="Could not load this ticket" error={error} onRetry={load} />
+          : <div role="status" aria-label="Loading" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]"><div className="flex flex-col gap-4"><Skeleton className="h-7 w-2/3" /><Skeleton className="h-28 rounded-2xl" /><Skeleton className="h-52 rounded-2xl" /></div><Skeleton className="h-96 rounded-2xl" /></div>}
       </div>
     );
   }
@@ -178,7 +179,7 @@ const TicketDetail = ({ ticketId, onBack }) => {
               <FiStar className={cn('size-5', ticket.starred ? 'fill-amber-400 text-amber-500' : 'text-slate-300 hover:text-slate-500')} />
             </button>
             <div className="min-w-0">
-              <h2 className="text-xl font-semibold tracking-tight break-words">{ticket.subject}</h2>
+              <h2 className="text-xl font-bold tracking-tight break-words text-slate-900">{ticket.subject}</h2>
               <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground">
                 {ticket.ticket_no}<StatusDot status={ticket.status} />
                 <Badge variant="muted">{TYPES[ticket.type] || ticket.type}</Badge>

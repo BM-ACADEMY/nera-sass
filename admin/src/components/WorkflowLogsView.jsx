@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { FiRefreshCw, FiCheckCircle, FiXCircle, FiLoader, FiZap, FiCheck } from 'react-icons/fi';
+import { FiRefreshCw, FiCheckCircle, FiXCircle, FiLoader } from 'react-icons/fi';
 import axiosClient from '../api/axiosClient';
 import DataTable from './DataTable';
-import StatTile from './StatTile';
+import { ErrorCard, Figures, PageHeader, Panel } from './layout/PageKit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
@@ -15,18 +15,18 @@ import { cn } from '@/lib/utils';
 // caught a failure (for example the LLM call) is shown as failed, not success.
 
 const STATUSES = [
-  { value: 'ALL', label: 'All Statuses' },
-  { value: 'success', label: 'Success Only' },
-  { value: 'error', label: 'Failed Only' },
+  { value: 'ALL', label: 'All statuses' },
+  { value: 'success', label: 'Success only' },
+  { value: 'error', label: 'Failed only' },
 ];
 
 const fmt = (d) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'medium' }) : '—');
 const shortName = (name) => String(name || '').replace(/^Nera\s+/i, '');
 
 const RunStatus = ({ status }) => {
-  if (status === 'success') return <Badge variant="success"><FiCheckCircle />SUCCESS</Badge>;
-  if (status === 'error' || status === 'crashed') return <Badge variant="danger"><FiXCircle />FAILED</Badge>;
-  return <Badge variant="warning"><FiLoader />{String(status || 'unknown').toUpperCase()}</Badge>;
+  if (status === 'success') return <Badge variant="success"><FiCheckCircle />Success</Badge>;
+  if (status === 'error' || status === 'crashed') return <Badge variant="danger"><FiXCircle />Failed</Badge>;
+  return <Badge variant="warning"><FiLoader /><span className="capitalize">{status || 'unknown'}</span></Badge>;
 };
 
 const WorkflowLogsView = () => {
@@ -36,7 +36,7 @@ const WorkflowLogsView = () => {
   const [selectedStatus, setSelectedStatus] = useState('ALL');
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const fetchWorkflowData = async () => {
     setLoading(true);
@@ -84,91 +84,98 @@ const WorkflowLogsView = () => {
   const failed = runs.filter((r) => r.status === 'error' || r.status === 'crashed').length;
 
   const columns = [
-    { key: 'workflow_name', title: 'Workflow', width: 200, render: (r) => <Badge variant="info" className="font-bold"><FiZap />{shortName(r.workflow_name)}</Badge> },
+    { key: 'workflow_name', title: 'Workflow', width: 200, render: (r) => <span className="text-sm font-semibold text-slate-900">{shortName(r.workflow_name)}</span> },
     { key: 'status', title: 'Status', width: 110, render: (r) => <RunStatus status={r.status} /> },
     {
       key: 'tenant_name',
       title: 'Workspace / Lead',
       width: 190,
       render: (r) => (r.tenant_id == null
-        ? <span className="text-xs text-slate-400">—</span>
+        ? <span className="text-muted-foreground">—</span>
         : <span className="text-xs text-slate-700">{r.tenant_name || `#${r.tenant_id}`}{r.lead_id ? ` · lead #${r.lead_id}` : ''}</span>),
     },
     {
       key: 'last_node',
       title: 'Result',
+      wide: true,
       render: (r) => (r.error
-        ? <span className="font-mono text-[13px] text-red-700">{r.error.node}: {r.error.message}</span>
-        : <span className="font-mono text-[13px] text-slate-700">Ended at {r.last_node || '—'}</span>),
+        ? <span className="text-[13px] break-words text-red-700">{r.error.node}: {r.error.message}</span>
+        : <span className="text-[13px] text-slate-700">Ended at {r.last_node || '—'}</span>),
     },
     { key: 'started_at', title: 'Started', width: 160, render: (r) => <span className="text-xs text-muted-foreground">{fmt(r.started_at)}</span> },
     { key: 'duration_ms', title: 'Took', width: 70, render: (r) => <span className="text-xs tabular-nums">{r.duration_ms == null ? '—' : `${(r.duration_ms / 1000).toFixed(1)}s`}</span> },
     { key: 'id', title: 'Run', width: 100, render: (r) => <Button variant="outline" size="sm" onClick={() => openRun(r)}>#{r.id}</Button> },
   ];
 
+  const first = loading && !workflows.length && !runs.length;
+  if (error && !workflows.length) {
+    return (
+      <>
+        <PageHeader title="Workflow logs" text="Live from n8n: the connected workflows and their runs." />
+        <ErrorCard title="Could not load the workflows" error={error} onRetry={fetchWorkflowData} />
+      </>
+    );
+  }
+
   return (
-    <div>
-      {error && <Card className="mb-4 border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">{error}</Card>}
+    <>
+      <PageHeader title="Workflow logs" text="Live from n8n: the connected workflows and their runs.">
+        <Button variant="outline" onClick={fetchWorkflowData} disabled={loading}>
+          <FiRefreshCw className={cn(loading && 'animate-spin')} /> Refresh
+        </Button>
+      </PageHeader>
+      {error && <p role="alert" className="text-sm text-destructive">Refresh failed: {error}. Showing the last loaded runs.</p>}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Published" value={`${published} / ${workflows.length}`} icon={<FiZap className="text-blue-600" />} />
-        <StatTile label="Runs shown" value={runs.length} />
-        <StatTile label="Success Rate" value={runs.length ? `${Math.round((succeeded / runs.length) * 100)}%` : '—'} icon={<FiCheck />} valueClassName="text-green-600" />
-        <StatTile label="Failed" value={failed} icon={<FiXCircle />} valueClassName={failed ? 'text-red-600' : undefined} />
-      </div>
+      <Figures loading={first} rows={[
+        { label: 'Published', value: `${published} of ${workflows.length}` },
+        { label: 'Runs shown', value: runs.length },
+        { label: 'Success rate', value: runs.length ? `${Math.round((succeeded / runs.length) * 100)}%` : '—' },
+        { label: 'Failed', value: failed, tone: failed ? 'text-red-700' : undefined },
+      ]} />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {workflows.map((w) => (
-          <Card
-            key={w.id}
-            role="button"
-            tabIndex={0}
-            onClick={() => setSelectedWorkflow(selectedWorkflow === w.id ? 'ALL' : w.id)}
-            onKeyDown={(e) => e.key === 'Enter' && setSelectedWorkflow(selectedWorkflow === w.id ? 'ALL' : w.id)}
-            className={cn('cursor-pointer gap-2 px-5 py-4', selectedWorkflow === w.id && 'ring-2 ring-blue-500')}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold">{shortName(w.name)}</span>
-              <Badge variant={w.active ? 'success' : 'muted'}>{w.active ? 'Published' : 'Not published'}</Badge>
-            </div>
-            <div className="text-xs text-slate-500">Trigger: {w.trigger || '—'}</div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              Last run: {w.last_execution ? <>{fmt(w.last_execution.started_at)}</> : 'never'}
-            </div>
-          </Card>
-        ))}
-      </div>
+      {(first || workflows.length > 0) && (
+        <Panel title="Workflows" text="Choose one to see only its runs.">
+          {first && <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-6"><Skeleton className="h-4 w-2/5" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-1/3" /></div>}
+          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-b-2xl border-t border-border empty:hidden">
+            {workflows.map((w) => {
+              const chosen = selectedWorkflow === w.id;
+              return (
+                <li key={w.id}>
+                  <button type="button" aria-pressed={chosen} onClick={() => setSelectedWorkflow(chosen ? 'ALL' : w.id)}
+                    className={cn('grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 text-left transition-colors outline-none focus-visible:bg-muted sm:px-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.4fr)_7.5rem]', chosen ? 'bg-blue-50' : 'hover:bg-muted/60')}>
+                    <span className="text-sm font-semibold break-words text-slate-900">{shortName(w.name)}</span>
+                    <span className="text-[13px] break-words text-muted-foreground max-md:col-span-2 max-md:row-start-2">{w.trigger || 'No trigger'}</span>
+                    <span className="text-[13px] text-muted-foreground max-md:col-span-2 max-md:row-start-3">{w.last_execution ? `Last run ${fmt(w.last_execution.started_at)}` : 'Never run'}</span>
+                    <span className="justify-self-end"><Badge variant={w.active ? 'success' : 'muted'}>{w.active ? 'Published' : 'Not published'}</Badge></span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+      )}
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="text-base font-extrabold">Workflow Runs</div>
-          <div className="text-xs text-slate-400">Live from n8n: every run of the connected workflows, newest first.</div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      <Panel title="Runs" text="Newest first. A run whose error was caught still counts as failed." action={(
+        <div className="flex items-center gap-2 max-sm:w-full">
           <Select value={selectedWorkflow} onValueChange={setSelectedWorkflow}>
-            <SelectTrigger className="w-60"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-56" aria-label="Workflow"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All Workflows</SelectItem>
+              <SelectItem value="ALL">All workflows</SelectItem>
               {workflows.map((w) => <SelectItem key={w.id} value={w.id}>{shortName(w.name)}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-            <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-36" aria-label="Status"><SelectValue /></SelectTrigger>
             <SelectContent>
               {STATUSES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant="outline" onClick={fetchWorkflowData} disabled={loading}>
-            <FiRefreshCw className={cn(loading && 'animate-spin')} /> Refresh
-          </Button>
         </div>
-      </div>
-
+      )}>
       {detail && (
-        <Card className="mb-4 gap-2 px-5 py-4 text-sm">
+        <div className="mx-5 mt-4 flex flex-col gap-2 rounded-lg bg-slate-50 px-4 py-3 text-sm sm:mx-6">
           <div className="flex items-center justify-between">
-            <span className="font-bold">{shortName(detail.workflow_name)} · run #{detail.id}</span>
+            <span className="font-semibold">{shortName(detail.workflow_name)} · run #{detail.id}</span>
             <Button variant="ghost" size="sm" onClick={() => setDetail(null)}>Close</Button>
           </div>
           {detail.loading ? <span className="text-slate-500">Loading…</span> : (
@@ -186,13 +193,14 @@ const WorkflowLogsView = () => {
               </div>
             </>
           )}
-        </Card>
+        </div>
       )}
 
-      <Card className="py-2">
-        <DataTable columns={columns} data={runs} loading={loading} pageSize={12} emptyText="No runs yet for the connected workflows." />
-      </Card>
-    </div>
+      <div className="mt-4 overflow-hidden rounded-b-2xl border-t border-border">
+        <DataTable columns={columns} data={runs} loading={loading} pageSize={12} emptyText="No runs to show" />
+      </div>
+      </Panel>
+    </>
   );
 };
 

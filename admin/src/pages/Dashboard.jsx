@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   FiSearch,
-  FiX,
   FiPlus
 } from 'react-icons/fi';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -28,15 +27,16 @@ import TemplatesPage from '../components/templates/TemplatesPage';
 import axiosClient from '../api/axiosClient';
 import { disconnectRealtime, useLiveEvent, useLiveRefresh } from '../api/realtime';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
+import { ErrorCard, Page, PageHeader, Panel, SearchBox } from '../components/layout/PageKit';
+import PageSearch from '../components/layout/PageSearch';
+import '../components/layout/panel.css';
 import AttentionList from '../components/AttentionList';
 import AssistantChat from '../components/assistant/AssistantChat';
 
@@ -95,6 +95,8 @@ const Dashboard = () => {
   const setActiveTab = (key) => navigate(`/dashboard/${TAB_SLUGS[key]}`);
   const [users, setUsers] = useState([]);
   const [tenants, setTenants] = useState([]);
+  const [tenantsError, setTenantsError] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [userProfile, setUserProfile] = useState(null);
   const [permissions, setPermissions] = useState({});
@@ -114,8 +116,9 @@ const Dashboard = () => {
     try {
       const res = await axiosClient.get('/admin/tenants');
       setTenants(res.data?.tenants || []);
+      setTenantsError('');
     } catch (err) {
-      console.error('Failed to fetch tenants', err);
+      setTenantsError(err.response?.data?.error || 'Check your connection and try again.');
     }
   };
 
@@ -156,6 +159,24 @@ const Dashboard = () => {
     fetchUsers();
     setDetailRefresh((n) => n + 1);
   });
+
+  // Teal everywhere except WhatsApp Chat (panel.css).
+  useEffect(() => {
+    if (activeTab === 'inbox') return undefined;
+    document.documentElement.dataset.panel = 'teal';
+    return () => { delete document.documentElement.dataset.panel; };
+  }, [activeTab]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Unread chats on the platform's own WhatsApp number (sidebar badge).
   const [inboxUnread, setInboxUnread] = useState(0);
@@ -249,30 +270,35 @@ const Dashboard = () => {
     {
       label: 'Customers',
       items: [
-        { key: 'tenants', icon: WorkspacesIcon, label: 'Workspaces' },
-        { key: 'support', icon: SupportIcon, label: 'Support Tickets', badge: openTickets, badgeText: 'open', hidden: !canSupport },
+        { key: 'tenants', icon: WorkspacesIcon, label: 'Workspaces', desc: 'Every customer workspace, its owner and status' },
+        { key: 'support', icon: SupportIcon, label: 'Support Tickets', desc: 'Customer tickets, replies and chatbot results', badge: openTickets, badgeText: 'open', hidden: !canSupport },
       ],
     },
     {
       label: 'WhatsApp',
       items: [
-        { key: 'clients', icon: NumbersIcon, label: 'WhatsApp Numbers' },
-        { key: 'templates', icon: TemplatesIcon, label: 'Templates' },
-        { key: 'inbox', label: 'WhatsApp Chat', whatsapp: true, badge: inboxUnread, hidden: !canInbox },
+        { key: 'clients', icon: NumbersIcon, label: 'WhatsApp Numbers', desc: 'Meta accounts, numbers and which workspace uses them' },
+        { key: 'templates', icon: TemplatesIcon, label: 'Templates', desc: 'Getnera and client message templates' },
+        { key: 'inbox', label: 'WhatsApp Chat', desc: 'Chats on the Getnera number', whatsapp: true, badge: inboxUnread, hidden: !canInbox },
       ],
     },
-    { label: 'Usages', items: [{ key: 'usages', icon: UsageIcon, label: 'OpenRouter', hidden: !canViewUsage }] },
+    { label: 'Usages', items: [{ key: 'usages', icon: UsageIcon, label: 'OpenRouter', desc: 'AI balance, spend and replies', hidden: !canViewUsage }] },
     {
       label: 'Insights',
       items: [
-        { key: 'founder-reports', icon: ReportsIcon, label: 'Founder Reports' },
-        { key: 'waitlist', icon: WaitlistIcon, label: 'Waitlist' },
-        { key: 'workflows', icon: WorkflowIcon, label: 'Workflow Logs' },
+        { key: 'founder-reports', icon: ReportsIcon, label: 'Founder Reports', desc: 'Platform totals and daily reports' },
+        { key: 'waitlist', icon: WaitlistIcon, label: 'Waitlist', desc: 'Sign-ups from getnera.in' },
+        { key: 'workflows', icon: WorkflowIcon, label: 'Workflow Logs', desc: 'n8n workflows and their runs' },
       ],
     },
-    { label: 'Team', items: [{ key: 'users', icon: UsersIcon, label: 'Users & Team' }] },
+    { label: 'Team', items: [{ key: 'users', icon: UsersIcon, label: 'Users & Team', desc: 'Team members, invitations and customer logins' }] },
   ];
   const menuSections = pageSections.map((section) => ({ ...section, items: section.items.filter((item) => !item.hidden) }));
+
+  const searchPages = [
+    ...menuSections.flatMap(({ items }) => items.map(({ key, label, desc }) => ({ path: `/dashboard/${TAB_SLUGS[key]}`, label, desc }))),
+    { path: '/dashboard/settings', label: 'Settings', desc: 'Profile, two-step verification, password and sessions' },
+  ];
 
   // Name of the item opened inside a section (/dashboard/<slug>/<itemId>).
   const getItemLabel = () => {
@@ -320,27 +346,13 @@ const Dashboard = () => {
           <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
           <PageBreadcrumbs items={getBreadcrumbs()} />
 
-          {activeTab === 'tenants' && !detailTenantId && (
-            <div className="relative ml-auto hidden w-full max-w-72 sm:block">
-              <FiSearch className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
-              <Input
-                placeholder="Search workspaces..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 pr-8 pl-9"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-foreground"
-                >
-                  <FiX />
-                </button>
-              )}
-            </div>
-          )}
+          <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search pages" aria-haspopup="dialog"
+            className="ml-auto flex size-10 shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-border bg-background text-sm text-muted-foreground outline-none transition-[width,background-color,border-color,color] duration-300 ease-out hover:border-slate-300 hover:bg-card hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600 motion-reduce:transition-none lg:w-60 lg:justify-start lg:px-3 lg:hover:w-72 lg:focus-visible:w-72">
+            <FiSearch className="size-4 shrink-0" />
+            <span className="hidden whitespace-nowrap lg:inline">Search pages</span>
+            <kbd className="ml-auto hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] lg:inline">Ctrl K</kbd>
+          </button>
+          <PageSearch open={searchOpen} onOpenChange={setSearchOpen} pages={searchPages} onPick={(path) => { setSearchOpen(false); setSearchQuery(''); navigate(path); }} />
         </header>
 
         {activeTab === 'inbox' && (
@@ -351,7 +363,7 @@ const Dashboard = () => {
           </div>
         )}
 
-        <div className={cn('flex-1 p-4 md:p-8', activeTab === 'inbox' && 'hidden', assistantOn && 'pb-20 md:pb-20')}>
+        <Page key={activeTab} className={cn('page-enter flex-1', activeTab === 'inbox' && 'hidden', assistantOn && 'pb-20 sm:pb-20 xl:pb-20')}>
           {activeTab === 'tenants' && detailTenantId && (
             <WorkspaceDetail
               tenantId={detailTenantId}
@@ -364,40 +376,37 @@ const Dashboard = () => {
 
           {activeTab === 'tenants' && !detailTenantId && (
             <>
-              <div className="mb-6 flex justify-end">
-                <Button size="lg" onClick={() => setIsTenantModalOpen(true)} className="font-semibold">
-                  <FiPlus /> Provision Workspace
-                </Button>
-              </div>
+              <PageHeader title="Workspaces" text="Every customer workspace on Getnera.">
+                <Button onClick={() => setIsTenantModalOpen(true)}><FiPlus /> Provision workspace</Button>
+              </PageHeader>
 
-              <AttentionList onOpenWorkspace={(id) => navigate(`/dashboard/${TAB_SLUGS.tenants}/${id}`)} />
-
-              <StatsCards users={users} tenantCount={tenants.length} />
+              {tenantsError && !tenants.length ? (
+                <ErrorCard title="Could not load the workspaces" error={tenantsError} onRetry={reloadAll} />
+              ) : (
+                <>
+                  <StatsCards users={users} tenants={tenants} loading={loading && !tenants.length} />
+                  <AttentionList onOpenWorkspace={(id) => navigate(`/dashboard/${TAB_SLUGS.tenants}/${id}`)} />
+                  <Panel
+                    title="All workspaces"
+                    text={loading && !tenants.length ? 'Loading' : `${filteredTenants.length} of ${tenants.length} shown`}
+                    action={<SearchBox value={searchQuery} onChange={setSearchQuery} label="Search name, owner or number" />}
+                  >
+                    <div className="mt-4 overflow-hidden rounded-b-2xl border-t border-border">
+                      <TenantsList
+                        tenants={filteredTenants}
+                        loading={loading}
+                        emptyText={searchQuery.trim() ? 'No workspace matches this search' : 'No workspaces yet'}
+                        onConfigureWhatsApp={(tenant) => navigate(`/dashboard/${TAB_SLUGS.clients}?workspace=${tenant.id}`)}
+                        onSuspendTenant={(tenant) => { setSuspendModalTenant(tenant); setSuspendReason(''); }}
+                        onReinstateTenant={handleReinstate}
+                        onViewTenant={(tenant) => navigate(`/dashboard/${TAB_SLUGS.tenants}/${tenant.id}`)}
+                        onSendToClient={canSendToClient ? (tenant) => setSendToClientId(tenant.id) : null}
+                      />
+                    </div>
+                  </Panel>
+                </>
+              )}
             </>
-          )}
-
-          {activeTab === 'tenants' && !detailTenantId && (
-            <Card className="gap-5">
-              <CardHeader>
-                <div>
-                  <CardTitle>All Workspaces</CardTitle>
-                  <CardDescription className="mt-1 text-xs">
-                    {filteredTenants.length} of {tenants.length} workspace{tenants.length === 1 ? '' : 's'} shown
-                  </CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent className="px-2">
-                <TenantsList
-                  tenants={filteredTenants}
-                  loading={loading}
-                  onConfigureWhatsApp={(tenant) => navigate(`/dashboard/${TAB_SLUGS.clients}?workspace=${tenant.id}`)}
-                  onSuspendTenant={(tenant) => { setSuspendModalTenant(tenant); setSuspendReason(''); }}
-                  onReinstateTenant={handleReinstate}
-                  onViewTenant={(tenant) => navigate(`/dashboard/${TAB_SLUGS.tenants}/${tenant.id}`)}
-                  onSendToClient={canSendToClient ? (tenant) => setSendToClientId(tenant.id) : null}
-                />
-              </CardContent>
-            </Card>
           )}
 
           {activeTab === 'users' && <UsersPage currentUser={userProfile} permissions={permissions} onChanged={fetchUsers} />}
@@ -415,7 +424,7 @@ const Dashboard = () => {
             : <SupportTicketsView onOpen={(id) => navigate(`/dashboard/${TAB_SLUGS.support}/${id}`)} />)}
           {activeTab === 'templates' && <TemplatesPage itemId={itemId} basePath={`/dashboard/${TAB_SLUGS.templates}`} canManage={Boolean(permissions['platform.meta'])} />}
           {activeTab === 'settings' && <AdminSettingsView userProfile={userProfile} section={itemId} permissions={permissions} onProfileChanged={fetchProfile} />}
-        </div>
+        </Page>
       </SidebarInset>
 
       {/* In WhatsApp Chat the button stays above the Send button and the 24-hour notice. */}

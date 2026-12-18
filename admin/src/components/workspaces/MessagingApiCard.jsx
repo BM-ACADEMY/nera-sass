@@ -20,7 +20,7 @@ const parseNumbers = (text) => text.split(/[\s,]+/).map((s) => s.trim()).filter(
 
 const Stat = ({ label, children }) => (
   <div className="min-w-0">
-    <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</dt>
+    <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
     <dd className="mt-1 text-[13.5px] font-medium break-words">{children ?? <span className="text-muted-foreground">None</span>}</dd>
   </div>
 );
@@ -108,7 +108,7 @@ const MessagingApiCard = ({ tenantId, workspaceType }) => {
       <CardHeader className="px-4 sm:px-6">
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2 text-[15px]">
-            <FiSend className="text-primary" /> Messaging API
+            <FiSend className="text-slate-500" /> Messaging API
             {settings && <Badge variant={settings.enabled ? 'success' : 'muted'}>{settings.enabled ? 'On' : 'Off'}</Badge>}
           </CardTitle>
           <CardDescription className="mt-1 text-xs">OTP and notification sending through the API. Only approved numbers can send. Every change is audited.</CardDescription>

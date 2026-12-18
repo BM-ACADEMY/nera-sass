@@ -13,7 +13,7 @@ const InfoRow = ({ icon: Icon, label, children, empty }) => (
       <Icon className="size-4" />
     </span>
     <div className="min-w-0 flex-1">
-      <div className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</div>
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div className={cn('mt-0.5 text-sm break-words', empty && 'text-muted-foreground italic')}>{children}</div>
     </div>
   </div>

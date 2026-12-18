@@ -5,7 +5,7 @@ import { FiSmartphone, FiPlus, FiTrash2, FiRefreshCw, FiLink, FiCheckCircle, FiS
 import { FaWhatsapp } from 'react-icons/fa';
 import axiosClient from '../../api/axiosClient';
 import PasswordInput from '../security/PasswordInput';
-import StatTile from '../StatTile';
+import { Figures } from '../layout/PageKit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -483,7 +483,7 @@ const MetaInventoryCard = ({ inventory, onRefresh, focusTenantId = null, onClear
   return (
     <>
       {focusWorkspace && (
-        <div className="mb-5 flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-primary shadow-sm"><FiTarget /></span>
             <div className="min-w-0 text-sm">
@@ -505,18 +505,18 @@ const MetaInventoryCard = ({ inventory, onRefresh, focusTenantId = null, onClear
         </div>
       )}
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatTile label="WhatsApp Accounts" value={inventory.wabas.length} />
-        <StatTile label="Phone Numbers" value={inventory.phone_numbers.length} valueClassName="text-blue-600" />
-        <StatTile label="Assigned" value={inventory.phone_numbers.length - freeNumberCount} valueClassName="text-green-600" />
-        <StatTile label="Unassigned" value={freeNumberCount} valueClassName="text-amber-600" />
-      </div>
+      <Figures rows={[
+        { label: 'WhatsApp accounts', value: inventory.wabas.length },
+        { label: 'Phone numbers', value: inventory.phone_numbers.length },
+        { label: 'Assigned', value: inventory.phone_numbers.length - freeNumberCount },
+        { label: 'Free', value: freeNumberCount },
+      ]} />
 
-      <Card className="mb-6 gap-5">
+      <Card className="gap-5">
         <CardHeader className="items-start px-4 sm:px-6">
           <div className="min-w-0">
             <CardTitle className="flex items-center gap-2 text-[15px]">
-              <FiSmartphone className="text-green-600" /> WhatsApp Business Accounts
+              <FiSmartphone className="text-green-600" /> WhatsApp business accounts
             </CardTitle>
             <CardDescription className="mt-1.5 text-xs">
               Select an account to see its numbers and templates. Inventory syncs from Meta automatically every 15 minutes.
@@ -785,7 +785,7 @@ const MetaInventoryCard = ({ inventory, onRefresh, focusTenantId = null, onClear
                   ['Last Synced', selectedWaba.last_synced_at ? new Date(selectedWaba.last_synced_at).toLocaleString() : 'Never'],
                 ].map(([text, value, mono]) => (
                   <div key={text} className="min-w-0 border-b border-border px-4 py-3 last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0 lg:[&:nth-last-child(-n+4)]:border-b-0">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{text}</dt>
+                    <dt className="text-[11px] font-semibold text-muted-foreground">{text}</dt>
                     <dd className={cn('mt-1 truncate text-[13px] font-medium', mono && 'font-mono text-xs', !value && 'text-muted-foreground')} title={value || ''}>
                       {value || 'Not available'}
                     </dd>
@@ -965,7 +965,7 @@ const MetaInventoryCard = ({ inventory, onRefresh, focusTenantId = null, onClear
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
-            <label htmlFor="register-pin" className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">6-digit PIN</label>
+            <label htmlFor="register-pin" className="text-[11px] font-bold text-muted-foreground">6-digit PIN</label>
             <Input
               id="register-pin"
               type="password"

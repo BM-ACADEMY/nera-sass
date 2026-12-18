@@ -188,7 +188,7 @@ const TeamCard = ({ tenantId, users = [], invitations = [], seats, onChanged }) 
     <Card className="gap-4">
       <CardHeader className="px-4 sm:px-6">
         <div className="min-w-0">
-          <CardTitle className="flex items-center gap-2 text-[15px]"><FiUsers className="text-primary" /> Users</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-[15px]"><FiUsers className="text-slate-500" /> Users</CardTitle>
           <CardDescription className="mt-1 text-xs">
             Everyone who can sign in to this workspace{seats?.limit ? ` · ${seats.used} of ${seats.limit} seats used` : ''}.
           </CardDescription>
