@@ -461,6 +461,28 @@ test('D-sel. Select leads picker: search, consent state, saved audience, other b
   assert.strictEqual(p.audience.left_out.opted_out, 1);
 });
 
+test('D-img. Header image upload keeps the workspace for a large file and returns the Meta media id', async () => {
+  const s = await seedAudience();
+  const realFetch = global.fetch;
+  const seen = [];
+  global.fetch = async (url, options) => {
+    seen.push({ url: String(url), auth: options?.headers?.Authorization });
+    return { ok: true, json: async () => ({ id: '424242' }) };
+  };
+  try {
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.alloc(2 * 1024 * 1024, 7)]);
+    const res = await request(app).post('/api/campaigns/header-media').set(s.headers)
+      .field('client_id', String(s.brand.id)).field('format', 'IMAGE')
+      .attach('file', png, { filename: 'logo.png', contentType: 'image/png' });
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    assert.strictEqual(res.body.media_id, '424242');
+    assert.match(seen[0].url, /\/PN1\/media$/);
+    assert.strictEqual(seen[0].auth, 'Bearer test-dummy-token-1');
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
 test('E. Delivered, read and reply counts', async (t) => {
   await t.test('E1. Receipts only move forward; counts are cumulative; a reply counts once for the latest campaign', async () => {
     const s = await seedAudience();
