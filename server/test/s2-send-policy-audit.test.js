@@ -28,6 +28,7 @@ const EXEMPT = {
   'services/alliance-welcome.js': 'AllianceOS (see routes/alliance.js).',
   'services/alliance-ai-nudge-worker.js': 'AllianceOS (see routes/alliance.js).',
   'services/alliance-whatsapp-campaign-worker.js': 'AllianceOS (see routes/alliance.js).',
+  'services/messagingApiSend.js': 'Messaging API (#682): OTPs and utility notices that a customer\'s own system asks us to send from the customer\'s own approved number; the recipient is not a workspace contact. Own rules, written in the file and tested in messaging-api-guards.test.js: STOP, paused workspace or number, plan limit, resend gap, daily cap, approved non-marketing templates only, never Afra\'s number.',
 };
 
 const SEND_SITE = /\/\$\{[^}]+\}\/messages[`'"]/;
