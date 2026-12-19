@@ -72,6 +72,9 @@ test('GET messaging-api: other staff are refused, unknown workspace is 404', asy
 
 test('PUT messaging-api: switching on needs a number; switching off keeps plan and numbers', async () => {
   const { founder, as } = await setup();
+  const { Clients } = require('../models');
+  const { runAsTenant } = require('../services/tenantContext');
+  await runAsTenant(1, () => Clients.create({ id: 10, tenant_id: 1, name: 'Brand 1', phone_number_id: '111111111111111', whatsapp_number: '919000000001' }));
   const put = (body) => request(app).put('/api/admin/tenants/1/messaging-api').set(as(founder)).send(body);
   assert.strictEqual((await put({ enabled: true, approved_phone_number_ids: [] })).status, 400);
   assert.strictEqual((await put({ enabled: true, approved_phone_number_ids: ['111111111111111'], api_plan: 'scale' })).status, 200);
@@ -94,4 +97,23 @@ test('Connected WhatsApp number: listed on GET and used when switching on with n
   const on = await request(app).put('/api/admin/tenants/2/messaging-api').set(as(founder)).send({ enabled: true, approved_phone_number_ids: [], api_plan: 'starter' });
   assert.strictEqual(on.status, 200, JSON.stringify(on.body));
   assert.deepStrictEqual(on.body.messaging_api.approved_phone_number_ids, ['1423662627506348']);
+});
+
+test('#461: a number connected to another workspace, or to none, cannot be approved', async () => {
+  const { founder, as } = await setup();
+  const { Clients } = require('../models');
+  const { runAsTenant } = require('../services/tenantContext');
+  await runAsTenant(1, () => Clients.create({ id: 10, tenant_id: 1, name: 'Brand 1', phone_number_id: '111111111111111', whatsapp_number: '919000000001' }));
+  await runAsTenant(2, () => Clients.create({ id: 20, tenant_id: 2, name: 'Brand 2', phone_number_id: '222222222222222', whatsapp_number: '919000000002' }));
+  const put = (id, body) => request(app).put(`/api/admin/tenants/${id}/messaging-api`).set(as(founder)).send(body);
+  const foreign = await put(1, { enabled: true, approved_phone_number_ids: ['222222222222222'], api_plan: 'starter' });
+  assert.strictEqual(foreign.status, 400);
+  assert.strictEqual(foreign.body.code, 'NUMBER_NOT_IN_WORKSPACE');
+  const typo = await put(1, { enabled: true, approved_phone_number_ids: ['999999999999999'], api_plan: 'starter' });
+  assert.strictEqual(typo.status, 400);
+  const mixed = await put(1, { enabled: true, approved_phone_number_ids: ['111111111111111', '222222222222222'], api_plan: 'starter' });
+  assert.strictEqual(mixed.status, 400);
+  const own = await put(1, { enabled: true, approved_phone_number_ids: ['111111111111111'], api_plan: 'starter' });
+  assert.strictEqual(own.status, 200, JSON.stringify(own.body));
+  assert.deepStrictEqual(own.body.messaging_api.approved_phone_number_ids, ['111111111111111']);
 });
