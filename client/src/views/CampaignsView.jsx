@@ -9,7 +9,7 @@ import { api } from '../services/api.js';
 import { TableSkeleton } from '../components/layout/PageKit.jsx';
 import { campaignsApi } from '../services/campaignsApi.js';
 import {
-  DEFAULT_TZ, getTemplateVariables, getCampaignTemplateError, createDefaultParameterMappings, SOURCE_LABELS, renderPreview,
+  DEFAULT_TZ, getTemplateVariables, getCampaignTemplateError, createDefaultParameterMappings, SOURCE_LABELS, SOURCE_GROUPS, SOURCE_HINTS, renderPreview,
   isMarketing, nowInZone, toZoneInput, formatInZone, formatLocalInput, formatNumber, TIER_TEXT, friendlyError, plainReason, STATUS_META, statusOf,
 } from './campaigns/helpers.js';
 
@@ -149,6 +149,7 @@ export const CampaignsView = () => {
   const [listFile, setListFile] = useState(null);
   const [listCheck, setListCheck] = useState(null); // { summary } | { error, summary? }
   const [checkingList, setCheckingList] = useState(false);
+  const [fileColumns, setFileColumns] = useState([]); // the uploaded file's own columns, offered for {{n}}
   const [dragOver, setDragOver] = useState(false);
   const savedList = useRef(null); // { key, batchId } so a re-review does not store the list twice
   const fileInput = useRef(null);
@@ -283,6 +284,7 @@ export const CampaignsView = () => {
     try {
       const data = await campaignsApi.uploadList({ file, clientId, templateParameters: mappings, save: false });
       setListCheck({ summary: data.summary });
+      if (Array.isArray(data.summary?.columns)) setFileColumns(data.summary.columns);
     } catch (err) {
       setListCheck({ error: friendlyError(err, 'Could not read this list. Please try again.'), summary: err.response?.data?.summary });
     } finally {
@@ -293,6 +295,7 @@ export const CampaignsView = () => {
   const pickFile = (file) => {
     if (!file) return;
     setListFile(file);
+    setFileColumns([]);
     savedList.current = null;
     checkList(file);
   };
@@ -438,6 +441,7 @@ export const CampaignsView = () => {
     setTagId('');
     setListFile(null);
     setListCheck(null);
+    setFileColumns([]);
     savedList.current = null;
     setSendType('now');
     setScheduledAt('');
@@ -814,7 +818,7 @@ export const CampaignsView = () => {
               return (
                 <div key={section} style={{ background: '#f8fafc', border: `1px solid ${C.border}`, borderRadius: 10, padding: 12, marginBottom: 16 }}>
                   <p style={{ fontSize: 12, color: C.text, fontWeight: 700 }}>{section === 'header' ? 'Header values' : 'Message values'}</p>
-                  <p style={{ fontSize: 11, color: C.muted, margin: '2px 0 10px' }}>Fill each {'{{n}}'} in the template.</p>
+                  <p style={{ fontSize: 11, color: C.muted, margin: '2px 0 10px' }}>Your message has blanks like {'{{1}}'}. Choose what goes in each blank. Upload a list to use your own Excel columns.</p>
                   {variables.map((number) => {
                     const mapping = templateParameters[section]?.[String(number)] || { source: 'custom', value: '', section, number };
                     const update = (next) => setTemplateParameters((current) => ({ ...current, [section]: { ...current[section], [String(number)]: { ...mapping, ...next } } }));
@@ -822,15 +826,34 @@ export const CampaignsView = () => {
                     return (
                       <div key={number} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, .6fr) minmax(0, 1.2fr) minmax(0, 1.4fr)', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                         <span style={{ color: C.accent, fontSize: 12, fontWeight: 700 }}>{`{{${number}}}`}{label && <small style={{ display: 'block', color: C.muted, fontSize: 10, fontWeight: 500 }}>{label}</small>}</span>
-                        <select aria-label={`Value source for {{${number}}}`} value={mapping.source} onChange={(e) => update({ source: e.target.value, value: e.target.value === 'custom' ? mapping.value : '' })} style={{ ...inputStyle, padding: '7px 8px', fontSize: 12 }}>
-                          {Object.entries(SOURCE_LABELS).map(([value, text]) => (
-                            <option key={value} value={value} disabled={value === 'excel_parameter' && targetStatus !== AUDIENCE_LIST}>{text}{value === 'excel_parameter' && targetStatus !== AUDIENCE_LIST ? ' (needs a list)' : ''}</option>
+                        <select
+                          aria-label={`What goes in {{${number}}}`}
+                          value={mapping.source === 'excel_parameter' ? (mapping.column ? `col:${mapping.column}` : 'excel_parameter') : mapping.source}
+                          onChange={(e) => {
+                            const choice = e.target.value;
+                            if (choice.startsWith('col:')) update({ source: 'excel_parameter', column: choice.slice(4), value: '' });
+                            else update({ source: choice, column: undefined, value: choice === 'custom' ? mapping.value : '' });
+                          }}
+                          style={{ ...inputStyle, padding: '7px 8px', fontSize: 12 }}
+                        >
+                          {SOURCE_GROUPS.map(([group, sources]) => (
+                            <optgroup key={group} label={group}>
+                              {sources.map((value) => <option key={value} value={value}>{SOURCE_LABELS[value]}</option>)}
+                            </optgroup>
                           ))}
+                          <optgroup label={targetStatus === AUDIENCE_LIST && fileColumns.length ? 'Columns in your file' : 'Columns in your file (upload a list first)'}>
+                            {targetStatus === AUDIENCE_LIST && fileColumns.map((column) => <option key={column} value={`col:${column}`}>{column}</option>)}
+                            {mapping.source === 'excel_parameter' && mapping.column && !(targetStatus === AUDIENCE_LIST && fileColumns.includes(mapping.column)) && <option value={`col:${mapping.column}`}>{mapping.column} (not in this file)</option>}
+                            {(mapping.source === 'excel_parameter' && !mapping.column) || (targetStatus === AUDIENCE_LIST && !fileColumns.length)
+                              ? <option value="excel_parameter" disabled={targetStatus !== AUDIENCE_LIST}>{`Column "${section === 'header' ? 'Header' : 'Body'} {{${number}}}" (sample file)`}</option>
+                              : null}
+                            {targetStatus !== AUDIENCE_LIST && <option value="" disabled>Choose "Upload Custom List" to use your file's columns</option>}
+                          </optgroup>
                         </select>
                         {mapping.source === 'custom' ? (
                           <input aria-label={`Text for {{${number}}}`} value={mapping.value || ''} onChange={(e) => update({ value: e.target.value })} placeholder="Type the text" style={{ ...inputStyle, padding: '7px 8px', fontSize: 12, borderColor: mapping.value?.trim() ? C.border : '#fca5a5' }} />
                         ) : (
-                          <span style={{ color: C.muted, fontSize: 11 }}>{mapping.source === 'excel_parameter' ? `Column “${section === 'header' ? 'Header' : 'Body'} {{${number}}}”` : 'Filled for each contact'}</span>
+                          <span style={{ color: C.muted, fontSize: 11 }}>{mapping.source === 'excel_parameter' ? `Each person gets the value from the “${mapping.column || `${section === 'header' ? 'Header' : 'Body'} {{${number}}}`}” column` : SOURCE_HINTS[mapping.source] || 'Filled for each contact'}</span>
                         )}
                       </div>
                     );
