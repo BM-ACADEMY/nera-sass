@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Plus, Upload, Send, Clock, Trash2, Download, RefreshCw, FileSpreadsheet, CheckCircle2, AlertTriangle, X, Users,
   Gauge, ShieldCheck, Pencil, Ban, BarChart3, Info,
-  ListChecks, Tag, Filter,
+  ListChecks,
 } from 'lucide-react';
 import { LeadPicker } from './campaigns/LeadPicker.jsx';
 import { ValuePicker } from './campaigns/ValuePicker.jsx';
@@ -732,23 +732,20 @@ export const CampaignsView = () => {
             </Field>
 
             <Field label="Who gets this message?" hint={audience?.error || (!audienceMode ? 'Choose one. Nobody is selected until you choose.' : undefined)}>
-              <div className="cmp-audience" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-                {[
-                  ['pick', ListChecks, 'Select leads', 'Pick people one by one', true],
-                  ['list', Upload, 'Upload a list', 'Numbers from your Excel / CSV', true],
-                  ['label', Tag, 'By label', 'Everyone with a label, e.g. VIP', audienceLabels(audience).some((l) => l.lead_count > 0)],
-                  ['status', Filter, 'By lead stage', audience?.total ? `New, Warm, Hot… (${formatNumber(audience.total)} contacts)` : 'No contacts yet', audience?.total > 0],
-                ].map(([mode, Icon, title, text, enabled]) => {
-                  const on = audienceMode === mode;
-                  return (
-                    <button key={mode} type="button" disabled={!audience || !enabled} onClick={() => chooseMode(mode)} aria-pressed={on}
-                      style={{ textAlign: 'left', padding: '11px 12px', borderRadius: 10, border: `1.5px solid ${on ? C.accent : C.border}`, background: on ? C.accentDim : C.surface, cursor: !audience || !enabled ? 'not-allowed' : 'pointer', opacity: !audience || !enabled ? 0.5 : 1 }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 700, color: on ? C.accent : C.text }}><Icon size={15} /> {title}</span>
-                      <span style={{ display: 'block', fontSize: 11, color: C.muted, marginTop: 3 }}>{text}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <ValuePicker
+                fullWidth
+                label="Who gets this message?"
+                placeholder={audience ? 'Choose who gets it' : 'Counting contacts…'}
+                disabled={!audience}
+                value={audienceMode}
+                onChange={chooseMode}
+                options={[{ group: '', items: [
+                  { value: 'pick', label: 'Select leads', hint: 'Pick people one by one' },
+                  { value: 'list', label: 'Upload a list', hint: 'Numbers from your Excel / CSV' },
+                  { value: 'label', label: 'By label', hint: 'Everyone with a label, e.g. VIP', disabled: !audienceLabels(audience).some((l) => l.lead_count > 0) },
+                  { value: 'status', label: 'By lead stage', hint: audience?.total ? `New, Warm, Hot… (${formatNumber(audience.total)} contacts)` : 'No contacts yet', disabled: !(audience?.total > 0) },
+                ] }]}
+              />
             </Field>
 
             {audienceMode === 'pick' && (
@@ -766,15 +763,15 @@ export const CampaignsView = () => {
 
             {audienceMode === 'status' && (
               <Field label="Which leads?">
-                <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, overflow: 'hidden' }}>
-                  {[...(audience?.statuses || []), ...(audience?.total > 0 ? [{ value: 'all', label: 'Everyone', count: audience.total }] : [])].map((s) => (
-                    <label key={s.value} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: `1px solid ${C.border}`, cursor: 'pointer', background: targetStatus === s.value ? C.accentDim : C.surface, fontSize: 13, color: C.text }}>
-                      <input type="radio" name="lead-stage" checked={targetStatus === s.value} onChange={() => setTargetStatus(s.value)} />
-                      <span style={{ flex: 1 }}>{s.label}</span>
-                      <span style={{ color: C.muted, fontSize: 12 }}>{formatNumber(s.count)}</span>
-                    </label>
-                  ))}
-                </div>
+                <ValuePicker
+                  fullWidth
+                  label="Which leads?"
+                  placeholder="Choose a lead stage"
+                  value={targetStatus}
+                  onChange={(v) => setTargetStatus(String(v))}
+                  options={[{ group: '', items: [...(audience?.statuses || []), ...(audience?.total > 0 ? [{ value: 'all', label: 'Everyone', count: audience.total }] : [])]
+                    .map((st) => ({ value: st.value, label: st.label, hint: `${formatNumber(st.count)} contact${st.count === 1 ? '' : 's'}` })) }]}
+                />
                 {targetStatus && <p style={{ fontSize: 12, color: TONES.amber.fg, marginTop: 6 }}>These are real customers. Everyone in this group who agreed to messages will get it.</p>}
               </Field>
             )}
