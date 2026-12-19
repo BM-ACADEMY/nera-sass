@@ -58,6 +58,19 @@ export const campaignsApi = {
     return data;
   },
 
+  /** Leads for the "Select leads" picker: { leads, total, page, page_size }. */
+  searchLeads({ clientId, q = '', status = '', labelId = '', page = 1 }) {
+    const params = new URLSearchParams({ client_id: String(clientId), page: String(page) });
+    if (q) params.set('q', q);
+    if (status) params.set('status', status);
+    if (labelId) params.set('label_id', String(labelId));
+    return api.request(`/api/campaigns/audience/leads?${params}`);
+  },
+  /** Saves the picked leads as the audience: { batch_id, count }. */
+  saveSelectedLeads({ clientId, leadIds }) {
+    return api.request('/api/campaigns/audience/selected', { method: 'POST', body: JSON.stringify({ client_id: clientId, lead_ids: leadIds }) });
+  },
+
   /** Uploads the header image/video/document of a template; returns { media_id }. */
   async uploadHeaderMedia({ file, clientId, format }) {
     const form = new FormData();
