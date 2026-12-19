@@ -24,12 +24,17 @@ const LABEL_NOT_FOUND = { error: 'This label was not found. Choose another label
 
 const campaignTime = (at, timezone) => new Date(at).toLocaleString('en-IN', { timeZone: timezone || 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const multer = require('multer');
+const { runAsTenant } = require('../../services/tenantContext');
+
+// A file upload (multer) drops the signed-in workspace for larger files, so the
+// route after it runs inside the user's workspace again.
+const inWorkspace = (req, next) => (req.user?.tenant_id != null ? runAsTenant(req.user.tenant_id, () => next(), { userId: req.user.id }) : next());
 
 const listUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 const LIST_UPLOAD_ERROR = 'We could not read this file. Upload a .csv or .xlsx file up to 5 MB.';
 // Accepts one file under "file"; any multer problem becomes a plain message.
 const acceptList = (req, res, next) => listUpload.single('file')(req, res, (err) => {
-  if (!err) return next();
+  if (!err) return inWorkspace(req, next);
   return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'This file is larger than 5 MB. Split it into smaller lists.' : LIST_UPLOAD_ERROR, code: 'LIST_INVALID' });
 });
 // Header file for image/video/document templates: uploaded once to the brand's
@@ -39,7 +44,7 @@ const waMedia = require('../../services/waMedia');
 const HEADER_MEDIA_MB = { IMAGE: 5, VIDEO: 16, DOCUMENT: 100 };
 const headerUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024, files: 1 } });
 const acceptHeaderFile = (req, res, next) => headerUpload.single('file')(req, res, (err) => {
-  if (!err) return next();
+  if (!err) return inWorkspace(req, next);
   return res.status(400).json({ error: 'We could not read this file. Choose it again.', code: 'HEADER_MEDIA_INVALID' });
 });
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
