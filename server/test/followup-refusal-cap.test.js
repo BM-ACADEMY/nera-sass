@@ -173,11 +173,11 @@ test('one follow-up in total', async (t) => {
 });
 
 test('refusal', async (t) => {
-  await t.test('No after the first message: nothing more, opted out, never due, AI blocked, nothing sent', async () => {
+  await t.test('"Not interested" after the first message: nothing more, opted out, never due, AI blocked, nothing sent', async () => {
     const brand = await seedTenant(1, { ai_followup_plan: 'quick' });
     const l = await seedLead(1, brand);
     assert.ok((await get(1, l.id)).ai_followup_due, 'a follow-up was queued before the No');
-    const res = await inbound('PN1', l.phone, 'No');
+    const res = await inbound('PN1', l.phone, 'Not interested');
     assert.strictEqual(res.status, 200);
     const after = await get(1, l.id);
     assert.strictEqual(after.opted_out, true);
@@ -197,7 +197,7 @@ test('refusal', async (t) => {
     assert.strictEqual(reply.body.code, 'CONTACT_OPTED_OUT');
     assert.strictEqual(metaCalls.length, 0);
     // A later message does not restart anything.
-    await inbound('PN1', l.phone, 'No');
+    await inbound('PN1', l.phone, 'Not interested');
     await inbound('PN1', l.phone, 'why are you messaging me');
     const later = await get(1, l.id);
     assert.strictEqual(later.ai_followup_due, null);
@@ -263,7 +263,7 @@ test('refusal', async (t) => {
   for (const word of ['interest illa', 'no venam', 'vendam sir', 'Not interested!!', 'no thanks']) {
     await t.test(`refusal in Tanglish / English: ${JSON.stringify(word)}`, async () => {
       const brand = await seedTenant(1);
-      const l = await seedLead(1, brand);
+      const l = await seedLead(1, brand, { fields: { last_followup: new Date() } });
       await inbound('PN1', l.phone, word);
       const after = await get(1, l.id);
       assert.strictEqual(after.opted_out, true, word);
@@ -275,7 +275,7 @@ test('refusal', async (t) => {
   await t.test('START brings a refused lead back for replies but gives no new follow-up allowance', async () => {
     const brand = await seedTenant(1);
     const l = await seedLead(1, brand);
-    await inbound('PN1', l.phone, 'No');
+    await inbound('PN1', l.phone, 'Not interested');
     metaCalls.length = 0;
     await inbound('PN1', l.phone, 'START');
     const after = await get(1, l.id);
@@ -292,11 +292,82 @@ test('refusal', async (t) => {
     const b = await seedLead(2, brand2, { agoMs: 3 * DAY });
     await makeDue(1, a.id);
     await makeDue(2, b.id);
-    await inbound('PN1', a.phone, 'No');
+    await inbound('PN1', a.phone, 'Not interested');
     const items = await due();
     assert.deepStrictEqual(items.map((i) => [i.tenant_id, i.lead_id]), [[2, b.id]]);
     const other = await get(2, b.id);
     assert.ok(!other.opted_out);
     assert.ok(other.ai_followup_due);
+  });
+});
+
+test('#283: what the "No" answers decides', async (t) => {
+  const { optOutIntent } = require('../services/optOutKeywords');
+  const { list, undo } = require('../scripts/review-do-not-contact');
+  const QUESTION = 'Are you asking about BM TechX or BM Academy?';
+  const said = (tenantId, l, content, fields = {}) => runAsTenant(tenantId, async () => {
+    const key = l.phone.slice(-10);
+    const conversation = await models.Conversations.findOne({ phone: key }).lean() || (await models.Conversations.create({ lead_id: l.id, phone: key, status: 'open' })).toObject();
+    await models.Messages.create({ conversation_id: conversation.id, direction: 'outbound', content, is_ai: true, sent_at: new Date(), ...fields });
+  });
+
+  await t.test('the rule', () => {
+    for (const text of ['No', 'vendam', 'vendaam', 'venda', 'வேண்டாம்', 'Nooo']) {
+      assert.strictEqual(optOutIntent(text, 'brand_question'), null, text);
+      assert.strictEqual(optOutIntent(text, null), null, text);
+      assert.ok(optOutIntent(text, 'offer'), text);
+    }
+    assert.strictEqual(optOutIntent('not interested', 'brand_question'), null);
+    assert.strictEqual(optOutIntent('not interested', null), 'refused');
+    for (const to of ['brand_question', 'offer', null]) {
+      assert.strictEqual(optOutIntent('STOP', to), 'stop');
+      assert.strictEqual(optOutIntent('message vendam', to), 'stop');
+      assert.strictEqual(optOutIntent("don't contact me", to), 'refused');
+      assert.strictEqual(optOutIntent('ok', to), null);
+    }
+  });
+
+  for (const word of ['No', 'vendam', 'வேண்டாம்', 'Not interested']) {
+    await t.test(`${word} to the brand question keeps the lead contactable`, async () => {
+      const brand = await seedTenant(1);
+      const l = await seedLead(1, brand);
+      await said(1, l, QUESTION);
+      await inbound('PN1', l.phone, word);
+      const after = await get(1, l.id);
+      assert.ok(!after.opted_out && !after.whatsapp_opt_out);
+      assert.ok(after.ai_followup_due);
+      assert.strictEqual(metaCalls.length, 0);
+    });
+  }
+
+  await t.test('STOP to the brand question still opts out; No to a template or a follow-up does too; No to another question does not', async () => {
+    const brand = await seedTenant(1);
+    const [a, b, c, d] = [await seedLead(1, brand), await seedLead(1, brand), await seedLead(1, brand), await seedLead(1, brand)];
+    await said(1, a, QUESTION);
+    await inbound('PN1', a.phone, 'STOP');
+    await said(1, b, 'Big offer', { msg_type: 'template' });
+    await inbound('PN1', b.phone, 'No');
+    await said(1, c, 'Still looking for a website?');
+    await mark(1, c.id, 1);
+    await inbound('PN1', c.phone, 'No');
+    await said(1, d, 'Do you have a website now?');
+    await inbound('PN1', d.phone, 'No');
+    assert.deepStrictEqual(await Promise.all([a, b, c, d].map(async (l) => Boolean((await get(1, l.id)).opted_out))), [true, true, true, false]);
+  });
+
+  await t.test('review script lists the lead; undo is a dry run first, then restores it without inventing consent', async () => {
+    const brand = await seedTenant(1);
+    const l = await seedLead(1, brand);
+    await inbound('PN1', l.phone, 'Not interested');
+    const rows = await list({ since: new Date(Date.now() - HOUR), tenantId: 1 });
+    assert.deepStrictEqual(rows.map((r) => [r.lead, r.reason, r.said]), [[l.id, 'refused', 'Not interested']]);
+    assert.deepStrictEqual(await list({ since: new Date(Date.now() + HOUR) }), []);
+    assert.strictEqual((await undo({ leadId: l.id, tenantId: 1 })).changed, false);
+    assert.strictEqual((await get(1, l.id)).opted_out, true);
+    assert.strictEqual((await undo({ leadId: l.id, tenantId: 1, apply: true })).changed, true);
+    const after = await get(1, l.id);
+    assert.ok(!after.opted_out && !after.whatsapp_opt_out);
+    assert.strictEqual(ai.followupsUsed(after), 0);
+    assert.strictEqual((await runAsTenant(1, () => models.WhatsappConsents.findOne({}).lean())).status, 'none');
   });
 });

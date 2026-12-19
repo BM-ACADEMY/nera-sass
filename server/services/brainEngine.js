@@ -204,8 +204,10 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
   };
   const NO_COST = { model: null, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, cost_usd: 0, cost_basis: 'none' };
 
-  // A plain "No" / "not interested": do-not-contact, and the AI sends nothing back.
-  if (!OPT_OUT_MESSAGE.test(message.content || '') && optOutKeywords.isRefusal(message.content, { shortOnly: true })) {
+  // "Not interested", or "No" to a follow-up or offer: do-not-contact, and the AI sends nothing back.
+  const replyingTo = await ai.replyingTo({ leadId: lead.id, conversationIds, beforeId: message.id });
+  const intent = optOutKeywords.optOutIntent(message.content, replyingTo, { shortOnly: true });
+  if (!OPT_OUT_MESSAGE.test(message.content || '') && intent && optOutKeywords.isRefusal(message.content, { shortOnly: true })) {
     await markOptedOut(lead.id, now, 'refused');
     await finish({ status: 'no_send', handoff: false, handoff_reason: 'Customer refused: do not contact', opt_out: true, language: language.code, ...NO_COST });
     return { sent: false, opt_out: true, refused: true, reason: 'Customer refused: no reply sent' };
@@ -220,12 +222,14 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
   }
 
   if (routed) {
-    // Not clear which brand: one fixed question, asked once per chat.
+    // Not clear which brand: one fixed question, asked again once, then the team takes over.
     if (route.question) {
-      const askedBefore = await Messages.exists({ conversation_id: { $in: conversationIds }, direction: 'outbound', content: route.question });
+      const asked = await Messages.countDocuments({ conversation_id: { $in: conversationIds }, direction: 'outbound', content: route.question });
       const lastIn = new Date(lead.last_inbound_at || message.sent_at || 0).getTime();
-      if (askedBefore || now.getTime() - lastIn >= WINDOW_MS) {
-        await finish({ status: 'no_send', handoff: false, handoff_reason: 'Left alone: not clear which brand this chat is for', language: language.code, ...NO_COST });
+      const giveUp = asked >= 2;
+      if (giveUp || now.getTime() - lastIn >= WINDOW_MS) {
+        if (giveUp && !lead.needs_human) await ai.handover(io, { leadId: lead.id, reason: 'Not clear which brand this chat is for: please reply yourself', mode: 'notify' });
+        await finish({ status: 'no_send', handoff: giveUp, handoff_reason: 'Left alone: not clear which brand this chat is for', language: language.code, ...NO_COST });
         return { sent: false, reason: 'Not clear which brand this chat is for: left for the team', out_of_scope: true };
       }
       let questionId;
@@ -321,6 +325,8 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
     return finishWithoutSend('The AI could not answer: please reply yourself', 'notify', err.usage ? { model: BRAIN_MODEL, ...costOf(err.usage), latency_ms: err.latency ?? null } : {});
   }
   const { output, prompt, latency, usage, lang } = result;
+  // The model may not turn a plain "No" to a question into do-not-contact.
+  if (!intent && optOutKeywords.isBareNo(message.content)) output.opt_out = false;
   // A shared number: a chat for another brand is left unanswered for people
   // (no reply and no handover alert). Opt-outs and safety replies still go out.
   if (brain.profile?.brand_scope && !output.in_scope && !output.opt_out && !/^safety\b/i.test(output.handoff_reason || '')) {
