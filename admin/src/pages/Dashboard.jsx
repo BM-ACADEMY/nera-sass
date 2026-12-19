@@ -12,7 +12,7 @@ import TenantsList from '../components/TenantsList';
 import UsersPage from '../components/users/UsersPage';
 import AppSidebar from '../components/AppSidebar';
 import PageBreadcrumbs from '../components/PageBreadcrumbs';
-import { NumbersIcon, ReportsIcon, SupportIcon, TemplatesIcon, UsageIcon, UsersIcon, WaitlistIcon, WorkflowIcon, WorkspacesIcon } from '../components/NavIcons';
+import { CampaignsIcon, NumbersIcon, ReportsIcon, SupportIcon, TemplatesIcon, UsageIcon, UsersIcon, WaitlistIcon, WorkflowIcon, WorkspacesIcon } from '../components/NavIcons';
 import InboxPage from './InboxPage';
 import StatsCards from '../components/StatsCards';
 import ClientsManagement from '../components/ClientsManagement';
@@ -24,6 +24,7 @@ import SupportTicketsView from '../components/support/SupportTicketsView';
 import TicketDetail from '../components/support/TicketDetail';
 import AdminSettingsView from '../components/AdminSettingsView';
 import TemplatesPage from '../components/templates/TemplatesPage';
+import CampaignsPage from '../components/campaigns/CampaignsPage';
 import axiosClient from '../api/axiosClient';
 import { disconnectRealtime, useLiveEvent, useLiveRefresh } from '../api/realtime';
 import { Button } from '@/components/ui/button';
@@ -57,6 +58,7 @@ const TAB_SLUGS = {
   tenants: 'workspaces',
   clients: 'whatsapp-numbers',
   templates: 'templates',
+  campaigns: 'campaigns',
   workflows: 'workflow-logs',
   'founder-reports': 'founder-reports',
   usages: 'usages',
@@ -182,6 +184,7 @@ const Dashboard = () => {
   // Unread chats on the platform's own WhatsApp number (sidebar badge).
   const [inboxUnread, setInboxUnread] = useState(0);
   const canInbox = Boolean(permissions['platform.inbox']);
+  const canCampaigns = Boolean(permissions['platform.campaigns']);
   const canSendToClient = Boolean(permissions['platform.users.manage']);
   const fetchInboxUnread = async () => {
     try {
@@ -280,6 +283,7 @@ const Dashboard = () => {
       items: [
         { key: 'clients', icon: NumbersIcon, label: 'WhatsApp Numbers', desc: 'Meta accounts, numbers and which workspace uses them' },
         { key: 'templates', icon: TemplatesIcon, label: 'Templates', desc: 'Getnera and client message templates' },
+        { key: 'campaigns', icon: CampaignsIcon, label: 'Campaigns', desc: 'Bulk messages from the Getnera number', hidden: !canCampaigns },
         { key: 'inbox', label: 'WhatsApp Chat', desc: 'Chats on the Getnera number', whatsapp: true, badge: inboxUnread, hidden: !canInbox },
       ],
     },
@@ -308,6 +312,7 @@ const Dashboard = () => {
       case 'tenants': return tenants.find((tenant) => tenant.id === detailTenantId)?.name || 'Workspace details';
       case 'support': return 'Ticket';
       case 'templates': return itemId === 'new' ? 'New template' : 'Edit template';
+      case 'campaigns': return itemId === 'new' ? 'New campaign' : null;
       case 'settings': return ({ profile: 'Profile', 'two-step': 'Two-step verification', password: 'Password & sessions', sessions: 'My sessions', system: 'System' })[itemId] || null;
       default: return null;
     }
@@ -425,6 +430,9 @@ const Dashboard = () => {
             ? <TicketDetail key={itemId} ticketId={itemId} onBack={() => navigate(`/dashboard/${TAB_SLUGS.support}`)} />
             : <SupportTicketsView onOpen={(id) => navigate(`/dashboard/${TAB_SLUGS.support}/${id}`)} />)}
           {activeTab === 'templates' && <TemplatesPage itemId={itemId} basePath={`/dashboard/${TAB_SLUGS.templates}`} canManage={Boolean(permissions['platform.meta'])} />}
+          {activeTab === 'campaigns' && (canCampaigns
+            ? <CampaignsPage itemId={itemId} basePath={`/dashboard/${TAB_SLUGS.campaigns}`} />
+            : userProfile && <p className="text-sm text-muted-foreground">You do not have access to campaigns.</p>)}
           {activeTab === 'settings' && <AdminSettingsView userProfile={userProfile} section={itemId} permissions={permissions} onProfileChanged={fetchProfile} />}
         </Page>
       </SidebarInset>
