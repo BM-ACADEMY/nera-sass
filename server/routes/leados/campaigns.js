@@ -181,6 +181,35 @@ app.post('/api/campaigns/audience/upload', auth, requireSection('campaigns'), ma
   }
 });
 
+// "Select leads" picker: the brand's leads with search and filters.
+app.get('/api/campaigns/audience/leads', auth, requireSection('campaigns'), manage, async (req, res) => {
+  try {
+    const brand = req.query.client_id ? await Clients.findOne({ id: Number(req.query.client_id) }, { _id: 0, id: 1 }).lean() : null;
+    if (!brand) return res.status(400).json({ error: 'Choose a brand first.' });
+    res.json(await campaignAudience.searchLeads({
+      clientId: brand.id, q: req.query.q, status: req.query.status, labelId: req.query.label_id || null,
+      page: req.query.page, pageSize: req.query.page_size,
+    }));
+  } catch (err) {
+    console.error('Campaign lead search error:', err.message);
+    res.status(500).json({ error: 'Could not load your leads. Please try again.' });
+  }
+});
+
+// Saves the picked leads as the campaign's audience; returns its batch id.
+app.post('/api/campaigns/audience/selected', auth, requireSection('campaigns'), manage, async (req, res) => {
+  try {
+    const brand = req.body?.client_id ? await Clients.findOne({ id: Number(req.body.client_id) }, { _id: 0, id: 1 }).lean() : null;
+    if (!brand) return res.status(400).json({ error: 'Choose a brand first.' });
+    const saved = await campaignAudience.saveSelectedLeads({ clientId: brand.id, leadIds: req.body.lead_ids });
+    if (!saved.count) return res.status(400).json({ error: 'Select at least one lead.', code: 'NO_LEADS_SELECTED' });
+    res.json(saved);
+  } catch (err) {
+    console.error('Campaign selected leads error:', err.message);
+    res.status(500).json({ error: 'Could not save the selected leads. Please try again.' });
+  }
+});
+
 // Uploads the header image/video/document of a media-header template to the
 // brand's WhatsApp number and returns the Meta media id for the campaign.
 app.post('/api/campaigns/header-media', auth, requireSection('campaigns'), manage, acceptHeaderFile, async (req, res) => {

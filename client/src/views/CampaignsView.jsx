@@ -2,7 +2,10 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Plus, Upload, Send, Clock, Trash2, Download, RefreshCw, FileSpreadsheet, CheckCircle2, AlertTriangle, X, Users,
   Gauge, ShieldCheck, Pencil, Ban, BarChart3, Info,
+  ListChecks, Tag, Filter,
 } from 'lucide-react';
+import { LeadPicker } from './campaigns/LeadPicker.jsx';
+import { ValuePicker } from './campaigns/ValuePicker.jsx';
 import toast from 'react-hot-toast';
 import { PANEL as C } from '../constants/theme.js';
 import { api } from '../services/api.js';
@@ -109,6 +112,7 @@ const PAGE_CSS = `
 .cmp-spin { animation: cmp-spin .9s linear infinite; }
 .cmp-fly { animation: cmp-fly 1.6s ease-in-out infinite; }
 .cmp-stripes > div:first-child { background-image: linear-gradient(45deg, rgba(255,255,255,.25) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.25) 50%, rgba(255,255,255,.25) 75%, transparent 75%, transparent) !important; background-size: 28px 28px; animation: cmp-stripes 1s linear infinite; }
+@media (max-width: 520px) { .cmp-audience { grid-template-columns: 1fr !important; } }
 .cmp-drop:hover { border-color: ${C.accent} !important; background: ${C.accentDim} !important; }
 .cmp-create { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 960px) { .cmp-create { grid-template-columns: 1fr; } }
@@ -118,6 +122,7 @@ const AUDIENCE_TAG = 'tag';
 // This workspace's lead labels with counts (audience-counts `labels`; older servers sent `tags`).
 const audienceLabels = (audience) => audience?.labels || audience?.tags || [];
 const AUDIENCE_LIST = 'custom_csv';
+const AUDIENCE_PICK = 'picked_leads';
 
 export const CampaignsView = () => {
   const [tab, setTab] = useState('list');
@@ -137,6 +142,11 @@ export const CampaignsView = () => {
   const syncedBrandIds = useRef(new Set());
   const [audience, setAudience] = useState(null); // { total, statuses, tags }
   const [targetStatus, setTargetStatus] = useState('');
+  // Who gets it: '' (not chosen yet) | 'pick' | 'list' | 'label' | 'status'. Nothing is chosen for the user.
+  const [audienceMode, setAudienceMode] = useState('');
+  const [pickedLeads, setPickedLeads] = useState([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const savedPick = useRef(null); // { key, batchId }
   const [tagId, setTagId] = useState('');
   const [sendType, setSendType] = useState('now');
   const [scheduledAt, setScheduledAt] = useState('');
@@ -257,8 +267,17 @@ export const CampaignsView = () => {
   useEffect(() => {
     if (!audience) return;
     const valid = new Set([...(audience.statuses || []).map((s) => s.value), ...(audience.total > 0 ? ['all'] : []), AUDIENCE_LIST, ...(audienceLabels(audience).some((l) => l.lead_count > 0) ? [AUDIENCE_TAG] : [])]);
-    if (!targetStatus || !valid.has(targetStatus)) setTargetStatus(audience.statuses?.[0]?.value || (audience.total > 0 ? 'all' : AUDIENCE_LIST));
+    // Never pick an audience for the user: only clear a choice that no longer exists.
+    if (audienceMode === 'status' && targetStatus && !valid.has(targetStatus)) setTargetStatus('');
   }, [audience]);
+
+  const chooseMode = (mode) => {
+    setAudienceMode(mode);
+    setTargetStatus(mode === 'pick' ? AUDIENCE_PICK : mode === 'list' ? AUDIENCE_LIST : mode === 'label' ? AUDIENCE_TAG : '');
+    if (mode === 'pick' && !pickedLeads.length) setPickerOpen(true);
+  };
+  // Picked leads belong to one brand.
+  useEffect(() => { setPickedLeads([]); savedPick.current = null; }, [clientId]);
 
   const campaignTemplates = templates
     .filter((t) => t.status === 'approved' || t.status === 'active')
@@ -332,11 +351,12 @@ export const CampaignsView = () => {
   // ── audience estimate (before the server preview) ─────────
   const estimate = useMemo(() => {
     if (!audience) return null;
+    if (targetStatus === AUDIENCE_PICK) return pickedLeads.length || null;
     if (targetStatus === AUDIENCE_LIST) return listCheck?.summary?.ready ?? null;
     if (targetStatus === AUDIENCE_TAG) return audienceLabels(audience).find((t) => String(t.id) === String(tagId))?.lead_count ?? null;
     if (targetStatus === 'all') return audience.total;
     return audience.statuses?.find((s) => s.value === targetStatus)?.count ?? null;
-  }, [audience, targetStatus, tagId, listCheck]);
+  }, [audience, targetStatus, tagId, listCheck, pickedLeads]);
 
   const limitLeft = limit && !limit.error && limit.connected ? limit.remaining_today : null;
   const overToday = sendType === 'now' && limitLeft != null && estimate != null && estimate > limitLeft;
@@ -361,6 +381,7 @@ export const CampaignsView = () => {
     }
     if (!targetStatus) return 'Choose who should receive it.';
     if (targetStatus === AUDIENCE_TAG && !tagId) return 'Choose a label.';
+    if (targetStatus === AUDIENCE_PICK && !pickedLeads.length) return 'Select at least one lead.';
     if (targetStatus === AUDIENCE_LIST) {
       if (!listFile) return 'Upload your contact list.';
       if (checkingList) return 'Your list is still being checked. One moment.';
@@ -381,6 +402,14 @@ export const CampaignsView = () => {
     setSubmitting(true);
     try {
       let finalTarget = targetStatus === AUDIENCE_TAG ? 'all' : targetStatus;
+      if (targetStatus === AUDIENCE_PICK) {
+        const key = `${clientId}:${pickedLeads.map((l) => l.id).sort((a, b) => a - b).join(',')}`;
+        if (savedPick.current?.key !== key) {
+          const saved = await campaignsApi.saveSelectedLeads({ clientId, leadIds: pickedLeads.map((l) => l.id) });
+          savedPick.current = { key, batchId: saved.batch_id };
+        }
+        finalTarget = savedPick.current.batchId;
+      }
       if (targetStatus === AUDIENCE_LIST) {
         if (savedList.current?.key !== listKey) {
           const saved = await campaignsApi.uploadList({ file: listFile, clientId, templateParameters, save: true });
@@ -443,6 +472,10 @@ export const CampaignsView = () => {
     setListCheck(null);
     setFileColumns([]);
     savedList.current = null;
+    setAudienceMode('');
+    setTargetStatus('');
+    setPickedLeads([]);
+    savedPick.current = null;
     setSendType('now');
     setScheduledAt('');
     setFormError('');
@@ -560,6 +593,7 @@ export const CampaignsView = () => {
   const filteredLogs = { success: successLogs, failed: failedLogs, skipped: skippedLogs }[reportFilter] || campaignLogs;
 
   const audienceLabel = (c) => {
+    if (String(c.target_status || '').startsWith('csv_sel_')) return 'Selected leads';
     if (String(c.target_status || '').startsWith('csv_')) return 'Uploaded list';
     if (c.target_label_id != null) return c.tag_name ? `Label: ${c.tag_name}` : 'Labelled contacts';
     if (c.target_tag_id != null) return 'Tagged contacts';
@@ -693,15 +727,53 @@ export const CampaignsView = () => {
               </select>
             </Field>
 
-            <Field label="Target audience" hint={audience?.error || (audience && !audience.total ? 'You have no contacts yet. Upload a list to send to new people.' : 'Only groups that have contacts are shown.')}>
-              <select value={targetStatus} onChange={(e) => setTargetStatus(e.target.value)} style={inputStyle} disabled={!audience}>
-                {!audience && <option value="">Counting contacts…</option>}
-                {audience?.statuses?.map((s) => <option key={s.value} value={s.value}>{s.label} ({formatNumber(s.count)})</option>)}
-                {audience?.total > 0 && <option value="all">All contacts ({formatNumber(audience.total)})</option>}
-                {audienceLabels(audience).some((l) => l.lead_count > 0) && <option value={AUDIENCE_TAG}>Contacts with a label</option>}
-                {audience && <option value={AUDIENCE_LIST}>Upload Custom List</option>}
-              </select>
+            <Field label="Who gets this message?" hint={audience?.error || (!audienceMode ? 'Choose one. Nobody is selected until you choose.' : undefined)}>
+              <div className="cmp-audience" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                {[
+                  ['pick', ListChecks, 'Select leads', 'Pick people one by one', true],
+                  ['list', Upload, 'Upload a list', 'Numbers from your Excel / CSV', true],
+                  ['label', Tag, 'By label', 'Everyone with a label, e.g. VIP', audienceLabels(audience).some((l) => l.lead_count > 0)],
+                  ['status', Filter, 'By lead stage', audience?.total ? `New, Warm, Hot… (${formatNumber(audience.total)} contacts)` : 'No contacts yet', audience?.total > 0],
+                ].map(([mode, Icon, title, text, enabled]) => {
+                  const on = audienceMode === mode;
+                  return (
+                    <button key={mode} type="button" disabled={!audience || !enabled} onClick={() => chooseMode(mode)} aria-pressed={on}
+                      style={{ textAlign: 'left', padding: '11px 12px', borderRadius: 10, border: `1.5px solid ${on ? C.accent : C.border}`, background: on ? C.accentDim : C.surface, cursor: !audience || !enabled ? 'not-allowed' : 'pointer', opacity: !audience || !enabled ? 0.5 : 1 }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 700, color: on ? C.accent : C.text }}><Icon size={15} /> {title}</span>
+                      <span style={{ display: 'block', fontSize: 11, color: C.muted, marginTop: 3 }}>{text}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </Field>
+
+            {audienceMode === 'pick' && (
+              <Field label="Selected leads" action={<button type="button" onClick={() => setPickerOpen(true)} style={linkButton}><ListChecks size={13} /> {pickedLeads.length ? 'Change' : 'Select leads'}</button>}>
+                {pickedLeads.length ? (
+                  <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 12px', background: C.surface }}>
+                    <p style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{formatNumber(pickedLeads.length)} lead{pickedLeads.length === 1 ? '' : 's'} selected</p>
+                    <p style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{pickedLeads.slice(0, 6).map((l) => l.name || l.phone).join(', ')}{pickedLeads.length > 6 ? ` and ${formatNumber(pickedLeads.length - 6)} more` : ''}</p>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setPickerOpen(true)} style={{ ...secondaryButton, width: '100%' }}><ListChecks size={14} /> Select leads</button>
+                )}
+              </Field>
+            )}
+
+            {audienceMode === 'status' && (
+              <Field label="Which leads?">
+                <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, overflow: 'hidden' }}>
+                  {[...(audience?.statuses || []), ...(audience?.total > 0 ? [{ value: 'all', label: 'Everyone', count: audience.total }] : [])].map((s) => (
+                    <label key={s.value} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: `1px solid ${C.border}`, cursor: 'pointer', background: targetStatus === s.value ? C.accentDim : C.surface, fontSize: 13, color: C.text }}>
+                      <input type="radio" name="lead-stage" checked={targetStatus === s.value} onChange={() => setTargetStatus(s.value)} />
+                      <span style={{ flex: 1 }}>{s.label}</span>
+                      <span style={{ color: C.muted, fontSize: 12 }}>{formatNumber(s.count)}</span>
+                    </label>
+                  ))}
+                </div>
+                {targetStatus && <p style={{ fontSize: 12, color: TONES.amber.fg, marginTop: 6 }}>These are real customers. Everyone in this group who agreed to messages will get it.</p>}
+              </Field>
+            )}
 
             {targetStatus === AUDIENCE_TAG && (
               <Field label="Label" hint="Your workspace's labels, with how many contacts of this brand carry each. Add labels on the Leads page.">
@@ -826,30 +898,30 @@ export const CampaignsView = () => {
                     return (
                       <div key={number} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, .6fr) minmax(0, 1.2fr) minmax(0, 1.4fr)', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                         <span style={{ color: C.accent, fontSize: 12, fontWeight: 700 }}>{`{{${number}}}`}{label && <small style={{ display: 'block', color: C.muted, fontSize: 10, fontWeight: 500 }}>{label}</small>}</span>
-                        <select
-                          aria-label={`What goes in {{${number}}}`}
+                        <ValuePicker
+                          label={`What goes in {{${number}}}`}
                           value={mapping.source === 'excel_parameter' ? (mapping.column ? `col:${mapping.column}` : 'excel_parameter') : mapping.source}
-                          onChange={(e) => {
-                            const choice = e.target.value;
+                          onChange={(choice) => {
                             if (choice.startsWith('col:')) update({ source: 'excel_parameter', column: choice.slice(4), value: '' });
                             else update({ source: choice, column: undefined, value: choice === 'custom' ? mapping.value : '' });
                           }}
-                          style={{ ...inputStyle, padding: '7px 8px', fontSize: 12 }}
-                        >
-                          {SOURCE_GROUPS.map(([group, sources]) => (
-                            <optgroup key={group} label={group}>
-                              {sources.map((value) => <option key={value} value={value}>{SOURCE_LABELS[value]}</option>)}
-                            </optgroup>
-                          ))}
-                          <optgroup label={targetStatus === AUDIENCE_LIST && fileColumns.length ? 'Columns in your file' : 'Columns in your file (upload a list first)'}>
-                            {targetStatus === AUDIENCE_LIST && fileColumns.map((column) => <option key={column} value={`col:${column}`}>{column}</option>)}
-                            {mapping.source === 'excel_parameter' && mapping.column && !(targetStatus === AUDIENCE_LIST && fileColumns.includes(mapping.column)) && <option value={`col:${mapping.column}`}>{mapping.column} (not in this file)</option>}
-                            {(mapping.source === 'excel_parameter' && !mapping.column) || (targetStatus === AUDIENCE_LIST && !fileColumns.length)
-                              ? <option value="excel_parameter" disabled={targetStatus !== AUDIENCE_LIST}>{`Column "${section === 'header' ? 'Header' : 'Body'} {{${number}}}" (sample file)`}</option>
-                              : null}
-                            {targetStatus !== AUDIENCE_LIST && <option value="" disabled>Choose "Upload Custom List" to use your file's columns</option>}
-                          </optgroup>
-                        </select>
+                          options={[
+                            ...SOURCE_GROUPS.map(([group, sources]) => ({
+                              group,
+                              items: sources.map((value) => ({ value, label: SOURCE_LABELS[value], hint: value === 'custom' ? 'Same text for everyone, e.g. Diwali Offer' : SOURCE_HINTS[value] })),
+                            })),
+                            {
+                              group: 'Columns in your file',
+                              items: [
+                                ...(targetStatus === AUDIENCE_LIST ? fileColumns.map((column) => ({ value: `col:${column}`, label: column, hint: 'Each person gets their own value from this column' })) : []),
+                                ...(mapping.source === 'excel_parameter' && mapping.column && !(targetStatus === AUDIENCE_LIST && fileColumns.includes(mapping.column)) ? [{ value: `col:${mapping.column}`, label: `${mapping.column} (not in this file)` }] : []),
+                                ...((mapping.source === 'excel_parameter' && !mapping.column) || (targetStatus === AUDIENCE_LIST && !fileColumns.length)
+                                  ? [{ value: 'excel_parameter', label: `Column "${section === 'header' ? 'Header' : 'Body'} {{${number}}}"`, hint: 'From the sample file', disabled: targetStatus !== AUDIENCE_LIST }] : []),
+                              ],
+                              note: targetStatus !== AUDIENCE_LIST ? 'Choose "Upload a list" above to use your Excel columns here.' : (!fileColumns.length ? 'Upload your file above; its columns show here.' : ''),
+                            },
+                          ]}
+                        />
                         {mapping.source === 'custom' ? (
                           <input aria-label={`Text for {{${number}}}`} value={mapping.value || ''} onChange={(e) => update({ value: e.target.value })} placeholder="Type the text" style={{ ...inputStyle, padding: '7px 8px', fontSize: 12, borderColor: mapping.value?.trim() ? C.border : '#fca5a5' }} />
                         ) : (
@@ -907,6 +979,18 @@ export const CampaignsView = () => {
       )}
 
       {/* ── Review before sending ── */}
+      {pickerOpen && clientId && (
+        <LeadPicker
+          clientId={clientId}
+          statuses={audience?.statuses || []}
+          labels={audienceLabels(audience)}
+          marketing={!selectedTemplate || isMarketing(selectedTemplate)}
+          initial={pickedLeads}
+          onClose={() => setPickerOpen(false)}
+          onDone={(leads) => { setPickedLeads(leads); setPickerOpen(false); }}
+        />
+      )}
+
       {previewState && (() => {
         const p = previewState.data;
         const left = p.audience?.left_out || {};
@@ -1169,7 +1253,7 @@ const TemplatePreview = ({ template, mappings, campaignName, brandName }) => {
   return (
     <div style={{ background: '#efeae2', borderRadius: 12, padding: 14 }}>
       <div style={{ background: '#fff', borderRadius: '4px 12px 12px 12px', padding: '10px 12px', maxWidth: 360, boxShadow: '0 1px 1px rgba(0,0,0,.08)' }}>
-        {template.header_format && String(template.header_format).toUpperCase() !== 'TEXT' && (
+        {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(String(template.header_format || '').toUpperCase()) && (
           <div style={{ background: '#e2e8f0', borderRadius: 8, padding: 16, textAlign: 'center', fontSize: 11, color: C.muted, marginBottom: 8 }}>{String(template.header_format).toLowerCase()} header</div>
         )}
         {headerText && <p style={{ fontSize: 13, fontWeight: 700, color: '#111b21', marginBottom: 4 }}>{renderPreview(headerText, 'header', mappings, context)}</p>}
