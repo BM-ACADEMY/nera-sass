@@ -15,6 +15,24 @@
  *   6. per-number limits (resend gap, daily caps), claimed with one conditional
  *      update (claimSend), so parallel requests cannot pass them and they do
  *      not depend on the delivery log. A send Meta refused is given back.
+ *   7. the workspace's API plan (messages a month), counted with one
+ *      conditional update in messagingApiUsage.count, so parallel sends
+ *      cannot pass it (PLAN_LIMIT);
+ *   8. Afra's platform number (PLATFORM_WA_PHONE_NUMBER_ID) is never a sender
+ *      here, and a workspace can only send from a number connected in its
+ *      own workspace (Clients is tenant-scoped), so Afra's own number is never
+ *      used for an outside customer.
+ *
+ * Why this file is EXEMPT from sendPolicy (test/s2-send-policy-audit.test.js,
+ * #682, Kamar 19 Dec): sendPolicy decides messages to a workspace's own
+ * contacts (opt-in, STOP, 24-hour window, campaign wallet). Here the
+ * recipient is not a contact: the customer's own system asks us to send a
+ * one-time code or a utility notice from the customer's own approved number.
+ * These sends have their own rules, listed above and tested in
+ * test/messaging-api-guards.test.js: opted-out numbers refused
+ * (notifications), workspace or number paused refused, plan limit, resend gap,
+ * daily cap per number, approved AUTHENTICATION/UTILITY templates only (never
+ * marketing), and never Afra's number for an outside customer.
  * The rules themselves are in messagingApiRules.js (pure, tested). A code is
  * stored only as a hash and is never logged or returned.
  *
@@ -52,7 +70,16 @@ async function senderFor(tenant, requestedPhoneNumberId = null) {
   if (!sender) throw new ApiError(409, 'WHATSAPP_NOT_CONNECTED', 'No connected WhatsApp number matches the approved sending numbers.');
   if (sender.status !== 'verified') throw new ApiError(403, 'WHATSAPP_NOT_VERIFIED', 'The sending number is not verified yet.');
   gate.assertSenderApproved(tenant, sender.phoneNumberId);
+  // Afra's platform number is never an API sender for any workspace.
+  const platformId = String(process.env.PLATFORM_WA_PHONE_NUMBER_ID || '').trim();
+  if (platformId && String(sender.phoneNumberId) === platformId) throw new ApiError(403, 'SENDER_NOT_APPROVED', 'This sending number is not approved for the Messaging API.');
   return sender;
+}
+
+// The API plan's messages a month, or null when the workspace has no API plan.
+function planLimitOf(tenant) {
+  const plan = rules.API_PLANS[gate.settingsOf(tenant).api_plan];
+  return plan ? plan.messages_month : null;
 }
 
 async function requireWorkspaceMaySend(tenant) {
@@ -81,7 +108,7 @@ function requireAllowedCountry(digits) {
  * both pass. Returns a function that gives the send back (used when Meta
  * refused the message, so nothing went out).
  */
-async function claimSend({ type, key, now, dailyLimit, gapSeconds = 0 }) {
+async function claimSend({ type, key, now, dailyLimit, gapSeconds = 0, planLimit = null }) {
   const day = rules.indiaDay(now);
   try {
     await MessagingApiNumberLimits.updateOne({ type, phone_key: key }, { $setOnInsert: { created_at: now } }, { upsert: true });
@@ -101,13 +128,21 @@ async function claimSend({ type, key, now, dailyLimit, gapSeconds = 0 }) {
     const wait = rules.resendWait(row?.last_sent_at, now) || 1;
     throw new ApiError(429, 'RESEND_TOO_SOON', `Wait ${wait} seconds before sending another code to this number.`, { retry_after_seconds: wait });
   }
-  const giveBackUsage = await usage.count(type, now);
+  const giveBackNumber = () => MessagingApiNumberLimits.updateOne(
+    { type, phone_key: key, day, last_sent_at: now, count: { $gt: 0 } },
+    { $inc: { count: -1 }, $set: { last_sent_at: before.last_sent_at ?? null } },
+  );
+  let giveBackUsage;
+  try {
+    giveBackUsage = await usage.count(type, now, { limit: planLimit });
+  } catch (error) {
+    await giveBackNumber();
+    if (error instanceof usage.PlanLimitError) throw new ApiError(429, 'PLAN_LIMIT', error.message);
+    throw error;
+  }
   return async () => {
     await giveBackUsage();
-    await MessagingApiNumberLimits.updateOne(
-      { type, phone_key: key, day, last_sent_at: now, count: { $gt: 0 } },
-      { $inc: { count: -1 }, $set: { last_sent_at: before.last_sent_at ?? null } },
-    );
+    await giveBackNumber();
   };
 }
 
@@ -170,7 +205,7 @@ async function sendOtp({ tenant, apiKey, body, now = new Date() }) {
   const key = rules.phoneKey(digits);
   if (isTestKey(apiKey)) return sendTestOtp({ tenant, apiKey, digits, key, template, now });
   await require('./otpLimits').getSettings(); // fresh settings for this send
-  const giveBack = await claimSend({ type: 'otp', key, now, dailyLimit: rules.OTP_DAILY_LIMIT_PER_NUMBER, gapSeconds: rules.OTP_RESEND_SECONDS });
+  const giveBack = await claimSend({ type: 'otp', key, now, dailyLimit: rules.OTP_DAILY_LIMIT_PER_NUMBER, gapSeconds: rules.OTP_RESEND_SECONDS, planLimit: planLimitOf(tenant) });
 
   const code = rules.generateCode();
   const [row] = await MessagingApiOtps.create([{ api_key_id: apiKey.id, phone_key: key, code_hash: 'pending', status: 'sending', test: false, expires_at: new Date(now.getTime() + rules.OTP_TTL_SECONDS * 1000), sent_at: now }]);
@@ -263,7 +298,7 @@ async function sendNotification({ tenant, apiKey, body, now = new Date() }) {
     await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'sent', test: true });
     return { status: 'accepted', message_id: `test_${crypto.randomBytes(12).toString('hex')}`, test: true };
   }
-  const giveBack = await claimSend({ type: 'notification', key, now, dailyLimit: rules.NOTIFICATION_DAILY_LIMIT_PER_NUMBER });
+  const giveBack = await claimSend({ type: 'notification', key, now, dailyLimit: rules.NOTIFICATION_DAILY_LIMIT_PER_NUMBER, planLimit: planLimitOf(tenant) });
   try {
     const waMsgId = await postTemplate(sender, digits, template, parameters.length ? [{ type: 'body', parameters: parameters.map((text) => ({ type: 'text', text })) }] : []);
     await logSend({ apiKeyId: apiKey.id, type: 'notification', template: template.name, digits, status: 'sent', waMsgId });
