@@ -1669,6 +1669,8 @@ function startBackgroundJobs() {
   }
   // Start campaign message queue processor
   startCampaignQueueProcessor();
+  // Campaigns from the platform's own number (admin panel Campaigns)
+  require('./services/platformCampaigns').startWorker({ ready: dbConnected, runAsSystem });
 
   // Reset any stuck publishing jobs on startup to prevent limbo states
   if (moduleEnabled('contentos')) models.PublishQueue.updateMany(

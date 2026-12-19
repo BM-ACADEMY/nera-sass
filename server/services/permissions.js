@@ -105,6 +105,8 @@ const STAFF_PERMISSIONS = {
   'platform.meta.admin': ['founder'],
   // The platform's own WhatsApp inbox (admin panel WhatsApp Chat).
   'platform.inbox': ['founder', 'ops'],
+  // Bulk campaigns from that number (admin panel Campaigns).
+  'platform.campaigns': ['founder', 'ops'],
   'platform.reports': ['founder', 'ops'],
   'platform.openrouter.view': ['founder'],
   'platform.audit.view': ['founder', 'ops'],

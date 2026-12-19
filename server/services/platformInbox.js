@@ -14,7 +14,7 @@
  * approved templates.
  */
 const axios = require('axios');
-const { PlatformWaContacts, PlatformWaMessages, MetaWhatsappPhoneNumbers, MetaWhatsappTemplates } = require('../models');
+const { PlatformWaContacts, PlatformWaMessages, PlatformCampaignRecipients, MetaWhatsappPhoneNumbers, MetaWhatsappTemplates } = require('../models');
 const { notifyStaff } = require('./realtime');
 const mediaStore = require('./mediaStore');
 const { runAsSystem } = require('./tenantContext');
@@ -49,6 +49,7 @@ class InboxError extends Error {
 }
 
 const { describeInbound } = require('./waInboundText');
+const { consentKeywordChange } = require('./optOutKeywords');
 
 const digits = (value) => String(value || '').replace(/\D/g, '');
 const windowOpen = (contact, now = Date.now()) => Boolean(contact?.last_inbound_at) && now - new Date(contact.last_inbound_at).getTime() < WINDOW_MS;
@@ -116,6 +117,31 @@ function copyMedia(saved, msg) {
     .catch((error) => console.error('[Platform inbox] Media copy failed:', error.message));
 }
 
+// Campaign side of an incoming message: STOP / START, and which campaign it answers.
+const REPLY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+async function noteCampaignReply(contact, msg, text, at) {
+  if (['text', 'button', 'interactive'].includes(msg.type)) {
+    const { kind } = consentKeywordChange(text, { optedOut: contact.marketing_status === 'opted_out' });
+    const status = { opt_out: 'opted_out', opt_in: 'opted_in' }[kind];
+    if (status) await PlatformWaContacts.updateOne({ id: contact.id }, { $set: { marketing_status: status, marketing_status_at: at, marketing_source: 'inbound_keyword' } });
+  }
+  const sentRecently = { wa_id: contact.wa_id, status: 'sent', sent_at: { $gte: new Date(at.getTime() - REPLY_WINDOW_MS) } };
+  // A quoted reply names its message; any other reply counts for the newest campaign.
+  if (msg.context?.id) sentRecently.wa_message_id = msg.context.id;
+  await PlatformCampaignRecipients.findOneAndUpdate(sentRecently, { $min: { replied_at: at } }, { sort: { sent_at: -1 } });
+}
+
+// Delivery receipts of campaign messages, for the campaign report.
+async function noteCampaignStatus(s) {
+  const at = s.timestamp ? new Date(Number(s.timestamp) * 1000) : new Date();
+  const update = {
+    delivered: { $min: { delivered_at: at } },
+    read: { $min: { delivered_at: at, read_at: at } },
+    failed: { $set: { status: 'failed', error: s.errors?.[0]?.title || s.errors?.[0]?.message || 'Delivery failed' } },
+  }[s.status];
+  if (update) await PlatformCampaignRecipients.updateOne({ wa_message_id: s.id }, update);
+}
+
 /** Stores one webhook `value` for the platform number: messages and statuses. */
 async function handleWebhookValue(value = {}) {
   const names = new Map((value.contacts || []).map((c) => [digits(c.wa_id), c.profile?.name || null]));
@@ -155,6 +181,7 @@ async function handleWebhookValue(value = {}) {
       throw error;
     }
     copyMedia(saved, msg);
+    await noteCampaignReply(contact, msg, text, at);
     await PlatformWaContacts.updateOne({ id: contact.id }, {
       $set: {
         last_message_at: at, last_message_preview: text.slice(0, 160), last_message_direction: 'inbound',
@@ -167,6 +194,7 @@ async function handleWebhookValue(value = {}) {
 
   for (const s of value.statuses || []) {
     if (!s.id || !s.status) continue;
+    await noteCampaignStatus(s);
     const message = await PlatformWaMessages.findOne({ wa_message_id: s.id }, { _id: 0, id: 1, contact_id: 1, status: 1 }).lean();
     if (!message) continue;
     // When each step happened, for "Message info".
@@ -205,6 +233,7 @@ async function deliver(contact, { type, text, templateName, preview, extra, repl
     reply_to_wa_id: replyToWaId || null, ...(extra || {}),
   })).toObject();
   let result;
+  let send = null; // how it failed, for callers that retry
   try {
     const res = await axios.post(`${graphBase()}/${platformPhoneId()}/messages`, {
       messaging_product: 'whatsapp', recipient_type: 'individual', to: contact.wa_id, ...payload,
@@ -216,13 +245,14 @@ async function deliver(contact, { type, text, templateName, preview, extra, repl
   } catch (error) {
     const reason = error.response?.data?.error?.error_user_msg || error.response?.data?.error?.message || error.message || 'Meta refused the message';
     await PlatformWaMessages.updateOne({ id: record.id }, { $set: { status: 'failed', error: reason } });
+    send = { httpStatus: error.response?.status || null, metaCode: error.response?.data?.error?.code ?? null, networkCode: error.code || null };
     result = { ...record, status: 'failed', error: reason };
   }
   await PlatformWaContacts.updateOne({ id: contact.id }, { $set: {
     last_message_at: new Date(), last_message_preview: String(preview || text || '').slice(0, 160), last_message_direction: 'outbound', updated_at: new Date(),
   } });
   changed(contact.id);
-  if (result.status === 'failed') throw Object.assign(new InboxError(400, `Not sent: ${result.error}`, 'SEND_FAILED'), { message_record: result });
+  if (result.status === 'failed') throw Object.assign(new InboxError(400, `Not sent: ${result.error}`, 'SEND_FAILED'), { message_record: result, send });
   return result;
 }
 
