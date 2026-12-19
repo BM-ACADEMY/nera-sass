@@ -101,6 +101,8 @@ async function enqueueCampaign(campaignId, leads, campaign) {
     template_language: campaign.template_language || 'en',
     template_body: campaign.template_body || '',
     template_header: campaign.template_header || '',
+    header_format: campaign.header_format || '',
+    header_media_id: campaign.header_media_id || '',
     template_parameters: campaign.template_parameters || {},
     recipient_parameters: lead.template_parameters || {},
     recipient_data: {

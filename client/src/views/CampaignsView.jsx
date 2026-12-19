@@ -141,6 +141,9 @@ export const CampaignsView = () => {
   const [sendType, setSendType] = useState('now');
   const [scheduledAt, setScheduledAt] = useState('');
   const [limit, setLimit] = useState(null);
+  // Header file for image/video/document templates: { name, mediaId, uploading, error }
+  const [headerMedia, setHeaderMedia] = useState(null);
+  const headerInput = useRef(null);
 
   // Custom list
   const [listFile, setListFile] = useState(null);
@@ -167,6 +170,8 @@ export const CampaignsView = () => {
 
   const selectedBrand = clients.find((c) => String(c.id) === String(clientId));
   const selectedTemplate = templates.find((t) => String(t.id) === String(templateId));
+  const headerFormat = String(selectedTemplate?.header_format || '').toUpperCase();
+  const needsHeaderMedia = ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(headerFormat);
   const isBrandConnected = (brand) => Boolean(brand?.wa_token_configured && brand?.wa_business_id);
 
   // ── data loading ──────────────────────────────────────────
@@ -298,6 +303,21 @@ export const CampaignsView = () => {
     if (listFile && targetStatus === AUDIENCE_LIST) checkList(listFile);
   }, [mappingKey, clientId]);
 
+  // The header file goes to the brand's number now; the campaign keeps its media id.
+  const pickHeaderFile = async (file) => {
+    if (!file) return;
+    if (!clientId) { setHeaderMedia({ error: 'Choose a brand first.' }); return; }
+    setHeaderMedia({ name: file.name, uploading: true });
+    try {
+      const data = await campaignsApi.uploadHeaderMedia({ file, clientId, format: headerFormat });
+      setHeaderMedia({ name: file.name, mediaId: data.media_id });
+    } catch (err) {
+      setHeaderMedia({ name: file.name, error: friendlyError(err, 'Could not upload the file. Please try again.') });
+    }
+  };
+  // A media id belongs to one brand's number: choose the file again for another brand.
+  useEffect(() => { setHeaderMedia(null); }, [clientId]);
+
   const downloadSample = async () => {
     try {
       await campaignsApi.downloadSample(templateParameters);
@@ -331,6 +351,10 @@ export const CampaignsView = () => {
         if (!mapping || (mapping.source === 'custom' && !mapping.value?.trim())) return `Fill in the value for {{${number}}} in the ${section === 'header' ? 'header' : 'message'}.`;
         if (mapping.source === 'excel_parameter' && targetStatus !== AUDIENCE_LIST) return `{{${number}}} takes its value from an uploaded list. Choose "Upload Custom List" or pick another value.`;
       }
+    }
+    if (needsHeaderMedia) {
+      if (headerMedia?.uploading) return 'The header file is still uploading. One moment.';
+      if (!headerMedia?.mediaId) return `This template has a header ${headerFormat.toLowerCase()}. Upload it before sending.`;
     }
     if (!targetStatus) return 'Choose who should receive it.';
     if (targetStatus === AUDIENCE_TAG && !tagId) return 'Choose a label.';
@@ -367,6 +391,7 @@ export const CampaignsView = () => {
         // A wall-clock time: the server reads it in the workspace's time zone.
         scheduled_at: sendType === 'later' ? scheduledAt : null,
         template_parameters: templateParameters,
+        ...(needsHeaderMedia ? { header_media_id: headerMedia?.mediaId } : {}),
       };
       const { preview } = await api.previewCampaign(payload);
       setSendRestLater(false);
@@ -409,6 +434,7 @@ export const CampaignsView = () => {
     setName('');
     setTemplateId('');
     setTemplateParameters({ body: {}, header: {} });
+    setHeaderMedia(null);
     setTagId('');
     setListFile(null);
     setListCheck(null);
@@ -728,6 +754,7 @@ export const CampaignsView = () => {
                 const template = templates.find((item) => String(item.id) === String(e.target.value));
                 setTemplateId(e.target.value);
                 setTemplateParameters(createDefaultParameterMappings(template));
+                setHeaderMedia(null);
               }} style={inputStyle}>
                 <option value="">{campaignTemplates.length ? 'Select a template' : 'No approved templates'}</option>
                 {campaignTemplates.map((t) => {
@@ -758,6 +785,27 @@ export const CampaignsView = () => {
                 )}
                 <TemplatePreview template={selectedTemplate} mappings={templateParameters} campaignName={name} brandName={selectedBrand?.name} />
               </div>
+            )}
+
+            {selectedTemplate && needsHeaderMedia && (
+              <Field
+                label={`Header ${headerFormat.toLowerCase()}`}
+                hint={headerFormat === 'IMAGE' ? 'JPG or PNG, up to 5 MB. Everyone in this campaign gets this image.' : headerFormat === 'VIDEO' ? 'MP4, up to 16 MB.' : 'PDF, up to 100 MB.'}
+              >
+                <input
+                  ref={headerInput}
+                  type="file"
+                  accept={headerFormat === 'IMAGE' ? 'image/jpeg,image/png' : headerFormat === 'VIDEO' ? 'video/mp4' : 'application/pdf'}
+                  onChange={(e) => { pickHeaderFile(e.target.files?.[0]); e.target.value = ''; }}
+                  style={{ display: 'none' }}
+                />
+                <button type="button" onClick={() => headerInput.current?.click()} disabled={headerMedia?.uploading} style={{ ...secondaryButton, width: '100%' }}>
+                  {headerMedia?.uploading ? <RefreshCw size={14} className="cmp-spin" /> : <Upload size={14} />}
+                  {headerMedia?.uploading ? 'Uploading…' : headerMedia?.name ? `${headerMedia.name} · change` : `Choose ${headerFormat.toLowerCase()}`}
+                </button>
+                {headerMedia?.mediaId && <p style={{ fontSize: 12, color: TONES.green.fg, marginTop: 6 }}>Ready to send.</p>}
+                {headerMedia?.error && <p role="alert" style={{ fontSize: 12, color: TONES.red.fg, marginTop: 6 }}>{headerMedia.error}</p>}
+              </Field>
             )}
 
             {selectedTemplate && ['header', 'body'].map((section) => {

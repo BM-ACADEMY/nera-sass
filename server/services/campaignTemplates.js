@@ -63,6 +63,9 @@ function validateCampaignParameterMappings(template, mappings) {
   return null;
 }
 
+// Template header formats that need a file sent with every message.
+const MEDIA_HEADER_FORMATS = ['IMAGE', 'VIDEO', 'DOCUMENT'];
+
 /** The Graph API `template` object for a queued campaign row. */
 function campaignTemplatePayload(msg) {
   const templatePayload = { name: msg.template_name, language: { code: msg.template_language || 'en' } };
@@ -70,7 +73,12 @@ function campaignTemplatePayload(msg) {
   const headerVariables = getTemplateVariableNumbers(msg.template_header);
   const mappings = parseJson(msg.template_parameters);
   const components = [];
-  if (headerVariables.length) {
+  const headerFormat = String(msg.header_format || '').toUpperCase();
+  if (MEDIA_HEADER_FORMATS.includes(headerFormat)) {
+    // Image/video/document header: Meta needs the media id uploaded for this campaign.
+    const kind = headerFormat.toLowerCase();
+    components.push({ type: 'header', parameters: [{ type: kind, [kind]: { id: String(msg.header_media_id || '') } }] });
+  } else if (headerVariables.length) {
     components.push({ type: 'header', parameters: headerVariables.map((number) => ({ type: 'text', text: resolveCampaignParameter(mappings.header?.[String(number)], msg) })) });
   }
   if (bodyVariables.length) {
@@ -95,5 +103,6 @@ module.exports = {
   resolveCampaignParameter,
   validateCampaignParameterMappings,
   campaignTemplatePayload,
+  MEDIA_HEADER_FORMATS,
   renderCampaignBody,
 };
