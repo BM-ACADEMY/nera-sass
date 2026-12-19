@@ -169,6 +169,7 @@ async function sendOtp({ tenant, apiKey, body, now = new Date() }) {
   const template = await templateRow(sender, body?.template, body?.language, 'otp');
   const key = rules.phoneKey(digits);
   if (isTestKey(apiKey)) return sendTestOtp({ tenant, apiKey, digits, key, template, now });
+  await require('./otpLimits').getSettings(); // fresh settings for this send
   const giveBack = await claimSend({ type: 'otp', key, now, dailyLimit: rules.OTP_DAILY_LIMIT_PER_NUMBER, gapSeconds: rules.OTP_RESEND_SECONDS });
 
   const code = rules.generateCode();

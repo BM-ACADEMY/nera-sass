@@ -51,6 +51,7 @@ test('defaults are Kamar\'s numbers and each one is a setting', async () => {
   const s = await limits.getSettings({ fresh: true });
   assert.deepStrictEqual({ ...s }, {
     per_phone_hour: 3, per_phone_day: 5, resend_seconds: 60, expiry_minutes: 5, wrong_attempts: 5, block_minutes: 30, per_ip_hour: 10, per_ip_day: 30, system_day: 500,
+    api_expiry_minutes: 5, api_max_attempts: 3, api_resend_seconds: 30, api_per_phone_day: 10,
   });
   const changed = await limits.updateSettings({ per_phone_hour: 4, system_day: 800 });
   assert.strictEqual(changed.per_phone_hour, 4);
@@ -209,4 +210,33 @@ test('admin: staff read and change the limits without a release', async () => {
   assert.strictEqual((await limits.getSettings()).system_day, 600);
   const bad = await request(app).put('/api/admin/otp-limits').set(auth).send({ system_day: -1 });
   assert.strictEqual(bad.status, 400);
+});
+
+test('Messaging API OTP numbers are their own settings (plan numbers), apart from login', async () => {
+  const rules = require('../services/messagingApiRules');
+  const s = await limits.getSettings({ fresh: true });
+  // Login (Kamar 18 Dec) and API (plan, 19 Dec) differ and stay separate.
+  assert.deepStrictEqual([s.wrong_attempts, s.resend_seconds, s.per_phone_day], [5, 60, 5]);
+  assert.deepStrictEqual([rules.OTP_TTL_SECONDS, rules.OTP_MAX_ATTEMPTS, rules.OTP_RESEND_SECONDS, rules.OTP_DAILY_LIMIT_PER_NUMBER], [300, 3, 30, 10]);
+  await limits.updateSettings({ api_per_phone_day: 12, api_resend_seconds: 45 });
+  assert.strictEqual(rules.OTP_DAILY_LIMIT_PER_NUMBER, 12);
+  assert.strictEqual(rules.OTP_RESEND_SECONDS, 45);
+  assert.strictEqual((await limits.getSettings()).per_phone_day, 5, 'changing the API limit does not touch login');
+});
+
+test('the system-cap alert goes to support@getnera.in by default', async () => {
+  const notify = require('../services/notify');
+  const sentMail = [];
+  const orig = notify.send;
+  notify.send = async (m) => { sentMail.push(m); };
+  delete process.env.OTP_ALERT_EMAIL;
+  try {
+    await limits.updateSettings({ system_day: 1, per_ip_hour: 1000, per_ip_day: 1000 });
+    await take('919811111001', null, 0);
+    await refusedWith(take('919811111002', null, 1), 'OTP_SYSTEM_LIMIT');
+    assert.strictEqual(sentMail.length, 1);
+    assert.strictEqual(sentMail[0].to, 'support@getnera.in');
+  } finally {
+    notify.send = orig;
+  }
 });

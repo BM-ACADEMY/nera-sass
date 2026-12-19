@@ -12,7 +12,12 @@
  *   per_ip_hour      10   codes asked for from one IP in an hour
  *   per_ip_day       30   codes asked for from one IP in a day
  *   system_day       500  codes for the whole system in a day; then sending
- *                         stops and staff are alerted (OTP_ALERT_EMAIL)
+ *                         stops and staff are alerted (support@getnera.in,
+ *                         or OTP_ALERT_EMAIL)
+ *
+ * Messaging API OTPs (customers' own numbers) have their own settings, the
+ * plan numbers: api_expiry_minutes 5, api_max_attempts 3,
+ * api_resend_seconds 30, api_per_phone_day 10 (messagingApiRules.js).
  *
  * Every number is a setting (collection otp_limit_settings, admin
  * GET/PUT /api/admin/otp-limits), so staff change it without a release.
@@ -43,6 +48,12 @@ const KAMAR_DEFAULTS = Object.freeze({
   per_ip_hour: 10,
   per_ip_day: 30,
   system_day: 500,
+  // Messaging API OTPs that customers send from their own number (the plan
+  // numbers, Kamar 19 Dec). Separate from the login limits above.
+  api_expiry_minutes: 5,
+  api_max_attempts: 3,
+  api_resend_seconds: 30,
+  api_per_phone_day: 10,
 });
 // Smallest and largest value staff may set for each limit.
 const RANGES = Object.freeze({
@@ -55,6 +66,10 @@ const RANGES = Object.freeze({
   per_ip_hour: [1, 10000],
   per_ip_day: [1, 100000],
   system_day: [1, 1000000],
+  api_expiry_minutes: [1, 60],
+  api_max_attempts: [1, 20],
+  api_resend_seconds: [0, 3600],
+  api_per_phone_day: [1, 1000],
 });
 const LABELS = Object.freeze({
   per_phone_hour: 'Codes to one phone number per hour',
@@ -66,6 +81,10 @@ const LABELS = Object.freeze({
   per_ip_hour: 'Codes asked for from one IP per hour',
   per_ip_day: 'Codes asked for from one IP per day',
   system_day: 'Codes for the whole system per day (then sending stops and staff are alerted)',
+  api_expiry_minutes: 'Messaging API: minutes a code stays valid',
+  api_max_attempts: 'Messaging API: wrong tries per code',
+  api_resend_seconds: 'Messaging API: seconds before a new code to the same number',
+  api_per_phone_day: 'Messaging API: codes to one phone number per day',
 });
 function defaults() {
   const out = {};
@@ -213,7 +232,8 @@ async function alertSystemCap(cap, now) {
   console.error(`[otp-limits] ${text}`);
   try {
     if (alertHook) await alertHook({ cap, text });
-    const to = process.env.OTP_ALERT_EMAIL;
+    // Kamar, 19 Dec: the alert goes to support@getnera.in.
+    const to = process.env.OTP_ALERT_EMAIL || 'support@getnera.in';
     if (to) await require('./notify').send({ to, subject: 'Getnera: daily OTP limit reached, sending stopped', text });
   } catch (error) {
     console.error('[otp-limits] alert not sent:', error.message);
