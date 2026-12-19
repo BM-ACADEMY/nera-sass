@@ -91,6 +91,10 @@ test('a Meta refusal gives the day back; the AFRA number is never a sender; off 
   process.env.PLATFORM_WA_PHONE_NUMBER_ID = '1437780719414090';
   assert.strictEqual((await send({ phone: '9123456780', opt_in: true })).status, 503);
   process.env.PLATFORM_WA_PHONE_NUMBER_ID = '1336121909591575';
+  // Extra blocked sender ids come from OTP_FORBIDDEN_SENDER_IDS (no release needed).
+  process.env.OTP_FORBIDDEN_SENDER_IDS = '5555, 1336121909591575';
+  assert.strictEqual((await send({ phone: '9123456780', opt_in: true })).status, 503);
+  delete process.env.OTP_FORBIDDEN_SENDER_IDS;
 
   process.env.OTP_DEMO_ENABLED = '';
   assert.strictEqual((await send({ phone: '9123456780', opt_in: true })).status, 503);
