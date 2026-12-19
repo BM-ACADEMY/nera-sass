@@ -4,12 +4,14 @@
  * options: [{ group, items: [{ value, label, hint, disabled }] }]
  */
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, Search } from 'lucide-react';
 
 const C = { text: '#0f172a', muted: '#64748b', border: '#e2e8f0', accent: '#0f766e', accentDim: '#f0fdfa', surface: '#fff' };
 
-export function ValuePicker({ value, options, onChange, label }) {
+export function ValuePicker({ value, options, onChange, label, placeholder = 'Choose…', searchable = false, fullWidth = false, disabled = false }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  useEffect(() => { if (!open) setQuery(''); }, [open]);
   const box = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -20,7 +22,9 @@ export function ValuePicker({ value, options, onChange, label }) {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
 
-  const current = options.flatMap((g) => g.items).find((item) => item.value === value);
+  const current = options.flatMap((g) => g.items).find((item) => String(item.value) === String(value));
+  const q = query.trim().toLowerCase();
+  const shown = q ? options.map((g) => ({ ...g, note: '', items: g.items.filter((i) => `${i.label} ${i.hint || ''}`.toLowerCase().includes(q)) })) : options;
   return (
     <div ref={box} style={{ position: 'relative' }}>
       <button
@@ -28,17 +32,25 @@ export function ValuePicker({ value, options, onChange, label }) {
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
+        disabled={disabled}
         onClick={() => setOpen((o) => !o)}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, background: C.surface, border: `1px solid ${open ? C.accent : C.border}`, borderRadius: 8, padding: '8px 10px', fontSize: 13, color: C.text, textAlign: 'left', cursor: 'pointer' }}
+        style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, background: C.surface, border: `1px solid ${open ? C.accent : C.border}`, borderRadius: 8, padding: '9px 11px', fontSize: 13, color: C.text, textAlign: 'left', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.6 : 1 }}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }}>{current?.label || 'Choose…'}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: current ? 600 : 400, color: current ? C.text : C.muted }}>{current?.label || placeholder}</span>
         <ChevronDown size={15} color={C.muted} style={{ flexShrink: 0, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
       </button>
       {open && (
-        <div role="listbox" style={{ position: 'absolute', zIndex: 60, top: 'calc(100% + 4px)', left: 0, minWidth: '100%', width: 300, maxHeight: 340, overflowY: 'auto', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, boxShadow: '0 12px 30px rgba(15,23,42,.15)', padding: 6 }}>
-          {options.filter((g) => g.items.length || g.note).map((g) => (
+        <div role="listbox" style={{ position: 'absolute', zIndex: 60, top: 'calc(100% + 4px)', left: 0, minWidth: '100%', width: fullWidth ? '100%' : 300, maxHeight: 360, overflowY: 'auto', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, boxShadow: '0 12px 30px rgba(15,23,42,.15)', padding: 6 }}>
+          {searchable && (
+            <div style={{ position: 'relative', padding: '2px 2px 6px' }}>
+              <Search size={14} color={C.muted} style={{ position: 'absolute', left: 11, top: 11 }} />
+              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" style={{ width: '100%', border: `1px solid ${C.border}`, borderRadius: 7, padding: '7px 9px 7px 30px', fontSize: 13, outline: 'none' }} />
+            </div>
+          )}
+          {q && !shown.some((g) => g.items.length) && <p style={{ padding: 10, fontSize: 12, color: C.muted }}>Nothing matches.</p>}
+          {shown.filter((g) => g.items.length || g.note).map((g) => (
             <div key={g.group} style={{ marginBottom: 4 }}>
-              <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: C.muted, padding: '6px 8px 4px' }}>{g.group}</p>
+              {g.group && <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: C.muted, padding: '6px 8px 4px' }}>{g.group}</p>}
               {g.items.map((item) => {
                 const on = item.value === value;
                 return (

@@ -720,11 +720,15 @@ export const CampaignsView = () => {
             </Field>
 
             <Field label="Brand" hint={clients.length === 1 ? 'Your workspace brand is selected.' : undefined}>
-              <select value={clientId} onChange={(e) => { setClientId(e.target.value); setTemplateId(''); setTemplateParameters({ body: {}, header: {} }); }} style={inputStyle}>
-                {!clients.length && <option value="">No brand yet</option>}
-                {clients.length > 1 && !clientId && <option value="">Select a brand</option>}
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}{isBrandConnected(c) ? '' : ' (WhatsApp not connected)'}</option>)}
-              </select>
+              <ValuePicker
+                fullWidth
+                label="Brand"
+                placeholder={clients.length ? 'Select a brand' : 'No brand yet'}
+                disabled={!clients.length}
+                value={clientId}
+                onChange={(id) => { setClientId(String(id)); setTemplateId(''); setTemplateParameters({ body: {}, header: {} }); }}
+                options={[{ group: '', items: clients.map((c) => ({ value: String(c.id), label: c.name, hint: isBrandConnected(c) ? 'WhatsApp connected' : 'WhatsApp not connected' })) }]}
+              />
             </Field>
 
             <Field label="Who gets this message?" hint={audience?.error || (!audienceMode ? 'Choose one. Nobody is selected until you choose.' : undefined)}>
@@ -777,10 +781,15 @@ export const CampaignsView = () => {
 
             {targetStatus === AUDIENCE_TAG && (
               <Field label="Label" hint="Your workspace's labels, with how many contacts of this brand carry each. Add labels on the Leads page.">
-                <select value={tagId} onChange={(e) => setTagId(e.target.value)} style={inputStyle}>
-                  <option value="">Select a label</option>
-                  {audienceLabels(audience).map((tag) => <option key={tag.id} value={tag.id} disabled={!tag.lead_count}>{tag.name} ({formatNumber(tag.lead_count)})</option>)}
-                </select>
+                <ValuePicker
+                  fullWidth
+                  searchable
+                  label="Label"
+                  placeholder="Select a label"
+                  value={tagId}
+                  onChange={(id) => setTagId(String(id))}
+                  options={[{ group: '', items: audienceLabels(audience).map((tag) => ({ value: String(tag.id), label: tag.name, hint: `${formatNumber(tag.lead_count)} contact${tag.lead_count === 1 ? '' : 's'}`, disabled: !tag.lead_count })) }]}
+                />
               </Field>
             )}
 
@@ -826,18 +835,31 @@ export const CampaignsView = () => {
                 </button>
               )}
             >
-              <select value={templateId} onChange={(e) => {
-                const template = templates.find((item) => String(item.id) === String(e.target.value));
-                setTemplateId(e.target.value);
-                setTemplateParameters(createDefaultParameterMappings(template));
-                setHeaderMedia(null);
-              }} style={inputStyle}>
-                <option value="">{campaignTemplates.length ? 'Select a template' : 'No approved templates'}</option>
-                {campaignTemplates.map((t) => {
-                  const problem = getCampaignTemplateError(t);
-                  return <option key={t.id} value={t.id} disabled={Boolean(problem)}>{t.name} · {isMarketing(t) ? 'Marketing' : String(t.category || 'Utility').charAt(0) + String(t.category || 'utility').slice(1).toLowerCase()}{problem ? ' (cannot be used)' : ''}</option>;
-                })}
-              </select>
+              <ValuePicker
+                fullWidth
+                searchable
+                label="Approved template"
+                placeholder={campaignTemplates.length ? 'Select a template' : 'No approved templates'}
+                disabled={!campaignTemplates.length}
+                value={templateId}
+                onChange={(id) => {
+                  const template = templates.find((item) => String(item.id) === String(id));
+                  setTemplateId(String(id));
+                  setTemplateParameters(createDefaultParameterMappings(template));
+                  setHeaderMedia(null);
+                }}
+                options={['MARKETING', 'UTILITY', 'AUTHENTICATION', 'OTHER'].map((cat) => ({
+                  group: { MARKETING: 'Marketing (offers, needs opt-in)', UTILITY: 'Utility (orders, updates)', AUTHENTICATION: 'Authentication (codes)', OTHER: 'Other' }[cat],
+                  items: campaignTemplates
+                    .filter((t) => { const c = String(t.category || 'UTILITY').toUpperCase(); return cat === 'OTHER' ? !['MARKETING', 'UTILITY', 'AUTHENTICATION'].includes(c) : c === cat; })
+                    .map((t) => {
+                      const problem = getCampaignTemplateError(t);
+                      const head = String(t.header_format || '').toUpperCase();
+                      const bits = [['IMAGE', 'VIDEO', 'DOCUMENT'].includes(head) ? `${head.charAt(0)}${head.slice(1).toLowerCase()} header` : null, t.language || null, problem ? 'Cannot be used' : null].filter(Boolean);
+                      return { value: String(t.id), label: t.name, hint: bits.join(' · ') || (String(t.body || '').slice(0, 60)), disabled: Boolean(problem) };
+                    }),
+                }))}
+              />
               {!campaignTemplates.length && (
                 <p style={{ color: C.muted, fontSize: 12, marginTop: 6 }}>
                   {syncingTemplates ? 'Syncing templates from Meta…'
