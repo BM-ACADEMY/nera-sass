@@ -58,6 +58,23 @@ export const campaignsApi = {
     return data;
   },
 
+  /** Uploads the header image/video/document of a template; returns { media_id }. */
+  async uploadHeaderMedia({ file, clientId, format }) {
+    const form = new FormData();
+    form.append('client_id', String(clientId));
+    form.append('format', String(format || ''));
+    form.append('file', file);
+    let response;
+    try {
+      response = await fetch(`${API_URL}/api/campaigns/header-media`, { method: 'POST', headers: authHeaders(), body: form });
+    } catch {
+      throw failure(0, null, 'Could not reach the server. Check your internet connection and try again.');
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw failure(response.status, data, 'Could not upload the file. Please try again.');
+    return data;
+  },
+
   /** Downloads the sample contact list for the chosen template. */
   async downloadSample(templateParameters) {
     const query = `mappings=${encodeURIComponent(JSON.stringify(templateParameters || {}))}`;

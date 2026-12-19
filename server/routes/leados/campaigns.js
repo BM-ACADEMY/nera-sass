@@ -32,6 +32,18 @@ const acceptList = (req, res, next) => listUpload.single('file')(req, res, (err)
   if (!err) return next();
   return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'This file is larger than 5 MB. Split it into smaller lists.' : LIST_UPLOAD_ERROR, code: 'LIST_INVALID' });
 });
+// Header file for image/video/document templates: uploaded once to the brand's
+// number on Meta, and its media id is sent in every message of the campaign.
+const { MEDIA_HEADER_FORMATS } = require('../../services/campaignTemplates');
+const waMedia = require('../../services/waMedia');
+const HEADER_MEDIA_MB = { IMAGE: 5, VIDEO: 16, DOCUMENT: 100 };
+const headerUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024, files: 1 } });
+const acceptHeaderFile = (req, res, next) => headerUpload.single('file')(req, res, (err) => {
+  if (!err) return next();
+  return res.status(400).json({ error: 'We could not read this file. Choose it again.', code: 'HEADER_MEDIA_INVALID' });
+});
+const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
+
 const parseMappings = (value) => {
   if (!value) return {};
   if (typeof value === 'object') return value;
@@ -169,6 +181,39 @@ app.post('/api/campaigns/audience/upload', auth, requireSection('campaigns'), ma
   }
 });
 
+// Uploads the header image/video/document of a media-header template to the
+// brand's WhatsApp number and returns the Meta media id for the campaign.
+app.post('/api/campaigns/header-media', auth, requireSection('campaigns'), manage, acceptHeaderFile, async (req, res) => {
+  try {
+    const format = String(req.body.format || '').toUpperCase();
+    if (!MEDIA_HEADER_FORMATS.includes(format)) return res.status(400).json({ error: 'Unknown header type.', code: 'HEADER_MEDIA_INVALID' });
+    if (!req.file?.buffer?.length) return res.status(400).json({ error: 'Choose a file.', code: 'HEADER_MEDIA_INVALID' });
+    const kind = format.toLowerCase();
+    if (req.file.size > HEADER_MEDIA_MB[format] * 1024 * 1024) return res.status(400).json({ error: `A header ${kind} can be at most ${HEADER_MEDIA_MB[format]} MB.`, code: 'HEADER_MEDIA_INVALID' });
+    if (!waMedia.fitsKind(kind, req.file.mimetype, req.file.size)) {
+      return res.status(400).json({ error: format === 'IMAGE' ? 'Use a JPG or PNG image up to 5 MB.' : `This file cannot be sent as a ${kind} on WhatsApp.`, code: 'HEADER_MEDIA_INVALID' });
+    }
+    const brand = req.body.client_id ? await Clients.findOne({ id: Number(req.body.client_id) }, { _id: 0, id: 1, phone_number_id: 1, wa_access_token: 1 }).lean() : null;
+    if (!brand) return res.status(400).json({ error: 'Choose a brand first.', code: 'HEADER_MEDIA_INVALID' });
+    if (!brand.phone_number_id || !brand.wa_access_token) return res.status(400).json({ error: 'Connect WhatsApp for this brand in Settings first.', code: 'WHATSAPP_NOT_CONNECTED' });
+    const form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('file', new Blob([req.file.buffer], { type: req.file.mimetype }), String(req.file.originalname || `header.${kind}`).slice(0, 120));
+    const response = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${brand.phone_number_id}/media`, {
+      method: 'POST', headers: { Authorization: `Bearer ${brand.wa_access_token}` }, body: form,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.id) {
+      console.warn('Campaign header media upload failed:', response.status, data?.error?.code);
+      return res.status(502).json({ error: 'WhatsApp did not accept this file. Try another file.', code: 'HEADER_MEDIA_UPLOAD_FAILED' });
+    }
+    res.json({ media_id: String(data.id) });
+  } catch (err) {
+    console.error('Campaign header media error:', err.message);
+    res.status(500).json({ error: 'Could not upload the file. Please try again.' });
+  }
+});
+
 // Preview before sending: who gets it, who is left out and why, example messages,
 // the number's limits and the schedule. Nothing is queued or sent.
 app.post('/api/campaigns/preview', auth, requireSection('campaigns'), manage, async (req, res) => {
@@ -192,7 +237,7 @@ app.post('/api/campaigns/preview', auth, requireSection('campaigns'), manage, as
 
 app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req, res) => {
   try {
-    const { name, client_id, template_id, target_status, scheduled_at, template_parameters = {}, preview_confirmed, send_rest_later } = req.body;
+    const { name, client_id, template_id, target_status, scheduled_at, template_parameters = {}, preview_confirmed, send_rest_later, header_media_id } = req.body;
     // A label audience must be one of this workspace's labels.
     const audience = await audienceLabel(req.body);
     if (audience.missing) return res.status(404).json(LABEL_NOT_FOUND);
@@ -228,7 +273,7 @@ app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req
 
     const selectedTemplate = await Templates.findOne(
       { id: template_id },
-      { _id: 0, id: 1, name: 1, status: 1, body: 1, header: 1, client_id: 1, parameter_definitions: 1 }
+      { _id: 0, id: 1, name: 1, status: 1, body: 1, header: 1, header_format: 1, client_id: 1, parameter_definitions: 1 }
     ).lean();
     if (!selectedTemplate) {
       return res.status(404).json({ error: 'Template not found.' });
@@ -245,6 +290,12 @@ app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req
     }
     const parameterError = validateCampaignParameterMappings(selectedTemplate, template_parameters);
     if (parameterError) return res.status(400).json({ error: parameterError });
+    const headerFormat = String(selectedTemplate.header_format || '').toUpperCase();
+    const mediaHeader = MEDIA_HEADER_FORMATS.includes(headerFormat);
+    const headerMediaId = mediaHeader ? String(header_media_id || '').trim() : '';
+    if (mediaHeader && !/^\d{1,32}$/.test(headerMediaId)) {
+      return res.status(400).json({ error: `This template has a header ${headerFormat.toLowerCase()}. Upload it before sending.`, code: 'HEADER_MEDIA_REQUIRED' });
+    }
     const usesExcelParameters = ['header', 'body'].some((section) =>
       Object.values(template_parameters?.[section] || {}).some((mapping) => mapping?.source === 'excel_parameter')
     );
@@ -259,6 +310,7 @@ app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req
       name: String(name).trim().slice(0, 120), client_id: Number(client_id), template_id: Number(template_id), target_status: target_status || 'all',
       target_label_id: audience.id, target_tag_id: null, scheduled_at: runAt, status: 'scheduled', timezone,
       send_rest_later: Boolean(preview.sending?.over_limit), created_by: req.user.id, created_at: new Date(), template_parameters,
+      header_format: mediaHeader ? headerFormat : null, header_media_id: headerMediaId || null,
     })).toObject();
 
     if (!runAt) {

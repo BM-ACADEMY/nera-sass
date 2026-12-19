@@ -14,6 +14,8 @@ module.exports = defineModel('campaign_message_queue', {
   template_language: { type: String, default: "en" },
   template_body: { type: String },
   template_header: { type: String },
+  header_format: { type: String },
+  header_media_id: { type: String },
   template_parameters: { type: Mixed, default: () => ({}) },
   recipient_parameters: { type: Mixed, default: () => ({}) },
   recipient_data: { type: Mixed, default: () => ({}) },
