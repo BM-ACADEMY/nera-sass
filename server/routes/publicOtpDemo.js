@@ -20,6 +20,10 @@ const whatsappOtp = require('../services/whatsappOtp');
 const platformInbox = require('../services/platformInbox');
 const otpLimits = require('../services/otpLimits');
 
+// Tries for one demo code. Separate from the wrong-code block on the number
+// (otpLimits wrong_attempts / block_minutes), which counts across codes.
+const MAX_ATTEMPTS = 5;
+
 const router = express.Router();
 const sys = (fn) => runAsSystem(fn, 'otp-demo');
 
@@ -139,7 +143,6 @@ router.post('/verify', verifyLimit, async (req, res) => {
     if (error instanceof otpLimits.OtpLimitError) return res.status(error.status).json({ error: error.message, code: error.code, ...error.extra });
     throw error;
   }
-  const MAX_ATTEMPTS = (await otpLimits.getSettings()).wrong_attempts;
   const phoneHash = keyed('phone', to);
   const row = await sys(() => OtpDemoSends.findOneAndUpdate(
     { phone_hash: phoneHash, day: whatsappOtp.indiaDay(), verified_at: null, attempts: { $lt: MAX_ATTEMPTS } },

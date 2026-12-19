@@ -117,7 +117,12 @@ function startOfIndiaDay(now = new Date()) {
 }
 const indiaDayNumber = (now = new Date()) => Number(new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10).replace(/-/g, ''));
 
-const secret = () => process.env.OTP_LIMIT_SECRET || process.env.JWT_SECRET || 'otp-limits';
+// No built-in fallback: the server already refuses to start without JWT_SECRET.
+function secret() {
+  const value = process.env.OTP_LIMIT_SECRET || process.env.JWT_SECRET;
+  if (!value) throw new Error('OTP limits need OTP_LIMIT_SECRET or JWT_SECRET');
+  return value;
+}
 const keyed = (kind, value) => crypto.createHmac('sha256', secret()).update(`otp-limits:${kind}:${value}`).digest('hex');
 const phoneKey = (digits) => keyed('phone', String(digits || '').replace(/\D/g, ''));
 const ipKey = (ip) => (ip ? keyed('ip', String(ip).replace(/^::ffff:/, '')) : null);
