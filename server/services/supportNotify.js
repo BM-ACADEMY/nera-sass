@@ -11,6 +11,9 @@
  * one conditional update before sending, so an event goes out at most once per
  * channel. Never throws: a failure is logged and recorded, nothing else.
  *
+ * A website ticket (routes/publicSupport.js) is different: every event goes by
+ * email to the address on the form, and nothing by WhatsApp.
+ *
  * WhatsApp goes out from the platform number (admin panel "WhatsApp Chat",
  * platformInbox.js) and shows up in that chat.
  *
@@ -32,6 +35,7 @@ const { notifyStaff } = require('./realtime');
 const platformInbox = require('./platformInbox');
 const sendPolicy = require('./sendPolicy');
 const notify = require('./notify');
+const { readFile } = require('./supportFiles');
 
 const env = (name, fallback = '') => String(process.env[name] || '').trim() || fallback;
 const TEMPLATES = {
@@ -78,6 +82,19 @@ async function sendEmail(ticket, event, people, extra) {
   const user = people.find((p) => p.email);
   if (!user) throw new Error('no email address for this ticket');
   const result = await notify.supportTicketEmail({ to: user.email, name: user.name, kind: event, ticketNo: ticket.ticket_no, ...extra });
+  return result.delivered ? sent(result.messageId) : skipped('Email is switched off on the server');
+}
+
+async function sendWebsiteEmail(ticket, event, { body, files = [] }) {
+  const result = await notify.websiteTicketEmail({
+    to: ticket.contact.email,
+    name: ticket.contact.name,
+    kind: event,
+    ticketNo: ticket.ticket_no,
+    topic: ticket.subject.split(': ')[0],
+    body: event === 'created' ? ticket.description : body,
+    attachments: await Promise.all(files.map(async (file) => ({ filename: file.name, contentType: file.mime, content: await readFile(file) }))),
+  });
   return result.delivered ? sent(result.messageId) : skipped('Email is switched off on the server');
 }
 
@@ -151,10 +168,16 @@ async function once(ticket, { channel, event, key }, send) {
  */
 function ticketEvent(ticket, event, { key = event, ...extra } = {}) {
   return runAsSystem(async () => {
+    if (ticket.channel === 'website') {
+      await once(ticket, { channel: 'email', event, key }, () => sendWebsiteEmail(ticket, event, extra));
+      notifyStaff('support:changed', { ticket_id: ticket.id });
+      return;
+    }
+    const { files = [], ...rest } = extra;
     const tenant = await Tenants.findOne({ id: ticket.tenant_id }, { _id: 0, owner_user_id: 1, support_whatsapp: 1 }).lean();
     const people = await peopleFor(ticket, tenant);
     await Promise.all([
-      once(ticket, { channel: 'email', event, key }, () => sendEmail(ticket, event, people, extra)),
+      once(ticket, { channel: 'email', event, key }, () => sendEmail(ticket, event, people, { ...rest, fileCount: files.length })),
       TEMPLATES[event] && once(ticket, { channel: 'whatsapp', event, key }, () => sendWhatsapp(ticket, event, people, tenant)),
     ]);
     notifyStaff('support:changed', { ticket_id: ticket.id }); // the timeline in the admin panel

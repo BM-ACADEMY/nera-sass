@@ -82,9 +82,9 @@ const TENANT_SCOPED = new Map([
   ['reply_webhooks', {}],
   ['webhook_deliveries', {}],
   ['workflow_logs', { optional: true }],
-  // support tickets and their messages
-  ['tickets', {}],
-  ['ticket_messages', {}],
+  // support tickets and their messages; one from the website form may have no tenant
+  ['tickets', { optional: true }],
+  ['ticket_messages', { optional: true }],
   ['chat_sessions', {}],
   // AI assistant usage; a question from the admin panel has no tenant
   ['assistant_usage', { optional: true }],

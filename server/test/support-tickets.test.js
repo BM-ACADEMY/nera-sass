@@ -291,7 +291,7 @@ test('stats: reply-time buckets and channels', async () => {
   const { body } = await request(app).get('/api/admin/support/stats').query({ range: 'week' }).set(admin.headers);
   assert.deepStrictEqual([body.total, body.replied], [5, 4]);
   assert.deepStrictEqual(body.reply_time.map((b) => [b.bucket, b.percent]), [['0-1h', 25], ['1-4h', 50], ['4-24h', 0], ['>24h', 25]]);
-  assert.deepStrictEqual(body.channels, [{ channel: 'mail', count: 4 }, { channel: 'chatbot', count: 1 }]);
+  assert.deepStrictEqual(body.channels, [{ channel: 'mail', count: 4 }, { channel: 'chatbot', count: 1 }, { channel: 'website', count: 0 }]);
 });
 
 test('auto close: only tickets resolved at least 7 days ago', async () => {

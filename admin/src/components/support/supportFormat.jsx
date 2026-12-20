@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import axiosClient from '../../api/axiosClient';
 
 // Names and colours shared by the support ticket pages.
-export const TYPES = { billing: 'Billing', technical: 'Technical', whatsapp: 'WhatsApp', account: 'Account', other: 'Other' };
+export const TYPES = { billing: 'Billing', technical: 'Technical', whatsapp: 'WhatsApp', account: 'Account', sales: 'Sales', other: 'Other' };
 export const STATUSES = { open: 'Open', in_progress: 'In progress', resolved: 'Resolved', closed: 'Closed' };
 export const PRIORITIES = { low: 'Low', normal: 'Normal', high: 'High' };
 export const RANGES = { today: 'Today', week: 'This week', month: 'This month', all: 'All time' };
@@ -11,6 +11,7 @@ export const RANGES = { today: 'Today', week: 'This week', month: 'This month', 
 export const CHANNELS = {
   mail: { label: 'Mail', badge: 'info', color: '#3b82f6' },
   chatbot: { label: 'Chatbot', badge: 'purple', color: '#7e22ce' },
+  website: { label: 'Website support', badge: 'orange', color: '#f97316' },
 };
 const DOTS = { open: 'bg-green-500', in_progress: 'bg-blue-500', resolved: 'bg-violet-500', closed: 'bg-slate-400' };
 

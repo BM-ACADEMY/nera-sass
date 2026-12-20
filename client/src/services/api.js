@@ -8,6 +8,7 @@ import { toApiError } from '../utils/friendlyError.js';
 import { collectClientHints } from './sessionFormat.js';
 import { ticketForm } from '../views/support/supportPolicy.js';
 import { clearWizard } from '../utils/twoStepWizard.js';
+import { clearSignedInCookie } from './signedInCookie.js';
 
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3601').replace(/\/+$/, '');
 
@@ -72,6 +73,7 @@ class LeadOSAPI {
   clearToken() {
     this.token = null;
     localStorage.removeItem('leados_token');
+    clearSignedInCookie();
     clearWizard(); // a half-done two-step setup ends with the sign-in
   }
 

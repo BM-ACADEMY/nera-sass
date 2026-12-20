@@ -954,7 +954,16 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
   .flow2-card { padding: 20px 16px; border-radius: 22px; }
   .fv2-box { width: 92px; padding: 10px 6px; }
 }
-@media (max-width: 380px) { .nav-links a:not(.nav-cta) { display: none; } }
+@media (max-width: 350px) { .nav-links a:not(.nav-cta):not(.nav-dash) { display: none; } }
+/* signed in on app.getnera.in: name and dashboard link; small screens drop the sign-up button for them */
+.nav-me { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.nav-hi { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 700; }
+@media (max-width: 720px) {
+  .nav-links.is-signed-in .nav-cta { display: none; }
+  .nav-links .nav-dash, .nav-links .nav-dash:hover { background: var(--ink); color: #fff; }
+  .nav-hi { max-width: 5.5em; font-size: 0.88rem; }
+}
+@media (max-width: 350px) { .nav-hi { display: none; } }
 .ap-chat { min-height: 0; } .ap-msgs { min-height: 0; }
 @media (max-width: 480px) { .fv2-box { width: 84px; } .fv2-wire { min-width: 28px; } .fv2-row { gap: 8px; } }
 
@@ -1858,6 +1867,28 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 .otp-card .wl-done strong { color: var(--ink); }
 .otp-sent { background: var(--accent-soft); color: var(--ink); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; }
 .otp-note { color: var(--muted); font-size: 0.85rem; margin: 14px 0 0; }
+
+/* ---------- support form (/customer-support) ---------- */
+.cs-card { max-width: 680px; }
+.cs-card .wl-form > label, .cs-choice { margin-bottom: 18px; }
+.cs-card .wl-form select, .cs-card .wl-form textarea { width: 100%; font: inherit; font-weight: 400; font-size: 1.05rem; color: var(--ink); background: var(--paper); border: 1px solid #c9d4cd; border-radius: 12px; padding: 12px 14px; }
+.cs-card .wl-form input:not([type=checkbox]):not([type=radio]) { width: 100%; min-width: 0; }
+.cs-card .wl-form input.wl-hp { width: 1px; }
+.cs-card .wl-form input[type=file] { font-size: 0.92rem; }
+.cs-card .wl-form textarea { resize: vertical; min-height: 130px; }
+.cs-card .wl-form textarea::placeholder { color: #66766e; }
+.cs-card .wl-form select:focus, .cs-card .wl-form textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cs-card .wl-form [aria-invalid=true]:not([type=checkbox]):not([type=radio]) { border-color: #b42318; }
+.cs-card .wl-form > .wl-err { display: block; margin: 0 0 12px; }
+.cs-card .wl-grid { align-items: start; }
+.cs-choice { border: 0; padding: 0; margin-inline: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 0.92rem; }
+.cs-choice legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.cs-card .cs-choice label:not(.wl-check) { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
+.cs-choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.cs-choice .wl-err { flex-basis: 100%; }
+.cs-req { color: #b42318; }
+.cs-done { outline: none; overflow-wrap: anywhere; }
+.cs-done p { color: var(--ink-2); margin: 0 0 24px; }
 
 /* #520 public Messaging API docs (/developers) */
 .dv { max-width: 1180px; margin: 0 auto; padding: 140px 20px 80px; }

@@ -113,7 +113,7 @@ const SupportTicketsView = ({ onOpen }) => {
   return (
     <>
       {/* "New Ticket" for staff comes in a later phase. */}
-      <PageHeader title="Support tickets" text="Customer requests from email and the support chatbot." />
+      <PageHeader title="Support tickets" text="Customer requests from email, the support chatbot and the website form." />
 
       <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); change({ search: draft.search.trim(), range: draft.range }); }}>
         <div className="relative min-w-0 flex-1 basis-full sm:basis-60">

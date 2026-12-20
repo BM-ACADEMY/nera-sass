@@ -628,6 +628,8 @@ app.use('/api/public/plans', require('./routes/publicPlans'));
 // Public waitlist form on getnera.in (no login, opt-in required, rate-limited).
 app.use('/api/public/waitlist', require('./routes/publicWaitlist'));
 app.use('/api/public/otp-demo', require('./routes/publicOtpDemo'));
+// Public support form on getnera.in/customer-support: opens a ticket, replies go by email.
+app.use('/api/public/support', require('./routes/publicSupport'));
 // Settings > API keys (owner login): create, list, revoke Getnera API keys.
 app.use('/api/api-keys', require('./routes/apiKeys'));
 // Getnera API for customers' own systems: an API key, not a login, with a

@@ -1,8 +1,8 @@
 /**
  * Support tickets (Phase 1): customers raise them in the customer panel, staff
  * answer in the admin panel. supportNotify.js tells the customer by email and
- * WhatsApp. Tickets come from the panel (mail) or the chatbot
- * (supportChat.js).
+ * WhatsApp. Tickets come from the panel (mail), the chatbot
+ * (supportChat.js) or the form on getnera.in (website, routes/publicSupport.js).
  *
  * Customer functions run in the caller's tenant context, so the tenant-scope
  * plugin limits every query to that workspace. Admin functions run in the
@@ -18,10 +18,10 @@ const { notifyStaff, notifyWorkspace } = require('./realtime');
 const notify = require('./notify');
 const { ticketEvent } = require('./supportNotify');
 
-const TYPES = ['billing', 'technical', 'whatsapp', 'account', 'other'];
+const TYPES = ['billing', 'technical', 'whatsapp', 'account', 'sales', 'other'];
 const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 const PRIORITIES = ['low', 'normal', 'high'];
-const CHANNELS = ['mail', 'chatbot'];
+const CHANNELS = ['mail', 'chatbot', 'website'];
 const RANGES = ['today', 'week', 'month', 'all'];
 const FIRST_TICKET_NO = 1000; // GN-1001 is the first ticket
 const AUTO_CLOSE_DAYS = 7;
@@ -70,7 +70,7 @@ function rangeStart(range, now = new Date()) {
 function announce(ticket, { workspace = true } = {}) {
   const payload = { ticket_id: ticket.id };
   notifyStaff('support:changed', payload);
-  if (workspace) runAsTenant(ticket.tenant_id, () => notifyWorkspace('support:changed', payload));
+  if (workspace && ticket.tenant_id != null) runAsTenant(ticket.tenant_id, () => notifyWorkspace('support:changed', payload));
 }
 
 // ── What each side sees ───────────────────────────────────
@@ -97,11 +97,12 @@ async function namesOf(ids) {
 }
 
 // Customers see staff as one team, never by name.
-async function presentMessages(rows, { admin = false } = {}) {
+// `visitor`: the name on the website form, for messages without a login.
+async function presentMessages(rows, { admin = false, visitor } = {}) {
   const names = await namesOf(rows.filter((m) => admin || m.from === 'customer').map((m) => m.author_id));
   const author = (m) => {
     if (m.from === 'admin' && !admin) return `${notify.productName()} Support`;
-    return names.get(m.author_id) || (m.from === 'admin' ? 'Staff' : 'Customer');
+    return names.get(m.author_id) || (m.from === 'admin' ? 'Staff' : visitor || 'Customer');
   };
   return rows.map((m) => ({
     id: m.id,
@@ -139,7 +140,23 @@ function createFromChat({ userId, type, subject, details, transcript, attachment
   return openTicket({ userId, subject, type, description: `${details}\n\n${transcript}`, channel: 'chatbot', attachments, keepFiles: true });
 }
 
-async function openTicket({ userId, subject, type, description, channel, attachments, keepFiles = false }) {
+/**
+ * A ticket from the form on getnera.in. Nobody is signed in: the tenant is only
+ * a match on the email typed, so it names no user and proves nothing.
+ */
+function createFromWebsite({ type, subject, description, contact, files }) {
+  return runAsSystem(async () => {
+    const user = await Users.findOne(
+      { email: contact.email, tenant_id: { $ne: null }, is_active: { $ne: false } }, { _id: 0, tenant_id: 1 },
+    ).collation({ locale: 'en', strength: 2 }).lean();
+    const tenantId = user?.tenant_id ?? null;
+    return openTicket({ tenantId, contact, subject, type, description, channel: 'website', attachments: await saveFiles(files, tenantId) });
+  }, 'support-website');
+}
+
+// `tenantId` and `contact` are for website tickets; others take the caller's tenant.
+async function openTicket({ userId, tenantId, contact, subject, type, description, channel, attachments, keepFiles = false }) {
+  const tenant = contact ? { tenant_id: tenantId } : {};
   const now = new Date();
   let id;
   let ticket;
@@ -147,9 +164,9 @@ async function openTicket({ userId, subject, type, description, channel, attachm
     id = await Tickets.nextId();
     ticket = (await Tickets.create({
       id, ticket_no: `GN-${FIRST_TICKET_NO + id}`, created_by: userId, subject, type, description,
-      channel, last_activity_at: now, created_at: now, updated_at: now,
+      channel, ...tenant, contact, last_activity_at: now, created_at: now, updated_at: now,
     })).toObject();
-    await TicketMessages.create({ ticket_id: id, from: 'customer', author_id: userId, body: description, attachments, created_at: now });
+    await TicketMessages.create({ ...tenant, ticket_id: id, from: 'customer', author_id: userId, body: description, attachments, created_at: now });
   } catch (error) {
     if (ticket) await Tickets.deleteOne({ id }).catch(() => {});
     if (!keepFiles) await removeFiles(attachments);
@@ -183,7 +200,7 @@ async function loadTicket(ticketId) {
 async function getOwnTicket(ticketId) {
   const ticket = await loadTicket(ticketId);
   const messages = await TicketMessages.find({ ticket_id: ticket.id, internal: { $ne: true } }, NO_ID).sort({ created_at: 1, id: 1 }).lean();
-  return { ticket: customerTicket(ticket), messages: await presentMessages(messages) };
+  return { ticket: customerTicket(ticket), messages: await presentMessages(messages, { visitor: ticket.contact?.name }) };
 }
 
 async function replyAsCustomer({ ticketId, tenantId, userId, input, files }) {
@@ -240,7 +257,8 @@ async function presentAdminTickets(rows) {
   return rows.map((t) => ({
     ...customerTicket(t),
     tenant_id: t.tenant_id,
-    customer: tenantNames.get(t.tenant_id) || null,
+    customer: tenantNames.get(t.tenant_id) || t.contact?.name || null,
+    contact: t.contact || null,
     created_by: t.created_by,
     created_by_name: names.get(t.created_by) || null,
     priority: t.priority,
@@ -290,7 +308,7 @@ async function listTickets(query = {}) {
       Tenants.find({ name: re }, { _id: 0, id: 1 }).lean(),
       Users.find({ tenant_id: { $ne: null }, $or: [{ name: re }, { email: re }] }, { _id: 0, id: 1 }).lean(),
     ]);
-    match.$or = [{ ticket_no: re }, { subject: re }, { tenant_id: { $in: tenants.map((t) => t.id) } }, { created_by: { $in: users.map((u) => u.id) } }];
+    match.$or = [{ ticket_no: re }, { subject: re }, { 'contact.name': re }, { 'contact.email': re }, { tenant_id: { $in: tenants.map((t) => t.id) } }, { created_by: { $in: users.map((u) => u.id) } }];
   }
 
   const sort = query.sort || 'last_activity_at';
@@ -300,7 +318,7 @@ async function listTickets(query = {}) {
 
   const byCustomer = sort === 'customer' ? [
     { $lookup: { from: 'tenants', localField: 'tenant_id', foreignField: 'id', as: 'tenant_row' } },
-    { $set: { customer_sort: { $first: '$tenant_row.name' } } },
+    { $set: { customer_sort: { $ifNull: [{ $first: '$tenant_row.name' }, '$contact.name'] } } },
   ] : [];
   const order = sort === 'ticket_no' ? { id: direction } : { [SORTS[sort]]: direction, id: -1 };
   const [rows, total] = await Promise.all([
@@ -340,12 +358,12 @@ async function getTicket(ticketId) {
   const [[presented], messages, tenant, staff] = await Promise.all([
     presentAdminTickets([ticket]),
     TicketMessages.find({ ticket_id: ticket.id }, NO_ID).sort({ created_at: 1, id: 1 }).lean(),
-    tenantInfo(ticket),
+    ticket.tenant_id == null ? null : tenantInfo(ticket),
     supportStaff(),
   ]);
   return {
     ticket: presented,
-    messages: await presentMessages(messages, { admin: true }),
+    messages: await presentMessages(messages, { admin: true, visitor: ticket.contact?.name }),
     tenant,
     notifications: (ticket.notifications || []).map(({ key: _key, ...row }) => row),
     staff: staff.map((s) => ({ id: s.id, name: s.name || s.email })),
@@ -421,7 +439,7 @@ async function replyAsAdmin({ ticketId, userId, input, files }) {
     await removeFiles(attachments);
     throw error;
   }
-  if (!internal) ticketEvent(ticket, 'reply', { key: `reply:${message.id}`, body, fileCount: attachments.length });
+  if (!internal) ticketEvent(ticket, 'reply', { key: `reply:${message.id}`, body, files: attachments });
   announce(ticket, { workspace: !internal });
   return (await presentMessages([message], { admin: true }))[0];
 }
@@ -478,6 +496,6 @@ async function closeStale(now = new Date()) {
 
 module.exports = {
   SupportError, rangeStart,
-  createTicket, checkDraft, createFromChat, presentMessages, listOwnTickets, getOwnTicket, replyAsCustomer, findAttachment,
+  createTicket, checkDraft, createFromChat, createFromWebsite, presentMessages, listOwnTickets, getOwnTicket, replyAsCustomer, findAttachment,
   listTickets, getTicket, updateTicket, replyAsAdmin, openCount, stats, closeStale,
 };
