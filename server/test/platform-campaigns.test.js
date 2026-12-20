@@ -136,6 +136,16 @@ test('Platform campaigns', async (t) => {
     assert.strictEqual(campaign.audience.filename, 'people.csv');
     await tick();
     assert.deepStrictEqual(sends.map((s) => [s.to, s.template.components[0].parameters[0].text]), [['919000000009', 'Pongal']]);
+    // One of the file's own columns, and the campaign's and number's names.
+    const own = { body: { 1: { source: 'list', column: 'City' } } };
+    const res = await request(app).post('/api/admin/campaigns/lists').set(bearer(ops))
+      .field('template_name', 'offer').field('template_language', 'en').field('values', JSON.stringify(own)).field('save', 'true')
+      .attach('file', Buffer.from('phone,name,whatsapp_opt_in,City\n919000000009,New,yes,Salem\n'), 'cities.csv');
+    assert.deepStrictEqual(res.body.summary.columns, ['City']);
+    const byColumn = (await call('post', '/preview', { ...offer, values: own, audience: { kind: 'list', list_id: res.body.list_id } })).body.preview;
+    assert.strictEqual(byColumn.sample[0].message, 'Offer for Salem');
+    const named = (await call('post', '/preview', { ...utility, values: { body: { 1: { source: 'brand_name' }, 2: { source: 'campaign_name' } } } })).body.preview;
+    assert.strictEqual(named.sample[0].message, 'Hi Getnera, code News');
     const added = await PlatformWaContacts.findOne({ wa_id: '919000000009' }).lean();
     assert.deepStrictEqual([added.marketing_status, added.name], ['opted_in', 'New']);
     assert.strictEqual((await PlatformWaContacts.findOne({ wa_id: '919000000003' }).lean()).marketing_status, 'opted_out');
@@ -207,6 +217,78 @@ test('Platform campaigns', async (t) => {
     assert.strictEqual(sends.length, before);
     assert.strictEqual((await call('delete', `/${id}`)).status, 200);
     assert.strictEqual(await PlatformCampaignRecipients.countDocuments({}), 0);
+  });
+
+  await t.test('C10. Picked contacts: search, and only they get it', async () => {
+    await seed();
+    const found = (await call('get', '/contacts?q=ravi')).body;
+    assert.deepStrictEqual(found.contacts.map((c) => [c.name, c.consent]), [['Ravi', 'opted_in']]);
+    const all = (await call('get', '/contacts')).body;
+    assert.deepStrictEqual(all.contacts.map((c) => c.consent), ['opted_out', 'none', 'opted_in']);
+    assert.strictEqual((await call('get', '/contacts?label=demo')).body.total, 1);
+    assert.strictEqual((await call('post', '/selected', { contact_ids: [] })).status, 400);
+    const saved = (await call('post', '/selected', { contact_ids: [2, 3] })).body;
+    assert.strictEqual(saved.count, 2);
+    const { id } = await create({ ...utility, audience: { kind: 'pick', list_id: saved.list_id } });
+    await tick();
+    assert.deepStrictEqual(sends.map((s) => s.to), ['919000000002'], 'a STOP still holds');
+    assert.strictEqual((await progress(id)).audience.kind, 'pick');
+  });
+
+  await t.test('C11. Retry failed: only failed ones, 24 hours after 131049, skips STOP, asks an old header file again', async () => {
+    await seed();
+    const refuse = (code) => Object.assign(new Error('x'), { response: { status: 400, data: { error: { code, message: 'Refused' } } } });
+    metaFails = (to) => (to === '919000000001' ? refuse(131049) : null);
+    const { id } = await create(utility);
+    await tick();
+    const report = async () => (await call('get', `/${id}/report`)).body;
+    const first = await report();
+    const row = first.recipients.find((r) => r.status === 'failed');
+    assert.strictEqual(row.error_code, 131049);
+    assert.ok(new Date(row.retry_after) > new Date(Date.now() + 23 * 3600000));
+    assert.deepStrictEqual([first.retry.ready, first.retry.waiting], [0, 1]);
+    assert.strictEqual((await call('post', `/${id}/retry-failed`)).body.code, 'RETRY_LATER');
+
+    await sys(() => PlatformCampaignRecipients.updateMany({ status: 'failed' }, { $set: { failed_at: new Date(Date.now() - 25 * 3600000) } }));
+    await sys(() => PlatformCampaigns.updateOne({ id }, { $set: { header_media_id: '1', created_at: new Date(Date.now() - 31 * 86400000) } }));
+    assert.strictEqual((await call('post', `/${id}/retry-failed`)).body.code, 'HEADER_MEDIA_EXPIRED');
+    metaFails = null;
+    sends = [];
+    const both = await Promise.all([call('post', `/${id}/retry-failed`, { header_media_id: '2' }), call('post', `/${id}/retry-failed`, { header_media_id: '2' })]);
+    assert.deepStrictEqual(both.map((r) => r.status).sort(), [200, 409]);
+    await tick();
+    assert.deepStrictEqual(sends.map((s) => s.to), ['919000000001']);
+    assert.strictEqual((await progress(id)).status, 'completed');
+
+    // Refused later by webhook, and the contact stopped since.
+    const sent = await PlatformCampaignRecipients.findOne({ campaign_id: id, wa_id: '919000000001' }).lean();
+    await webhook({ statuses: [{ id: sent.wa_message_id, status: 'failed', errors: [{ code: 131026, title: 'Undeliverable' }] }] });
+    assert.deepStrictEqual([(await report()).recipients[0].error_code, (await report()).retry.ready], [131026, 1]);
+    await inbound('919000000001', 'STOP');
+    assert.strictEqual((await call('post', `/${id}/retry-failed`)).body.code, 'NOTHING_TO_RETRY');
+  });
+
+  await t.test('C12. Send a test: staff number, limits, agreement, late refusal; no campaign saved', async () => {
+    await seed();
+    await sys(() => Users.updateOne({ id: ops.id }, { $set: { phone: '+91 97000 00001' } }));
+    const send = async (body) => (await call('post', '/test-send', { ...offer, ...body }));
+    const ok = (await send({ phone: '9700000001' })).body.test;
+    assert.strictEqual(ok.ok, true, JSON.stringify(ok));
+    assert.deepStrictEqual([sends[0].to, sends[0].template.components[0].parameters[0].text], ['919700000001', 'ops']);
+    assert.strictEqual(await PlatformCampaigns.countDocuments({}), 0);
+    assert.strictEqual((await call('get', '/setup')).body.limit.used_today, 1);
+
+    const message = await PlatformWaMessages.findOne({ id: ok.id }).lean();
+    await webhook({ statuses: [{ id: message.wa_message_id, status: 'failed', errors: [{ code: 131049, title: 'Limit' }] }] });
+    const later = (await call('get', `/test-send/${ok.id}`)).body.test;
+    assert.deepStrictEqual([later.ok, later.error_code], [false, 131049]);
+
+    assert.match((await send({ phone: '919000000002' })).body.test.error_message, /agreed/);
+    assert.match((await send({ phone: '919000000003' })).body.test.error_message, /not to receive/);
+    assert.strictEqual((await send({ phone: '12' })).body.code, 'INVALID_PHONE');
+    metaFails = () => Object.assign(new Error('x'), { response: { status: 400, data: { error: { code: 132000, message: 'Bad' } } } });
+    assert.strictEqual((await send({ phone: '9700000001' })).body.test.error_code, 132000);
+    assert.strictEqual(sends.length, 2);
   });
 
   await t.test('C9. Receipts, replies, STOP and START', async () => {

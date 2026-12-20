@@ -8,12 +8,14 @@ module.exports = defineModel('platform_campaigns', {
   template_name: { type: String },
   template_language: { type: String },
   template_category: { type: String },
-  // { kind: 'all' | 'label' | 'list', label, list_id, filename }
+  // { kind: 'all' | 'label' | 'list' | 'pick', label, list_id, filename }; picked contacts are stored as a list
   audience: { type: Mixed, default: () => ({}) },
   // Where each template value comes from: { header, body: {name}, buttons: {index} },
   // each { source: 'custom' | 'name' | 'phone' | 'list', value }.
   values: { type: Mixed, default: () => ({}) },
   header_media_id: { type: String },
+  // When a retry replaced the header file; else it is as old as the campaign.
+  header_media_uploaded_at: { type: Date },
   // UTC instant; null means "send now".
   scheduled_at: { type: Date },
   timezone: { type: String },
