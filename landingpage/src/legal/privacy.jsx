@@ -45,10 +45,12 @@ export const sections = [
   },
   {
     id: 'meta-and-whatsapp',
-    title: '5. Meta, WhatsApp and website ad tracking',
+    title: '5. Meta, WhatsApp, Google Calendar and website ad tracking',
     body: (
       <>
         <p>Getnera uses the WhatsApp Business Platform provided by Meta Platforms, Inc. and its affiliates. Messages sent and received through Getnera pass through Meta's systems and are also subject to <a href="https://www.whatsapp.com/legal/business-policy">WhatsApp's Business Policy</a> and <a href="https://www.whatsapp.com/legal/privacy-policy">WhatsApp's Privacy Policy</a>. We access a business's WhatsApp account only with the permissions the business grants, and only to provide Getnera.</p>
+        <p><strong>Google Calendar:</strong> If a business connects its Google account, Getnera uses the Google Calendar API only to book meetings its customers ask for: it checks the business's free and busy times (calendar.freebusy) and creates, updates or cancels the booking events that Getnera itself made, with a Google Meet link (calendar.events). We store only the event ID and Meet link. We do not read, show or change other calendar events, and Google Calendar data is never sent to AI service providers or used to train AI or machine learning models. The business can disconnect Google at any time in Getnera settings or in its Google Account.</p>
+        <p>Getnera's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. The use of raw or derived user data received from Workspace APIs will adhere to the Google User Data Policy, including the Limited Use requirements.</p>
         <p><strong>Meta Pixel and ad tracking:</strong> Our marketing website (getnera.in) uses the Meta Pixel (provided by Meta Platforms, Inc.) to measure advertising effectiveness. It collects page views (<code>PageView</code>) and website conversion events (<code>Lead</code>, <code>OTPDemoSent</code> and <code>CompleteRegistration</code>), along with standard ad campaign parameters (UTM tags). No phone number, email address or one-time passcode (OTP) is ever sent to the Meta Pixel or stored in UTM tags, and the pixel does not run inside the logged-in Getnera app or admin panel. Event data goes to Meta and is handled under <a href="https://www.facebook.com/privacy/policy/">Meta's Privacy Policy</a>. You can opt out at any time by blocking third-party cookies or scripts in your browser, or by adjusting your <a href="https://www.facebook.com/adpreferences/ad_settings">Meta Ad Preferences</a> and Off-Facebook Activity settings.</p>
       </>
     ),
