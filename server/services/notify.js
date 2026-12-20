@@ -22,6 +22,8 @@ const productName = () => process.env.NERA_PRODUCT_NAME || 'Nera';
 const appUrl = () => (process.env.NERA_APP_URL || process.env.PORTAL_URL || 'http://localhost:5173').replace(/\/+$/, '');
 const adminUrl = () => (process.env.NERA_ADMIN_URL || process.env.ADMIN_PANEL_URL || 'http://localhost:5174').replace(/\/+$/, '');
 
+const siteUrl = () => (process.env.NERA_SITE_URL || 'https://getnera.in').replace(/\/+$/, '');
+
 // NERA_SMTP_* wins; otherwise the EMAIL_* settings the rest of the server
 // already uses (bookings, Mafiya) are reused.
 function smtpSettings() {
@@ -53,13 +55,13 @@ function deliveryMode() {
 
 const maskEmail = (email) => String(email || '').replace(/^(.{2})[^@]*(@.*)$/, '$1***$2');
 
-async function send({ to, subject, text, html, from }) {
+async function send({ to, subject, text, html, from, attachments }) {
   const mode = deliveryMode();
   if (mode === 'off') return { delivered: false, mode };
   if (mode === 'unconfigured') throw new Error('Email delivery is not configured (set NERA_SMTP_* and NERA_MAIL_FROM)');
   // Replies go to the support inbox, not the noreply sender (NERA_MAIL_REPLY_TO / EMAIL_REPLY_TO).
   const replyTo = process.env.NERA_MAIL_REPLY_TO || process.env.EMAIL_REPLY_TO || undefined;
-  const message = { from: from || smtpSettings().from || `${productName()} <no-reply@localhost>`, to, subject, text, html, ...(replyTo && { replyTo }) };
+  const message = { from: from || smtpSettings().from || `${productName()} <no-reply@localhost>`, to, subject, text, html, ...(replyTo && { replyTo }), ...(attachments?.length && { attachments }) };
   let messageId = null;
 
   if (mode === 'memory') {
@@ -404,9 +406,51 @@ function supportTicketEmail({ to, name, kind, ticketNo, body = '', fileCount = 0
   });
 }
 
+/**
+ * Mails about a ticket from the website form. The visitor may have no login, so
+ * they carry everything (files are attached) and link to the form, not the panel.
+ * `kind` as above; `topic` and `body` are what the visitor sent (created),
+ * or `body` is the staff reply (reply).
+ */
+function websiteTicketEmail({ to, name, kind, ticketNo, topic = '', body = '', attachments = [] }) {
+  const product = productName();
+  const address = process.env.SUPPORT_EMAIL;
+  const no = `#${ticketNo}`;
+  const paragraphs = body.split(/\n+/).filter((line) => line.trim());
+  const mail = {
+    created: {
+      title: `We received your request ${no}`,
+      lines: ['We reply to this email address, usually within 24 hours. This is what you sent us:', `Help with: ${topic}`, ...paragraphs],
+    },
+    in_progress: {
+      title: `Our team is working on ${no}`,
+      lines: ['You will get an email when we reply.'],
+    },
+    reply: {
+      title: `New reply from ${product} support on ${no}`,
+      lines: [...paragraphs, `Need to add something? Write to us on the support page with your ticket number ${no}.`],
+    },
+    resolved: {
+      title: `${no} is resolved`,
+      lines: ['Not fixed? Reply on the support page with your ticket number.'],
+    },
+  }[kind];
+  const lines = [`Hi ${name || 'there'},`, ...mail.lines];
+  const url = `${siteUrl()}/customer-support`;
+  return send({
+    to,
+    from: address ? `"${product} Support" <${address}>` : undefined,
+    subject: `[${no}] ${mail.title}`,
+    text: `${lines.join('\n\n')}\n\n${url}\n`,
+    html: layout(mail.title, lines, { url, label: 'Open the support page' }),
+    attachments,
+  });
+}
+
 module.exports = {
   send,
   supportTicketEmail,
+  websiteTicketEmail,
   apiUsageAlertEmail,
   customerAlertEmail,
   qualityAlertEmail,

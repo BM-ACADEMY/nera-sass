@@ -278,7 +278,7 @@ test('stats: chats, solved by bot, handoffs and ratings', async () => {
   await raise(shop, (await post(shop, '/messages', { body: 'Three', team: true })).body.session);
   const { body } = await request(app).get('/api/admin/support/stats').query({ range: 'week' }).set(admin.headers);
   assert.deepStrictEqual(body.bot, { chats: 3, handoffs: 2, solved_percent: 33, up: 1, down: 1 });
-  assert.deepStrictEqual(body.channels, [{ channel: 'mail', count: 0 }, { channel: 'chatbot', count: 2 }]);
+  assert.deepStrictEqual(body.channels, [{ channel: 'mail', count: 0 }, { channel: 'chatbot', count: 2 }, { channel: 'website', count: 0 }]);
   const list = await request(app).get('/api/admin/support/tickets').query({ channel: 'chatbot' }).set(admin.headers);
   assert.strictEqual(list.body.total, 2);
 });
