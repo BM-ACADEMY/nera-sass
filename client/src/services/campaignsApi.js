@@ -36,6 +36,17 @@ export const campaignsApi = {
   cancel(id) {
     return api.request(`/api/campaigns/${id}/cancel`, { method: 'POST' });
   },
+  /** Sends the failed messages of a finished campaign again: { queued, waiting, opted_out }. */
+  retryFailed(id, headerMediaId) {
+    return api.request(`/api/campaigns/${id}/retry-failed`, { method: 'POST', body: JSON.stringify(headerMediaId ? { header_media_id: headerMediaId } : {}) });
+  },
+  /** One test message now: { test: { id, ok, error_code, error_message } }. */
+  testSend(payload) {
+    return api.request('/api/campaigns/test-send', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  testSendStatus(id) {
+    return api.request(`/api/campaigns/test-send/${id}`);
+  },
   update(id, changes) {
     return api.request(`/api/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(changes) });
   },

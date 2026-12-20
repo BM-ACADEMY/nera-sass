@@ -190,10 +190,10 @@ async function markSkipped(row, reason) {
   }
 }
 
-async function markFailed(row, reason) {
-  await CampaignMessageQueue.updateOne({ id: row.id }, { $set: { status: 'failed', error_message: reason, processed_at: new Date() } });
+async function markFailed(row, reason, code = null) {
+  await CampaignMessageQueue.updateOne({ id: row.id }, { $set: { status: 'failed', error_message: reason, error_code: code ?? null, processed_at: new Date() } });
   if (row.campaign_id) {
-    await CampaignLogs.create({ campaign_id: row.campaign_id, lead_id: row.lead_id, status: 'failed', error_message: reason, sent_at: new Date() });
+    await CampaignLogs.create({ campaign_id: row.campaign_id, lead_id: row.lead_id, status: 'failed', error_message: reason, error_code: code ?? null, sent_at: new Date() });
     await bumpCampaignRateStat(row.campaign_id, 'messages_failed');
   }
 }
@@ -233,8 +233,12 @@ async function mirrorToInbox(row, lead, waMessageId, io) {
   }
 }
 
-/** Handles one claimed row inside its tenant. Returns the outcome word for logs. */
-async function processRow(row, { io, now = new Date(), maxAttempts } = {}) {
+/**
+ * Handles one claimed row inside its tenant. Returns the outcome word for logs.
+ * `ownNumber` (a test send to the workspace's own people) needs no opt-in;
+ * STOP, the marketing pause and the number's limits still apply.
+ */
+async function processRow(row, { io, now = new Date(), maxAttempts, ownNumber = false } = {}) {
   const config = settings();
   const limit = maxAttempts || config.maxAttempts;
   try {
@@ -248,7 +252,11 @@ async function processRow(row, { io, now = new Date(), maxAttempts } = {}) {
 
     const lead = await leadFor(row);
     const messageType = row.msg_type || row.payload?.type || 'template';
-    const check = await sendPolicy.checkSend({ lead, kind: row.kind || 'marketing', messageType, phoneNumberId: sender.phoneNumberId, now });
+    let check = await sendPolicy.checkSend({ lead, kind: row.kind || 'marketing', messageType, phoneNumberId: sender.phoneNumberId, now });
+    if (ownNumber && check.code === 'CONSENT_REQUIRED') {
+      const block = await numberHealth.marketingBlock(sender.phoneNumberId);
+      check = block ? { ok: false, message: block.message } : { ok: true };
+    }
     if (!check.ok) {
       if (check.retryable) { await markDeferred(row, { at: check.retryAt || new Date(now.getTime() + 15 * 60 * 1000), reason: check.message }); return 'deferred'; }
       await markSkipped(row, check.message);
@@ -288,11 +296,11 @@ async function processRow(row, { io, now = new Date(), maxAttempts } = {}) {
         await CampaignMessageQueue.updateOne({ id: row.id }, { $set: { status: 'pending', next_attempt_at: new Date(now.getTime() + delay), error_message: reason } });
         return 'retry';
       }
-      await markFailed(row, retryable ? `${reason} — gave up after ${row.attempts} attempts` : reason);
+      await markFailed(row, retryable ? `${reason} — gave up after ${row.attempts} attempts` : reason, code);
       return 'failed';
     }
 
-    await CampaignMessageQueue.updateOne({ id: row.id }, { $set: { status: 'sent', wa_message_id: waMessageId, processed_at: new Date(), error_message: null } });
+    await CampaignMessageQueue.updateOne({ id: row.id }, { $set: { status: 'sent', wa_message_id: waMessageId, processed_at: new Date(), error_message: null, error_code: null } });
     if (row.campaign_id) {
       await CampaignLogs.create({ campaign_id: row.campaign_id, lead_id: row.lead_id, wa_message_id: waMessageId, status: 'sent', sent_at: new Date() });
       await bumpCampaignRateStat(row.campaign_id, 'messages_sent');
@@ -308,6 +316,22 @@ async function processRow(row, { io, now = new Date(), maxAttempts } = {}) {
     await CampaignMessageQueue.updateOne({ id: row.id }, { $set: { error_message: `Worker error after claim: ${err.message}` } }).catch(() => {});
     return 'error';
   }
+}
+
+/**
+ * Sends one campaign template right now as a test. It is a queue row like any
+ * other (same policy, limits and inbox copy) without a campaign, and is tried
+ * once: what cannot go out now is cancelled, never sent later.
+ */
+async function sendTest(msg, { io = null, ownNumber = false } = {}) {
+  const now = new Date();
+  const row = (await CampaignMessageQueue.create({
+    ...msg, payload: { type: 'template', template: campaignTemplatePayload(msg) }, content: renderCampaignBody(msg),
+    kind: 'marketing', msg_type: 'template', source: 'campaign_test', status: 'processing', attempts: 1, last_attempt_at: now, created_at: now,
+  })).toObject();
+  await processRow(row, { io, now, maxAttempts: 1, ownNumber });
+  await CampaignMessageQueue.updateOne({ id: row.id, status: { $in: ['pending', 'processing'] } }, { $set: { status: 'cancelled', processed_at: new Date() } });
+  return CampaignMessageQueue.findOne({ id: row.id }, NO_ID).lean();
 }
 
 /** Marks a campaign completed or failed once none of its rows are open. */
@@ -431,6 +455,7 @@ module.exports = {
   enqueueCampaign,
   enqueue,
   processRow,
+  sendTest,
   processBatch,
   checkCampaignCompletion,
   stats,

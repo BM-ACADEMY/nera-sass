@@ -29,4 +29,6 @@ module.exports = defineModel('campaigns', {
   // Meta media id uploaded for this campaign (sent in every message's header).
   header_format: { type: String, default: null },
   header_media_id: { type: String, default: null },
+  // When a retry replaced the header file; else it is as old as the campaign.
+  header_media_uploaded_at: { type: Date },
 }, { autoId: true, indexes: [['client_id'], ['template_id']] });
