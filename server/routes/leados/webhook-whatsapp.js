@@ -6,7 +6,7 @@
 const { postToN8n } = require('../../services/n8n');
 const aiLatency = require('../../services/aiLatency');
 const { reviewTiming } = require('../../services/metaTemplateApi');
-const { MetaWhatsappTemplates } = require('../../models');
+const { MetaWhatsappTemplates, CampaignMessageQueue } = require('../../models');
 const messagingApiReceipts = require('../../services/messagingApiReceipts');
 const { notifyStaff } = require('../../services/realtime');
 const alerts = require('../../services/alerts');
@@ -338,7 +338,13 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
                 }
               }
               if (newStatus === 'failed' && errorMsg) {
-                await CampaignLogs.updateMany({ wa_message_id: wamid }, { $set: { status: newStatus, error_message: errorMsg } });
+                const failure = { status: newStatus, error_message: errorMsg, error_code: s.errors[0].code ?? null };
+                await CampaignLogs.updateMany({ wa_message_id: wamid }, { $set: failure });
+                // The queue row too, so "Retry failed" and a test send know it did not arrive.
+                await CampaignMessageQueue.updateOne(
+                  { wa_message_id: wamid, status: 'sent', $or: [{ campaign_id: { $ne: null } }, { source: 'campaign_test' }] },
+                  { $set: { ...failure, processed_at: new Date() } },
+                );
               } else if (campaignStats.RANK[newStatus]) {
                 // delivered / read only ever move a message forward, whatever order Meta's receipts arrive in
                 await campaignStats.advanceByMessageId(wamid, newStatus);

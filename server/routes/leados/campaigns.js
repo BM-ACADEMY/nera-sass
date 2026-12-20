@@ -8,6 +8,10 @@ const campaignAudience = require('../../services/campaignAudience');
 const campaignStats = require('../../services/campaignStats');
 const campaignSchedule = require('../../services/campaignSchedule');
 const campaignUpload = require('../../services/campaignUpload');
+const campaignRetry = require('../../services/campaignRetry');
+const sendQueue = require('../../services/whatsappSendQueue');
+const consent = require('../../services/consent');
+const { Users } = require('../../models');
 const activity = require('../../services/activity');
 const leadLabels = require('../../services/leadLabels');
 
@@ -71,6 +75,8 @@ const {
   deleteCascade,
   executeCampaign,
   internalAuth,
+  io,
+  phoneTailRegex,
   rateLimiter,
   validateCampaignParameterMappings,
   validateCampaignTemplate,
@@ -371,6 +377,70 @@ app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req
   }
 });
 
+// "Send a test": the chosen template with the current values to one number, now.
+// Nothing is saved as a campaign. A refusal is a normal answer (ok: false) with
+// Meta's code, so the page can say what to do.
+const testResult = (row) => ({ id: row.id, ok: row.status === 'sent', error_code: row.error_code ?? null, error_message: row.status === 'sent' ? null : row.error_message || row.skip_reason || null });
+app.post('/api/campaigns/test-send', auth, requireSection('campaigns'), manage, async (req, res) => {
+  try {
+    const { client_id, template_id, template_parameters = {}, header_media_id, name } = req.body || {};
+    const { phone, problem } = campaignUpload.normalisePhone(req.body?.phone);
+    if (problem) return res.status(400).json({ error: 'Enter a valid WhatsApp number with its country code.', code: 'INVALID_PHONE' });
+    const brand = client_id ? await Clients.findOne({ id: Number(client_id) }, { _id: 0, id: 1, name: 1, phone_number_id: 1 }).lean() : null;
+    if (!brand) return res.status(400).json({ error: 'Choose a brand first.' });
+    if (!brand.phone_number_id) return res.status(400).json({ error: 'Connect WhatsApp for this brand in Settings first.', code: 'WHATSAPP_NOT_CONNECTED' });
+    const template = template_id ? await Templates.findOne({ id: Number(template_id) }, NO_ID).lean() : null;
+    if (!template || (template.client_id && Number(template.client_id) !== brand.id)) return res.status(400).json({ error: 'Choose a template of this brand.' });
+    if (!['approved', 'active'].includes(String(template.status).toLowerCase())) return res.status(400).json({ error: 'Only Meta-approved templates can be sent.' });
+    const templateError = validateCampaignTemplate(template) || validateCampaignParameterMappings(template, template_parameters);
+    if (templateError) return res.status(400).json({ error: templateError });
+    const headerFormat = String(template.header_format || '').toUpperCase();
+    const mediaHeader = MEDIA_HEADER_FORMATS.includes(headerFormat);
+    if (mediaHeader && !/^\d{1,32}$/.test(String(header_media_id || ''))) {
+      return res.status(400).json({ error: `This template has a header ${headerFormat.toLowerCase()}. Upload it before sending.`, code: 'HEADER_MEDIA_REQUIRED' });
+    }
+
+    const key = consent.phoneKeyOf(phone);
+    const [lead, people] = await Promise.all([
+      Leads.findOne({ phone: phoneTailRegex(phone) }, NO_ID).sort({ created_at: -1 }).lean(),
+      Users.find({ tenant_id: req.user.tenant_id, is_active: { $ne: false }, removed_at: null, phone: { $nin: [null, ''] } }, { _id: 0, id: 1, name: 1, phone: 1 }).lean(),
+    ]);
+    const person = people.find((user) => consent.phoneKeyOf(user.phone) === key);
+    // A test has no file row, and a number that is not a lead has no lead
+    // details: Meta refuses empty values, so those show a sample text.
+    const fromFile = {};
+    for (const section of ['header', 'body']) {
+      fromFile[section] = Object.fromEntries(Object.entries(template_parameters?.[section] || {}).map(([number, mapping]) => [number, String(mapping?.column || 'Sample')]));
+    }
+    const row = await sendQueue.sendTest({
+      lead_id: lead?.id ?? null, phone, name: lead?.name || person?.name || '',
+      template_name: template.name, template_language: template.language || 'en', template_body: template.body || '', template_header: template.header || '',
+      header_format: headerFormat, header_media_id: mediaHeader ? String(header_media_id) : '',
+      template_parameters, recipient_parameters: fromFile,
+      recipient_data: {
+        recipient_email: lead?.email || 'name@example.com', lead_status: lead?.status || 'new', lead_source: lead?.source || 'Sample source',
+        lead_interest: lead?.interest || 'Sample interest', lead_score: lead?.score ?? '0',
+      },
+      campaign_name: String(name || '').trim().slice(0, 120) || 'Test campaign', brand_name: brand.name || '', phone_number_id: brand.phone_number_id,
+    }, { io, ownNumber: Boolean(person) });
+    res.json({ test: testResult(row) });
+  } catch (err) {
+    console.error('Campaign test send error:', err.message);
+    res.status(500).json({ error: 'Could not send the test. Please try again.' });
+  }
+});
+
+// Meta can refuse a message seconds after accepting it: the page asks again.
+app.get('/api/campaigns/test-send/:id', auth, requireSection('campaigns'), async (req, res) => {
+  try {
+    const row = await CampaignMessageQueue.findOne({ id: Number(req.params.id), source: 'campaign_test' }, NO_ID).lean();
+    if (!row) return res.status(404).json({ error: 'This test was not found.' });
+    res.json({ test: testResult(row) });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not check the test.' });
+  }
+});
+
 // Live progress of one campaign, for the sending screen: queued, sent, failed,
 // skipped and delivery receipts. Polled every few seconds by the page.
 app.get('/api/campaigns/:id/progress', auth, requireSection('campaigns'), async (req, res) => {
@@ -535,6 +605,26 @@ app.post('/api/campaigns/:id/retry', auth, requireSection('campaigns'), manage, 
   }
 });
 
+// Sends only the failed messages of a finished campaign again (services/campaignRetry.js).
+app.post('/api/campaigns/:id/retry-failed', auth, requireSection('campaigns'), manage, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const campaign = await Campaigns.findOne({ id }, NO_ID).lean();
+    if (!campaign) return res.status(404).json({ error: 'This campaign was not found.' });
+    const result = await campaignRetry.retryFailed(campaign, { headerMediaId: req.body?.header_media_id });
+    if (!result.ok) return res.status(result.status).json(result.body);
+    await activity.log(req, activity.EVENTS.CAMPAIGN_RETRIED, {
+      targetType: 'campaign', targetId: id,
+      summary: `Retried ${result.queued} failed message${result.queued === 1 ? '' : 's'} of campaign "${campaign.name || `#${id}`}"`,
+      meta: { queued: result.queued, waiting: result.waiting, opted_out: result.opted_out },
+    });
+    res.json({ success: true, queued: result.queued, waiting: result.waiting, opted_out: result.opted_out });
+  } catch (err) {
+    console.error('Campaign retry failed messages error:', err.message);
+    res.status(500).json({ error: 'Could not retry the failed messages. Please try again in a few minutes.' });
+  }
+});
+
 // GET /api/campaigns/:id/queue - Get queue status for specific campaign
 app.get('/api/campaigns/:id/queue', auth, requireSection('campaigns'), async (req, res) => {
   try {
@@ -609,13 +699,18 @@ app.get('/api/campaigns/:id/logs', auth, requireSection('campaigns'), async (req
   try {
     const { id } = req.params;
     const logRows = await CampaignLogs.find({ campaign_id: Number(id) }, NO_ID).lean();
+    const campaign = await Campaigns.findOne({ id: Number(id) }, NO_ID).lean();
+    const failed = campaign ? await campaignRetry.failures(campaign.id) : null;
     const logLeads = new Map((await Leads.find({ id: { $in: logRows.map((l) => l.lead_id) } }, { id: 1, name: 1, phone: 1 }).lean()).map((l) => [l.id, l]));
     const rows = logRows
       .filter((log) => logLeads.has(log.lead_id))
       // PostgreSQL DESC puts NULL sent_at first.
       .sort((a, b) => (a.sent_at == null ? Infinity : new Date(a.sent_at).getTime()) < (b.sent_at == null ? Infinity : new Date(b.sent_at).getTime()) ? 1 : -1)
-      .map((log) => ({ ...log, name: logLeads.get(log.lead_id).name, phone: logLeads.get(log.lead_id).phone }));
-    res.json({ logs: rows });
+      .map((log) => ({
+        ...log, name: logLeads.get(log.lead_id).name, phone: logLeads.get(log.lead_id).phone,
+        ...(log.status === 'failed' ? { error_code: campaignRetry.codeOf(log), retry_after: failed?.retryAfter.get(log.lead_id) || null } : {}),
+      }));
+    res.json({ logs: rows, retry: campaign ? campaignRetry.summary(campaign, failed) : null });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }

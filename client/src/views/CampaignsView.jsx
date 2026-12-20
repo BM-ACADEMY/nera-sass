@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { LeadPicker } from './campaigns/LeadPicker.jsx';
 import { ValuePicker } from './campaigns/ValuePicker.jsx';
+import { TestSendModal } from './campaigns/TestSendModal.jsx';
 import toast from 'react-hot-toast';
 import { PANEL as C } from '../constants/theme.js';
 import { api } from '../services/api.js';
@@ -13,7 +14,7 @@ import { TableSkeleton } from '../components/layout/PageKit.jsx';
 import { campaignsApi } from '../services/campaignsApi.js';
 import {
   DEFAULT_TZ, getTemplateVariables, getCampaignTemplateError, createDefaultParameterMappings, SOURCE_LABELS, SOURCE_GROUPS, SOURCE_HINTS, renderPreview,
-  isMarketing, nowInZone, toZoneInput, formatInZone, formatLocalInput, formatNumber, TIER_TEXT, friendlyError, plainReason, STATUS_META, statusOf,
+  isMarketing, nowInZone, toZoneInput, formatInZone, formatLocalInput, formatNumber, TIER_TEXT, friendlyError, plainReason, failureAdvice, STATUS_META, statusOf,
 } from './campaigns/helpers.js';
 
 // ── small presentational pieces ─────────────────────────────
@@ -118,6 +119,7 @@ const PAGE_CSS = `
 @media (max-width: 960px) { .cmp-create { grid-template-columns: 1fr; } }
 `;
 
+const HEADER_ACCEPT = { IMAGE: 'image/jpeg,image/png', VIDEO: 'video/mp4', DOCUMENT: 'application/pdf' };
 const AUDIENCE_TAG = 'tag';
 // This workspace's lead labels with counts (audience-counts `labels`; older servers sent `tags`).
 const audienceLabels = (audience) => audience?.labels || audience?.tags || [];
@@ -174,6 +176,10 @@ export const CampaignsView = () => {
   const [campaignLogs, setCampaignLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [reportFilter, setReportFilter] = useState('all');
+  const [retryInfo, setRetryInfo] = useState(null); // { ready, waiting, retry_at, needs_header_media }
+  const [retrying, setRetrying] = useState(false);
+  const retryMediaInput = useRef(null);
+  const [testOpen, setTestOpen] = useState(false);
   const [deleteModal, setDeleteModal] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [editModal, setEditModal] = useState(null); // { campaign, name, scheduledAt, saving, error }
@@ -362,8 +368,8 @@ export const CampaignsView = () => {
   const overToday = sendType === 'now' && limitLeft != null && estimate != null && estimate > limitLeft;
 
   // ── submit: preview, then confirm ─────────────────────────
-  const validateForm = () => {
-    if (!name.trim()) return 'Give the campaign a name.';
+  // What both a test and the campaign need: brand, template, its values and header file.
+  const validateMessage = () => {
     if (!clientId) return 'Choose a brand.';
     if (!templateId) return 'Choose an approved template.';
     const templateError = getCampaignTemplateError(selectedTemplate);
@@ -372,13 +378,19 @@ export const CampaignsView = () => {
       for (const number of getTemplateVariables(selectedTemplate?.[section])) {
         const mapping = templateParameters[section]?.[String(number)];
         if (!mapping || (mapping.source === 'custom' && !mapping.value?.trim())) return `Fill in the value for {{${number}}} in the ${section === 'header' ? 'header' : 'message'}.`;
-        if (mapping.source === 'excel_parameter' && targetStatus !== AUDIENCE_LIST) return `{{${number}}} takes its value from an uploaded list. Choose "Upload Custom List" or pick another value.`;
       }
     }
     if (needsHeaderMedia) {
       if (headerMedia?.uploading) return 'The header file is still uploading. One moment.';
       if (!headerMedia?.mediaId) return `This template has a header ${headerFormat.toLowerCase()}. Upload it before sending.`;
     }
+    return '';
+  };
+  const validateForm = () => {
+    if (!name.trim()) return 'Give the campaign a name.';
+    const messageProblem = validateMessage();
+    if (messageProblem) return messageProblem;
+    if (usesListValues && targetStatus !== AUDIENCE_LIST) return 'This message takes a value from an uploaded list. Choose "Upload a list" or pick another value.';
     if (!targetStatus) return 'Choose who should receive it.';
     if (targetStatus === AUDIENCE_TAG && !tagId) return 'Choose a label.';
     if (targetStatus === AUDIENCE_PICK && !pickedLeads.length) return 'Select at least one lead.';
@@ -392,6 +404,12 @@ export const CampaignsView = () => {
       if (scheduledAt < nowInZone(timezone)) return 'The scheduled time has already passed. Pick a time in the future.';
     }
     return '';
+  };
+
+  const openTest = () => {
+    const problem = validateMessage();
+    setFormError(problem);
+    if (!problem) setTestOpen(true);
   };
 
   const handleReview = async (e) => {
@@ -514,10 +532,12 @@ export const CampaignsView = () => {
   const handleViewReport = async (c) => {
     setReportModal(c);
     setReportFilter('all');
+    setRetryInfo(null);
     setLoadingLogs(true);
     try {
       const res = await api.getCampaignLogs(c.id);
       setCampaignLogs(res.logs || []);
+      setRetryInfo(res.retry || null);
     } catch (err) {
       setCampaignLogs([]);
       toast.error(friendlyError(err, 'Could not load the report.'));
@@ -526,7 +546,28 @@ export const CampaignsView = () => {
     }
   };
 
+  // Only the failed messages go again. Meta deletes a header file after 30 days,
+  // so `file` replaces it first.
+  const handleRetryFailed = async (file) => {
+    const c = reportModal;
+    setRetrying(true);
+    try {
+      const media = file ? await campaignsApi.uploadHeaderMedia({ file, clientId: c.client_id, format: c.header_format }) : null;
+      const res = await campaignsApi.retryFailed(c.id, media?.media_id);
+      toast.success(`Retrying ${formatNumber(res.queued)} message${res.queued === 1 ? '' : 's'}`);
+      setReportModal(null);
+      setProgressView({ id: c.id, name: c.name, expected: 0, progress: null });
+      fetchCampaigns({ quiet: true });
+    } catch (err) {
+      toast.error(friendlyError(err, 'Could not retry the failed messages. Please try again in a few minutes.'));
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   const handleRetry = async (c) => {
+    // Messages were tried and failed: the report says why and retries only those.
+    if (Number(c.failed_count) > 0) { handleViewReport(c); return; }
     try {
       await api.retryCampaign(c.id);
       toast.success('Campaign restarted');
@@ -890,7 +931,7 @@ export const CampaignsView = () => {
                 <input
                   ref={headerInput}
                   type="file"
-                  accept={headerFormat === 'IMAGE' ? 'image/jpeg,image/png' : headerFormat === 'VIDEO' ? 'video/mp4' : 'application/pdf'}
+                  accept={HEADER_ACCEPT[headerFormat]}
                   onChange={(e) => { pickHeaderFile(e.target.files?.[0]); e.target.value = ''; }}
                   style={{ display: 'none' }}
                 />
@@ -989,6 +1030,7 @@ export const CampaignsView = () => {
             {formError && <p role="alert" style={{ marginTop: 14, fontSize: 13, color: TONES.red.fg, background: TONES.red.bg, border: `1px solid ${TONES.red.border}`, padding: '9px 11px', borderRadius: 8 }}>{formError}</p>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
               <button type="button" onClick={() => { resetForm(); setTab('list'); }} style={secondaryButton}>Cancel</button>
+              <button type="button" onClick={openTest} style={secondaryButton}><Send size={14} /> Send a test</button>
               <button type="submit" disabled={submitting || checkingList} style={{ ...primaryButton, opacity: submitting || checkingList ? 0.7 : 1, minWidth: 200 }}>
                 {submitting ? <><RefreshCw size={14} className="cmp-spin" /> Preparing…</> : <>{sendType === 'now' ? <Send size={14} /> : <Clock size={14} />} Review before {sendType === 'now' ? 'sending' : 'scheduling'}</>}
               </button>
@@ -1007,6 +1049,17 @@ export const CampaignsView = () => {
           initial={pickedLeads}
           onClose={() => setPickerOpen(false)}
           onDone={(leads) => { setPickedLeads(leads); setPickerOpen(false); }}
+        />
+      )}
+
+      {testOpen && (
+        <TestSendModal
+          message={{
+            name: name.trim(), client_id: clientId, template_id: templateId, template_parameters: templateParameters,
+            ...(needsHeaderMedia ? { header_media_id: headerMedia?.mediaId } : {}),
+          }}
+          ui={{ Modal, ModalHeader, Field, TONES, inputStyle, primaryButton, secondaryButton }}
+          onClose={() => { setTestOpen(false); loadBrandData(); }}
         />
       )}
 
@@ -1135,7 +1188,9 @@ export const CampaignsView = () => {
                           <td style={{ padding: '9px 12px', fontSize: 12, color: C.muted }}>{log.phone ? `+${String(log.phone).replace(/^\+/, '')}` : '—'}</td>
                           <td style={{ padding: '9px 12px' }}>
                             <Pill tone={tone} style={{ textTransform: 'capitalize' }}>{log.status}</Pill>
-                            {log.error_message && <div style={{ color: C.muted, fontSize: 11, marginTop: 4 }}>{plainReason(log.error_message)}</div>}
+                            {log.status === 'failed'
+                              ? <FailureNote log={log} timezone={timezone} />
+                              : log.error_message && <div style={{ color: C.muted, fontSize: 11, marginTop: 4 }}>{plainReason(log.error_message)}</div>}
                           </td>
                           <td style={{ padding: '9px 12px', fontSize: 12, color: C.muted, whiteSpace: 'nowrap' }}>{log.sent_at ? formatInZone(log.sent_at, timezone) : '—'}</td>
                         </tr>
@@ -1146,8 +1201,28 @@ export const CampaignsView = () => {
               </div>
             )}
           </div>
-          <div style={{ padding: '12px 20px', borderTop: `1px solid ${C.border}`, display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ padding: '12px 20px', borderTop: `1px solid ${C.border}`, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {retryInfo?.waiting > 0 && (
+              <span style={{ fontSize: 12, color: C.muted }}>{formatNumber(retryInfo.waiting)} more: can retry after {formatInZone(retryInfo.retry_at, timezone)}</span>
+            )}
+            {retryInfo?.ready > 0 && retryInfo.needs_header_media && (
+              <>
+                <span style={{ fontSize: 12, color: TONES.amber.fg }}>The header {String(reportModal.header_format).toLowerCase()} is older than 30 days. Choose it again to retry.</span>
+                <input
+                  ref={retryMediaInput}
+                  type="file"
+                  accept={HEADER_ACCEPT[reportModal.header_format]}
+                  onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) handleRetryFailed(file); }}
+                  style={{ display: 'none' }}
+                />
+              </>
+            )}
             <button type="button" onClick={() => setReportModal(null)} style={secondaryButton}>Close</button>
+            {retryInfo?.ready > 0 && (
+              <button type="button" disabled={retrying} onClick={() => (retryInfo.needs_header_media ? retryMediaInput.current?.click() : handleRetryFailed())} style={{ ...primaryButton, opacity: retrying ? 0.7 : 1 }}>
+                <RefreshCw size={14} className={retrying ? 'cmp-spin' : undefined} /> {retrying ? 'Retrying…' : `Retry failed (${formatNumber(retryInfo.ready)})`}
+              </button>
+            )}
           </div>
         </Modal>
       )}
@@ -1288,6 +1363,17 @@ const TemplatePreview = ({ template, mappings, campaignName, brandName }) => {
   );
 };
 
+/** A failed message in the report: the reason, then what to do (or when). */
+const FailureNote = ({ log, timezone }) => {
+  const { reason, action } = failureAdvice(log);
+  return (
+    <div style={{ color: C.muted, fontSize: 11, marginTop: 4, lineHeight: 1.5 }}>
+      {reason}
+      <div style={{ color: C.text, fontWeight: 600 }}>{log.retry_after ? `Can retry after ${formatInZone(log.retry_after, timezone)}` : action}</div>
+    </div>
+  );
+};
+
 // ── live sending view ───────────────────────────────────────
 
 const ProgressModal = ({ view, timezone, onClose, onReport }) => {
@@ -1353,7 +1439,7 @@ const ProgressModal = ({ view, timezone, onClose, onReport }) => {
               </p>
             )}
             {done && p.skipped > 0 && <p style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>Skipped contacts had not agreed to marketing messages, had asked you to stop, or had an invalid number.</p>}
-            {done && phase === 'failed' && <p style={{ fontSize: 12, color: TONES.red.fg, marginTop: 8 }}>No message could be sent. Open the report to see why, fix it, and use Retry from the list.</p>}
+            {done && phase === 'failed' && <p style={{ fontSize: 12, color: TONES.red.fg, marginTop: 8 }}>No message could be sent. Open the report to see why, fix it, and retry the failed messages.</p>}
           </>
         )}
         {view.pollError && <p style={{ fontSize: 12, color: TONES.amber.fg, marginTop: 10 }}>{view.pollError}</p>}
