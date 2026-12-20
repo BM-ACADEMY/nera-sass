@@ -15,6 +15,9 @@ module.exports = defineModel('platform_campaign_recipients', {
   // Meta may have received it, so it is never sent again.
   uncertain: { type: Boolean, default: false },
   error: { type: String },
+  // Meta's error code and the time of a failure.
+  error_code: { type: Number },
+  failed_at: { type: Date },
   wa_message_id: { type: String },
   sent_at: { type: Date },
   delivered_at: { type: Date },

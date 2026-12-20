@@ -137,7 +137,7 @@ async function noteCampaignStatus(s) {
   const update = {
     delivered: { $min: { delivered_at: at } },
     read: { $min: { delivered_at: at, read_at: at } },
-    failed: { $set: { status: 'failed', error: s.errors?.[0]?.title || s.errors?.[0]?.message || 'Delivery failed' } },
+    failed: { $set: { status: 'failed', error: s.errors?.[0]?.title || s.errors?.[0]?.message || 'Delivery failed', error_code: s.errors?.[0]?.code ?? null, failed_at: at } },
   }[s.status];
   if (update) await PlatformCampaignRecipients.updateOne({ wa_message_id: s.id }, update);
 }
@@ -205,7 +205,7 @@ async function handleWebhookValue(value = {}) {
     if (times) await PlatformWaMessages.updateOne({ id: message.id }, { $min: times });
     if (s.status === 'failed') {
       const error = s.errors?.[0]?.title || s.errors?.[0]?.message || 'Delivery failed';
-      await PlatformWaMessages.updateOne({ id: message.id }, { $set: { status: 'failed', error } });
+      await PlatformWaMessages.updateOne({ id: message.id }, { $set: { status: 'failed', error, error_code: s.errors?.[0]?.code ?? null } });
     } else if ((STATUS_RANK[s.status] ?? -1) > (STATUS_RANK[message.status] ?? -1)) {
       await PlatformWaMessages.updateOne({ id: message.id }, { $set: { status: s.status } });
     } else if (!times) {
@@ -244,7 +244,7 @@ async function deliver(contact, { type, text, templateName, preview, extra, repl
     result = { ...record, status: 'sent', wa_message_id: wamid };
   } catch (error) {
     const reason = error.response?.data?.error?.error_user_msg || error.response?.data?.error?.message || error.message || 'Meta refused the message';
-    await PlatformWaMessages.updateOne({ id: record.id }, { $set: { status: 'failed', error: reason } });
+    await PlatformWaMessages.updateOne({ id: record.id }, { $set: { status: 'failed', error: reason, error_code: error.response?.data?.error?.code ?? null } });
     send = { httpStatus: error.response?.status || null, metaCode: error.response?.data?.error?.code ?? null, networkCode: error.code || null };
     result = { ...record, status: 'failed', error: reason };
   }
@@ -620,6 +620,7 @@ async function listTemplates() {
     header_text: componentOf(t, 'HEADER')?.text || '',
     body: componentOf(t, 'BODY')?.text || '',
     footer: componentOf(t, 'FOOTER')?.text || '',
+    buttons: (componentOf(t, 'BUTTONS')?.buttons || []).map((b) => ({ type: upper(b.type), text: b.text || 'Copy offer code' })),
     fields: templateFields(t),
   }));
 }

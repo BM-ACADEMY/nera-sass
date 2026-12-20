@@ -40,8 +40,24 @@ module.exports = function registerAdminCampaignRoutes(router, { permit, fail }) 
 
   // What the create form needs: templates, who can be targeted, today's limit.
   router.get('/campaigns/setup', can, handle(async (req, res) => {
-    const [templates, audience, limit] = await Promise.all([listTemplates(), campaigns.audienceOptions(), campaigns.sendingBudget()]);
-    res.json({ templates, audience, limit });
+    const [templates, audience, limit, phone] = await Promise.all([listTemplates(), campaigns.audienceOptions(), campaigns.sendingBudget(), campaigns.ownPhone(req.user.id)]);
+    res.json({ templates, audience, limit, own_phone: phone });
+  }));
+
+  // "Select contacts": search, then keep the picked ones as the audience.
+  router.get('/campaigns/contacts', can, handle(async (req, res) => {
+    res.json(await campaigns.searchContacts({ q: req.query.q, label: req.query.label, page: req.query.page }));
+  }));
+  router.post('/campaigns/selected', can, handle(async (req, res) => {
+    res.json(await campaigns.saveSelected(req.body?.contact_ids, staffOf(req)));
+  }));
+
+  // One message to one number, now. A refusal is a normal answer (ok: false).
+  router.post('/campaigns/test-send', can, handle(async (req, res) => {
+    res.json({ test: await campaigns.sendTest(req.body, staffOf(req)) });
+  }));
+  router.get('/campaigns/test-send/:id', can, handle(async (req, res) => {
+    res.json({ test: await campaigns.testStatus(req.params.id) });
   }));
 
   router.get('/campaigns/sample', can, handle(async (req, res) => {
@@ -107,6 +123,12 @@ module.exports = function registerAdminCampaignRoutes(router, { permit, fail }) 
     const campaign = await campaigns.retry(req.params.id);
     await log(audit.EVENTS.PLATFORM_CAMPAIGN_RETRIED, req, campaign, `Restarted campaign "${campaign.name}"`);
     res.json({ campaign });
+  }));
+
+  router.post('/campaigns/:id/retry-failed', can, handle(async (req, res) => {
+    const { campaign, ...result } = await campaigns.retryFailed(req.params.id, { headerMediaId: req.body?.header_media_id });
+    await log(audit.EVENTS.PLATFORM_CAMPAIGN_RETRIED, req, campaign, `Retried ${result.queued} failed message${result.queued === 1 ? '' : 's'} of campaign "${campaign.name}"`, result);
+    res.json(result);
   }));
 
   router.delete('/campaigns/:id', can, handle(async (req, res) => {

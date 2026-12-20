@@ -13,6 +13,7 @@ module.exports = defineModel('platform_wa_messages', {
   wa_message_id: { type: String },
   status: { type: String }, // received | sending | sent | delivered | read | failed
   error: { type: String },
+  error_code: { type: Number },
   sent_by: { type: Number },
   sent_by_name: { type: String },
   created_at: { type: Date, default: Date.now },

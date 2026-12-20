@@ -153,7 +153,7 @@ export const CampaignsView = () => {
   const [sendType, setSendType] = useState('now');
   const [scheduledAt, setScheduledAt] = useState('');
   const [limit, setLimit] = useState(null);
-  // Header file for image/video/document templates: { name, mediaId, uploading, error }
+  // Header file for image/video/document templates: { name, url, mediaId, uploading, error }
   const [headerMedia, setHeaderMedia] = useState(null);
   const headerInput = useRef(null);
 
@@ -335,14 +335,16 @@ export const CampaignsView = () => {
   const pickHeaderFile = async (file) => {
     if (!file) return;
     if (!clientId) { setHeaderMedia({ error: 'Choose a brand first.' }); return; }
-    setHeaderMedia({ name: file.name, uploading: true });
+    const url = headerFormat === 'DOCUMENT' ? null : URL.createObjectURL(file); // shown in the preview
+    setHeaderMedia({ name: file.name, url, uploading: true });
     try {
       const data = await campaignsApi.uploadHeaderMedia({ file, clientId, format: headerFormat });
-      setHeaderMedia({ name: file.name, mediaId: data.media_id });
+      setHeaderMedia({ name: file.name, url, mediaId: data.media_id });
     } catch (err) {
       setHeaderMedia({ name: file.name, error: friendlyError(err, 'Could not upload the file. Please try again.') });
     }
   };
+  useEffect(() => () => { if (headerMedia?.url) URL.revokeObjectURL(headerMedia.url); }, [headerMedia?.url]);
   // A media id belongs to one brand's number: choose the file again for another brand.
   useEffect(() => { setHeaderMedia(null); }, [clientId]);
 
@@ -919,7 +921,7 @@ export const CampaignsView = () => {
                     Marketing messages go only to contacts who agreed to receive offers on WhatsApp. Everyone else is skipped automatically, and you are not charged for them.
                   </p>
                 )}
-                <TemplatePreview template={selectedTemplate} mappings={templateParameters} campaignName={name} brandName={selectedBrand?.name} />
+                <TemplatePreview template={selectedTemplate} mappings={templateParameters} campaignName={name} brandName={selectedBrand?.name} media={headerMedia} />
               </div>
             )}
 
@@ -1340,7 +1342,15 @@ const ListSummary = ({ check }) => {
   );
 };
 
-const TemplatePreview = ({ template, mappings, campaignName, brandName }) => {
+/** The chosen header file as the customer sees it; a grey box until one is chosen. */
+const HeaderPreview = ({ format, media }) => {
+  const box = { display: 'block', width: '100%', maxHeight: 260, borderRadius: 8, marginBottom: 8 };
+  if (media?.url && format === 'IMAGE') return <img src={media.url} alt="Header" style={{ ...box, objectFit: 'cover' }} />;
+  if (media?.url && format === 'VIDEO') return <video src={media.url} controls muted style={box} />;
+  return <div style={{ background: '#e2e8f0', borderRadius: 8, padding: 16, textAlign: 'center', fontSize: 11, color: C.muted, marginBottom: 8, overflowWrap: 'anywhere' }}>{(!media?.error && media?.name) || `${format.toLowerCase()} header`}</div>;
+};
+
+const TemplatePreview = ({ template, mappings, campaignName, brandName, media }) => {
   const context = { campaignName, brandName };
   const headerText = String(template.header_format || 'TEXT').toUpperCase() === 'TEXT' ? template.header : '';
   const buttons = Array.isArray(template.buttons) ? template.buttons.filter((b) => b?.text) : [];
@@ -1348,7 +1358,7 @@ const TemplatePreview = ({ template, mappings, campaignName, brandName }) => {
     <div style={{ background: '#efeae2', borderRadius: 12, padding: 14 }}>
       <div style={{ background: '#fff', borderRadius: '4px 12px 12px 12px', padding: '10px 12px', maxWidth: 360, boxShadow: '0 1px 1px rgba(0,0,0,.08)' }}>
         {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(String(template.header_format || '').toUpperCase()) && (
-          <div style={{ background: '#e2e8f0', borderRadius: 8, padding: 16, textAlign: 'center', fontSize: 11, color: C.muted, marginBottom: 8 }}>{String(template.header_format).toLowerCase()} header</div>
+          <HeaderPreview format={String(template.header_format).toUpperCase()} media={media} />
         )}
         {headerText && <p style={{ fontSize: 13, fontWeight: 700, color: '#111b21', marginBottom: 4 }}>{renderPreview(headerText, 'header', mappings, context)}</p>}
         <p style={{ fontSize: 13, color: '#111b21', lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{renderPreview(template.body, 'body', mappings, context)}</p>
