@@ -108,7 +108,7 @@ function taxSplit({ gstPaise, buyerStateCode, sellerStateCode }) {
 const INVOICED_PURPOSES = ['subscription', 'api_plan'];
 const titleCase = (code) => (code ? code.charAt(0).toUpperCase() + code.slice(1) : 'Plan');
 function lineDescription(order) {
-  if (order.purpose === 'api_plan') return `${titleCase(order.plan_code)} API plan: Getnera Messaging API (${order.meta?.api_plan_days || 30} days)`;
+  if (order.purpose === 'api_plan') return `${order.meta?.upgrade ? 'Upgrade to ' : ''}${titleCase(order.plan_code)} API plan: Getnera Messaging API (${order.meta?.upgrade ? 'pro rata for the rest of the paid period' : `${order.meta?.api_plan_days || 30} days`})`;
   const upgrade = Boolean(order.meta?.upgrade);
   return `${upgrade ? 'Upgrade to ' : ''}${titleCase(order.plan_code)} plan: WhatsApp CRM subscription${upgrade ? ' (pro rata for the rest of the paid period)' : ' (one month)'}`;
 }

@@ -68,6 +68,8 @@ export default function UsagePlanPage() {
   const { plan, used } = summary;
   const bar = usageBar(summary);
   const canPay = Boolean(summary.enabled && summary.payments?.can_pay);
+  // A plan paid online and still running: bigger plans are upgrades, smaller ones wait for its end.
+  const paidRunning = Boolean(plan && summary.plan_until);
 
   return (
     <Page>
@@ -120,9 +122,11 @@ export default function UsagePlanPage() {
                   <li className="flex gap-2"><FiCheck className="mt-0.5 shrink-0 text-green-600" /> OTPs and notifications</li>
                 </ul>
                 {canPay ? (
-                  <Button className="mt-auto" variant={current ? 'outline' : 'default'} disabled={Boolean(busy) || (current && !summary.plan_until)} onClick={() => buy(p.code)}>
+                  <Button className="mt-auto" variant={current ? 'outline' : 'default'} disabled={Boolean(busy) || (current && !summary.plan_until) || (paidRunning && p.price_inr < plan.price_inr)} onClick={() => buy(p.code)}>
                     {busy === p.code && <Spinner />}
-                    {current ? (summary.plan_until ? 'Renew for 30 days' : 'Your plan') : `Pay ${formatRupees(p.price_inr)} + GST`}
+                    {current ? (summary.plan_until ? 'Renew for 30 days' : 'Your plan')
+                      : paidRunning && p.price_inr < plan.price_inr ? `Available after ${dateLabel(summary.plan_until)}`
+                        : paidRunning ? 'Upgrade (pay the difference)' : `Pay ${formatRupees(p.price_inr)} + GST`}
                   </Button>
                 ) : (
                   <Button className="mt-auto" variant="outline" disabled title="Contact us to change plan">
