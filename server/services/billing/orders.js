@@ -14,7 +14,9 @@
  * The tenant of a payment is always read from the billing_orders row, found
  * by razorpay_order_id — never from the webhook notes.
  */
-const { BillingOrders, Subscriptions } = require('../../models');
+const { BillingOrders, Subscriptions, Tenants } = require('../../models');
+const messagingApiGate = require('../messagingApiGate');
+const messagingApiRules = require('../messagingApiRules');
 const { runAsSystem, runAsTenant, requireTenantId } = require('../tenantContext');
 const { withLock } = require('../../db/mongo');
 const audit = require('../audit');
@@ -34,7 +36,25 @@ class BillingError extends Error {
   }
 }
 
-const PURPOSES = Object.freeze(['subscription', 'wallet_topup']);
+const PURPOSES = Object.freeze(['subscription', 'wallet_topup', 'api_plan']);
+// One Messaging API plan payment buys this many days.
+const API_PLAN_DAYS = 30;
+
+/**
+ * Sets the paid Messaging API plan on the tenant. The same plan bought again
+ * adds 30 days to what is left; another plan starts now for 30 days.
+ * Returns { api_plan, api_plan_until }.
+ */
+async function activateApiPlan({ tenantId, planCode, now }) {
+  const tenant = await runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, messaging_api: 1 }).lean(), 'billing:api-plan');
+  const current = messagingApiGate.settingsOf(tenant, now);
+  const from = current.api_plan === planCode && current.api_plan_until && current.api_plan_until > now ? current.api_plan_until : now;
+  const until = new Date(from.getTime() + API_PLAN_DAYS * subscriptions.DAY_MS);
+  await runAsSystem(() => Tenants.updateOne({ id: tenantId }, {
+    $set: { 'messaging_api.api_plan': planCode, 'messaging_api.api_plan_until': until, updated_at: now },
+  }), 'billing:api-plan');
+  return { api_plan: planCode, api_plan_until: until };
+}
 const topupMinInr = () => Number(process.env.WALLET_TOPUP_MIN_INR || 100);
 const topupMaxInr = () => Number(process.env.WALLET_TOPUP_MAX_INR || 100000);
 
@@ -101,6 +121,16 @@ async function createOrder({ purpose, planCode = null, amountInr = null, userId 
     }
     tax = plansService.withGst(basePaise);
     amountPaise = tax.total_paise;
+  } else if (purpose === 'api_plan') {
+    const apiPlan = messagingApiRules.API_PLANS[planCode];
+    if (!apiPlan) throw new BillingError(400, 'Please choose one of the API plans');
+    const tenant = await runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, messaging_api: 1 }).lean(), 'billing:api-plan');
+    if (!messagingApiGate.isEnabled(tenant)) {
+      throw new BillingError(409, 'The Messaging API is not switched on for this workspace yet. Contact us to switch it on.', 'MESSAGING_API_NOT_ENABLED');
+    }
+    plan = { code: apiPlan.code, name: `${apiPlan.name} API plan` };
+    tax = plansService.withGst(plansService.toPaise(apiPlan.price_inr));
+    amountPaise = tax.total_paise;
   } else {
     const inr = Number(amountInr);
     if (!Number.isFinite(inr) || inr < topupMinInr() || inr > topupMaxInr() || Math.round(inr * 100) !== inr * 100) {
@@ -110,13 +140,15 @@ async function createOrder({ purpose, planCode = null, amountInr = null, userId 
   }
   if (!Number.isInteger(amountPaise) || amountPaise < 100) throw new BillingError(400, 'Amount must be at least ₹1');
 
-  const receipt = `t${tenantId}-${purpose === 'subscription' ? 'plan' : 'wallet'}-${Date.now().toString(36)}`;
+  const receiptKind = { subscription: 'plan', wallet_topup: 'wallet', api_plan: 'api' }[purpose];
+  const receipt = `t${tenantId}-${receiptKind}-${Date.now().toString(36)}`;
   const created = await razorpay.gateway.createOrder({
     amountPaise,
     currency: 'INR',
     receipt,
     notes: { tenant_id: String(tenantId), purpose, plan_code: plan?.code || '' },
   });
+  if (purpose === 'api_plan') orderMeta = { api_plan_days: API_PLAN_DAYS };
   const order = await BillingOrders.create({
     purpose,
     plan_id: plan?.id ?? null,
@@ -164,6 +196,15 @@ async function fulfil(order, { paymentId, source, now = new Date() }) {
         actor: { actor_type: 'system', actor_user_id: null },
         meta: { plan_code: plan.code, price_inr: plan.price_inr, base_paise: fresh.base_paise, gst_paise: fresh.gst_paise, total_paise: fresh.amount_paise, upgrade: Boolean(fresh.meta?.upgrade), order_id: fresh.razorpay_order_id, payment_id: paymentId, source, renewal },
       });
+    } else if (fresh.purpose === 'api_plan') {
+      const activated = await activateApiPlan({ tenantId: fresh.tenant_id, planCode: fresh.plan_code, now });
+      Object.assign(changes, { status: 'fulfilled', fulfilled_at: now, fulfilled_by: source });
+      outcome = { api_plan: activated };
+      await audit.record(audit.EVENTS.SUBSCRIPTION_ACTIVATED, {
+        tenantId: fresh.tenant_id, targetType: 'messaging_api_plan', targetId: fresh.tenant_id,
+        actor: { actor_type: 'system', actor_user_id: null },
+        meta: { api_plan: fresh.plan_code, until: activated.api_plan_until, base_paise: fresh.base_paise, gst_paise: fresh.gst_paise, total_paise: fresh.amount_paise, order_id: fresh.razorpay_order_id, payment_id: paymentId, source },
+      });
     } else if (fresh.purpose === 'wallet_topup') {
       if (source !== 'webhook') {
         // The checkout callback only proves the browser saw a success; the money
@@ -192,7 +233,7 @@ async function fulfil(order, { paymentId, source, now = new Date() }) {
       });
     }
     await BillingOrders.updateOne({ id: fresh.id }, { $set: changes });
-    if (fresh.purpose === 'subscription') {
+    if (fresh.purpose === 'subscription' || fresh.purpose === 'api_plan') {
       // Issued in the same flow as the plan. The payment is already safe, so an
       // error here does not undo it: invoices.issueMissing (job in server.js)
       // issues whatever is still missing.
@@ -362,4 +403,4 @@ async function listOrders(limit = 20) {
   return rows.map(publicOrder);
 }
 
-module.exports = { upgradeQuote, BillingError, PURPOSES, topupMinInr, topupMaxInr, publicOrder, createOrder, fulfil, verifyCheckout, handleWebhook, buyExtra, expireLapsed, listOrders };
+module.exports = { API_PLAN_DAYS, activateApiPlan, upgradeQuote, BillingError, PURPOSES, topupMinInr, topupMaxInr, publicOrder, createOrder, fulfil, verifyCheckout, handleWebhook, buyExtra, expireLapsed, listOrders };
