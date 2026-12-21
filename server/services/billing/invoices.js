@@ -267,4 +267,14 @@ function renderHtml(inv) {
 <p class="muted">Paid online through Razorpay (payment ${esc(inv.razorpay_payment_id || '')}). This is a computer-generated invoice.</p></body></html>`;
 }
 
-module.exports = { InvoiceError, financialYear, cleanProfile, billingProfile, saveBillingProfile, ensureForOrder, issueMissing, listInvoices, getInvoice, renderHtml, publicInvoice, seller };
+// Headers of the printable page (customer and admin routes). It has its own
+// inline style and no script.
+const PAGE_HEADERS = Object.freeze({
+  'Content-Type': 'text/html; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+});
+
+module.exports = { PAGE_HEADERS, InvoiceError, financialYear, cleanProfile, billingProfile, saveBillingProfile, ensureForOrder, issueMissing, listInvoices, getInvoice, renderHtml, publicInvoice, seller };

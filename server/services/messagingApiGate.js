@@ -9,7 +9,8 @@
  * is approved and outside customers are let in on purpose.
  *
  * Stored on the tenant as `messaging_api`:
- *   { enabled, approved_phone_number_ids: [...], api_plan, changed_at, changed_by }
+ *   { enabled, approved_phone_number_ids: [...], api_plan, api_plan_until,
+ *     api_plan_granted_at, changed_at, changed_by }
  * api_plan is starter | growth | scale (messagingApiRules.API_PLANS) or null.
  */
 const MAX_NUMBERS = 20;
@@ -17,7 +18,8 @@ const API_PLAN_CODES = ['starter', 'growth', 'scale'];
 const cleanPlan = (value) => (API_PLAN_CODES.includes(value) ? value : null);
 
 // api_plan_until: set when the plan was paid online (Razorpay, 30 days a
-// payment). A plan staff set by hand has none and does not lapse.
+// payment) or granted by staff for a number of days (api_plan_granted_at says
+// when). A plan staff picked in the settings has none and does not lapse.
 function settingsOf(tenant, now = new Date()) {
   const raw = tenant && tenant.messaging_api;
   const ids = raw && Array.isArray(raw.approved_phone_number_ids) ? raw.approved_phone_number_ids.map(String) : [];
