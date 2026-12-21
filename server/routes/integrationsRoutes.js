@@ -7,8 +7,12 @@ router.post("/meta/link-account", ctrl.linkMetaAccount);
 router.delete("/meta/account/:id", ctrl.deleteMetaAccount);
 
 // Meta Webhook Endpoints
-router.get("/meta/webhook", ctrl.verifyMetaWebhook);
-router.post("/meta/webhook", ctrl.handleMetaWebhook);
+// Retired (#658): this address had no Meta signature check and sits behind staff
+// login, so Meta never reached it. The signed, tenant-routed endpoints are
+// /webhook/whatsapp and /webhook/meta-leads.
+const retiredWebhook = (req, res) => res.status(410).json({ error: 'This webhook address has been retired.', code: 'WEBHOOK_RETIRED' });
+router.get("/meta/webhook", retiredWebhook);
+router.post("/meta/webhook", retiredWebhook);
 
 // Manual Sync
 router.post("/meta/sync-leads", ctrl.syncHistoricalLeads);

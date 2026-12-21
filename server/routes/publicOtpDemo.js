@@ -30,7 +30,8 @@ const sys = (fn) => runAsSystem(fn, 'otp-demo');
 const OPT_IN_TEXT = 'I agree that Getnera (Afra Ventures) may send me one verification code on WhatsApp for this demo.';
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'];
 // Meta phone_number_id of +91 78269 97187 (AFRA Ventures): never a sender here.
-const FORBIDDEN_SENDER_IDS = ['1437780719414090'];
+// Extra ids can be added without a release: OTP_FORBIDDEN_SENDER_IDS=id1,id2.
+const forbiddenSenderIds = () => [...new Set(['1437780719414090', ...String(process.env.OTP_FORBIDDEN_SENDER_IDS || '').split(',').map((v) => v.trim()).filter(Boolean)])];
 
 function cleanUtm(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
@@ -63,7 +64,7 @@ function indiaNumber(value) {
 function senderAllowed() {
   // Refuse if the platform number is the AFRA support number (Kamar's rule).
   const id = String(platformInbox.platformPhoneId() || '');
-  return id !== '' && !FORBIDDEN_SENDER_IDS.includes(id);
+  return id !== '' && !forbiddenSenderIds().includes(id);
 }
 
 router.use(express.json({ limit: '4kb' }));

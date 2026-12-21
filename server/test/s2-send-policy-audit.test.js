@@ -19,6 +19,7 @@ const SKIP_DIRS = new Set(['node_modules', 'test', 'scripts', 'uploads', 'migrat
 
 // Files that send WhatsApp messages without sendPolicy, and why that is intended.
 const EXEMPT = {
+  'services/messagingApiSend.js': 'Messaging API (#682): the customer\'s own software sends OTPs and notices to the customer\'s own users from the customer\'s own approved number. Not a Getnera marketing contact, so per-contact consent and STOP do not apply. Guarded by messagingApiGate (switch plus approved numbers that belong to the workspace), messagingApiRules (approved template of the right category, India only), messagingApiUsage (plan caps), tenantCanSend and otpLimits. Tested in messaging-api-*.test.js.',
   'services/founderNotify.js': 'Alerts the platform owner on their own number; not a contact of any tenant.',
   'services/alertWhatsapp.js': 'Customer notices (N4) from the platform number to the workspace owner, not to a tenant contact: no lead or tenant wallet. It enforces its own rules (alert opt-in at signup, approved UTILITY template from the platform WABA only), tested in n4-campaigns-alerts B6.',
   'services/platformInbox.js': 'Platform-staff inbox on the platform\'s own number (opt-in contacts who wrote to Nera); no tenant lead, consent or wallet.',
