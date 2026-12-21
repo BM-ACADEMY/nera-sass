@@ -541,18 +541,21 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               let consentChange = null;
               if (['text', 'button', 'interactive'].includes(msg.type) && text) {
                 // START only re-subscribes a contact who is opted out; it never creates first-time consent.
-                const stopCheck = optOutKeywords.detectOptOut(text);
+                // A "No" only counts as a refusal when it answers a follow-up or an offer, never the brand question.
+                const replyingTo = await aiAutomation.replyingTo({ leadId: lead.id, conversationIds: [conversationId], beforeId: inbound.id });
+                const intent = optOutKeywords.optOutIntent(text, replyingTo);
+                const stopCheck = intent === 'stop' ? optOutKeywords.detectOptOut(text) : { matched: false };
                 const optInCandidate = stopCheck.matched ? { matched: false } : optOutKeywords.detectOptIn(text);
                 const currentlyOptedOut = optInCandidate.matched
                   ? consent.optedOut(lead, await consent.getConsent({ phone: phoneDigits, leadId: lead.id }))
                   : false;
-                const keywordChange = optOutKeywords.consentKeywordChange(text, { optedOut: currentlyOptedOut });
+                const keywordChange = stopCheck.matched || optInCandidate.matched ? optOutKeywords.consentKeywordChange(text, { optedOut: currentlyOptedOut }) : { kind: null };
                 const stop = keywordChange.kind === 'opt_out' ? { matched: true, keyword: keywordChange.keyword, language: keywordChange.language } : { matched: false };
                 const start = keywordChange.kind === 'opt_in' ? { matched: true, keyword: keywordChange.keyword, language: keywordChange.language } : { matched: false };
                 if (keywordChange.ignoredOptIn) console.log(`[Webhook] Opt-in keyword "${keywordChange.keyword}" from lead ${lead.id} ignored: the contact is not opted out`);
-                // A plain "No" / "not interested" is a refusal: same do-not-contact path as STOP,
+                // A refusal ("not interested", or "No" to an offer): same do-not-contact path as STOP,
                 // but silent (no confirmation, no AI reply) and tagged opt_out_reason 'refused'.
-                const refused = !stop.matched && !start.matched && !aiAutomation.optedOut(lead) && optOutKeywords.isRefusal(text);
+                const refused = !stop.matched && !start.matched && !aiAutomation.optedOut(lead) && intent === 'refused';
                 if (stop.matched || refused) {
                   const result = await consent.recordOptOut({ leadId: lead.id, phone: phoneDigits, source: refused ? 'inbound_refusal' : 'inbound_keyword', text, reason: refused ? 'refused' : 'stop' });
                   await aiAutomation.cancelFollowups(lead.id);

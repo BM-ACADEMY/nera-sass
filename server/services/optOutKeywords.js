@@ -214,8 +214,34 @@ function isRefusal(text, { shortOnly = false } = {}) {
   return false;
 }
 
+// Only "no" (English, Tanglish, Tamil). It says nothing about contact by itself:
+// it can just as well answer a question we asked.
+const BARE_NO = new Set([
+  'no', 'nope', 'nah', 'venam', 'vendam', 'venda', 'vendaam', 'veandam', 'no venam', 'no vendam', 'venam sir', 'vendam sir',
+  'வேண்டாம்', 'வேணாம்', 'வேண்டவே வேண்டாம்', 'இல்லை',
+].map(normalise));
+const isBareNo = (text) => BARE_NO.has(squeeze(normalise(text)));
+const NO_CONTACT = /\b(stop|unsubscribe|dont (message|contact|call)|do not (message|contact|call)|leave me|thollai)\b/;
+
+/**
+ * What a "no" means, given what it answers (aiAutomation.replyingTo):
+ *   'brand_question'  never a refusal; only an explicit "stop" / "don't contact me" counts
+ *   'offer'           a follow-up or a template: a bare "No" is a refusal
+ *   null              anything else: a bare "No" is an answer, "not interested" is a refusal
+ * Returns 'stop' (opt-out keyword), 'refused' or null.
+ */
+function optOutIntent(text, replyingTo = null, { shortOnly = false } = {}) {
+  if (isBareNo(text) && replyingTo !== 'offer') return null;
+  if (detectOptOut(text).matched) return 'stop';
+  if (!isRefusal(text, { shortOnly })) return null;
+  if (replyingTo === 'brand_question' && !NO_CONTACT.test(normalise(text))) return null;
+  return 'refused';
+}
+
 module.exports = {
   isRefusal,
+  isBareNo,
+  optOutIntent,
   REFUSAL_EXACT,
   REFUSAL_PHRASES,
   SHORT_MESSAGE_WORDS,

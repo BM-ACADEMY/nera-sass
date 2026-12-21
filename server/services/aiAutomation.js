@@ -8,6 +8,7 @@
 const { Leads, Messages, Users } = require('../models');
 const { tenantCanSend, tenantLifecycle } = require('./lifecycle');
 const { currentTenantId } = require('./tenantContext');
+const { isBrandQuestion } = require('./brandRouter');
 
 const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -63,6 +64,22 @@ const inSendingHours = (tenant, date = new Date()) => {
 };
 
 const optedOut = (lead) => Boolean(lead?.opted_out || lead?.whatsapp_opt_out);
+
+/**
+ * What an inbound message answers: 'brand_question', 'offer' (a follow-up or a
+ * template was the last thing we sent) or null. See optOutKeywords.optOutIntent.
+ */
+async function replyingTo({ leadId, conversationIds, beforeId }) {
+  const [lead, last] = await Promise.all([
+    Leads.findOne({ id: Number(leadId) }, { _id: 0, last_followup: 1 }).lean(),
+    Messages.findOne({ conversation_id: { $in: conversationIds }, direction: 'outbound', id: { $lt: beforeId } }, { _id: 0, content: 1, msg_type: 1, sent_at: 1 }).sort({ id: -1 }).lean(),
+  ]);
+  if (last && isBrandQuestion(last.content)) return 'brand_question';
+  if (last?.msg_type === 'template') return 'offer';
+  // markFollowupSent runs right after the follow-up is stored: nothing was sent since.
+  if (lead?.last_followup && (!last || new Date(lead.last_followup) >= new Date(last.sent_at))) return 'offer';
+  return null;
+}
 
 /** Why the AI must not answer this lead now, or null when it may. */
 async function aiBlockReason(tenant, lead) {
@@ -300,6 +317,7 @@ module.exports = {
   replyDelayMs,
   inSendingHours,
   optedOut,
+  replyingTo,
   aiBlockReason,
   recordInbound,
   setPromisedFollowup,
