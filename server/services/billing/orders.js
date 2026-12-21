@@ -14,7 +14,7 @@
  * The tenant of a payment is always read from the billing_orders row, found
  * by razorpay_order_id — never from the webhook notes.
  */
-const { BillingOrders, Subscriptions, Tenants } = require('../../models');
+const { BillingOrders, Invoices, Subscriptions, Tenants } = require('../../models');
 const messagingApiGate = require('../messagingApiGate');
 const messagingApiRules = require('../messagingApiRules');
 const { runAsSystem, runAsTenant, requireTenantId } = require('../tenantContext');
@@ -429,4 +429,26 @@ async function listOrders(limit = 20) {
   return rows.map(publicOrder);
 }
 
-module.exports = { API_PLAN_DAYS, apiPlanQuote, activateApiPlan, upgradeQuote, BillingError, PURPOSES, topupMinInr, topupMaxInr, publicOrder, createOrder, fulfil, verifyCheckout, handleWebhook, buyExtra, expireLapsed, listOrders };
+/**
+ * The same orders for staff (admin workspace page): also how each was paid and
+ * its invoice, when one is issued. Tenant context.
+ */
+async function listOrdersForStaff(limit = 20) {
+  requireTenantId();
+  const size = Math.min(Math.max(Number.parseInt(limit, 10) || 20, 1), 100);
+  const rows = await BillingOrders.find({}, { _id: 0 }).sort({ id: -1 }).limit(size).lean();
+  const issued = rows.length
+    ? await Invoices.find({ billing_order_id: { $in: rows.map((r) => r.id) }, invoice_number: { $type: 'string' } }, { _id: 0, id: 1, invoice_number: 1, billing_order_id: 1 }).lean()
+    : [];
+  const invoiceOf = new Map(issued.map((inv) => [inv.billing_order_id, inv]));
+  return rows.map((row) => ({
+    ...publicOrder(row),
+    razorpay_payment_id: row.razorpay_payment_id || null,
+    fulfilled_by: row.fulfilled_by || null,
+    api_plan_days: row.meta?.api_plan_days || null,
+    invoice_id: invoiceOf.get(row.id)?.id ?? null,
+    invoice_number: invoiceOf.get(row.id)?.invoice_number ?? null,
+  }));
+}
+
+module.exports = { listOrdersForStaff, API_PLAN_DAYS, apiPlanQuote, activateApiPlan, upgradeQuote, BillingError, PURPOSES, topupMinInr, topupMaxInr, publicOrder, createOrder, fulfil, verifyCheckout, handleWebhook, buyExtra, expireLapsed, listOrders };

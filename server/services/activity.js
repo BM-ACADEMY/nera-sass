@@ -143,6 +143,8 @@ const LABELS = {
   WALLET_ADJUSTED: 'Wallet adjusted',
   SUBSCRIPTION_GRANTED: 'Plan granted',
   SUBSCRIPTION_EXTENDED: 'Plan extended',
+  MESSAGING_API_PLAN_GRANTED: 'API plan granted',
+  MESSAGING_API_PLAN_EXTENDED: 'API plan extended',
   SUBSCRIPTION_ACTIVATED: 'Plan activated',
   PAYMENT_VERIFIED: 'Payment received',
 };
