@@ -33,7 +33,8 @@ const usageAlerts = require('../services/messagingApiAlerts');
 const subscriptions = require('../services/billing/subscriptions');
 const { runAsSystem } = require('../services/tenantContext');
 const { auth } = require('../middleware/authMiddleware');
-const { requirePermission } = require('../services/permissions');
+const { requirePermission, can } = require('../services/permissions');
+const razorpay = require('../services/billing/razorpay');
 const audit = require('../services/audit');
 const apiKeys = require('../services/apiKeys');
 const { rateLimit } = require('../utils/rateLimit');
@@ -135,9 +136,14 @@ router.get('/usage', async (req, res) => {
     const settings = gate.settingsOf(tenant);
     const { month, row } = await usage.current();
     const live = await subscriptions.active(tenantId).catch(() => null);
+    const paymentsOpen = razorpay.paymentsEnabled(tenantId) && razorpay.isConfigured();
     return res.json({
       enabled: settings.enabled,
       ...rules.usageSummary({ row, month, apiPlanCode: settings.api_plan, basePlanCode: live?.plan?.code || null }),
+      // Set only for a plan paid online; a plan staff set has no end date.
+      plan_until: settings.api_plan ? settings.api_plan_until : null,
+      // The plan cards offer Razorpay only when payment is open and this user may pay.
+      payments: { enabled: paymentsOpen, can_pay: paymentsOpen && can(req.identity, 'billing.manage') },
     });
   } catch (error) {
     return fail(res, error);

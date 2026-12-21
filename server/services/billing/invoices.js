@@ -104,8 +104,17 @@ function taxSplit({ gstPaise, buyerStateCode, sellerStateCode }) {
  * The invoice date and financial year come from `now` (the moment of issue,
  * passed in by the caller), so dates follow numbers.
  */
+// Orders that get a tax invoice: plan payments and Messaging API plans.
+const INVOICED_PURPOSES = ['subscription', 'api_plan'];
+const titleCase = (code) => (code ? code.charAt(0).toUpperCase() + code.slice(1) : 'Plan');
+function lineDescription(order) {
+  if (order.purpose === 'api_plan') return `${titleCase(order.plan_code)} API plan: Getnera Messaging API (${order.meta?.api_plan_days || 30} days)`;
+  const upgrade = Boolean(order.meta?.upgrade);
+  return `${upgrade ? 'Upgrade to ' : ''}${titleCase(order.plan_code)} plan: WhatsApp CRM subscription${upgrade ? ' (pro rata for the rest of the paid period)' : ' (one month)'}`;
+}
+
 async function ensureForOrder(order, { now = new Date() } = {}) {
-  if (!order || order.purpose !== 'subscription' || order.status !== 'fulfilled') return null;
+  if (!order || !INVOICED_PURPOSES.includes(order.purpose) || order.status !== 'fulfilled') return null;
   return withLock(`invoice:${order.id}`, async () => {
     const existing = await Invoices.findOne({ billing_order_id: order.id }, { _id: 0 }).lean();
     if (existing?.invoice_number) return existing;
@@ -121,7 +130,6 @@ async function claim(order, now) {
   const buyerState = profile?.state_code || null;
   const gst = Number(order.gst_paise || 0);
   const split = taxSplit({ gstPaise: gst, buyerStateCode: buyerState, sellerStateCode: sellerInfo.state_code });
-  const upgrade = Boolean(order.meta?.upgrade);
   try {
     await Invoices.create({
       invoice_number: null,
@@ -137,7 +145,7 @@ async function claim(order, now) {
       },
       place_of_supply_code: buyerState || sellerInfo.state_code,
       lines: [{
-        description: `${upgrade ? 'Upgrade to ' : ''}${order.plan_code ? order.plan_code.charAt(0).toUpperCase() + order.plan_code.slice(1) : 'Plan'} plan: WhatsApp CRM subscription${upgrade ? ' (pro rata for the rest of the paid period)' : ' (one month)'}`,
+        description: lineDescription(order),
         sac: SAC(),
         base_paise: Number(order.base_paise ?? order.amount_paise),
       }],
@@ -197,7 +205,7 @@ async function issueMissing({ now = new Date() } = {}) {
   // Fine at today's volume; as orders grow, add a date filter (e.g. fulfilled
   // in the last few days) so the scan stays small.
   const [paid, numbered] = await runAsSystem(() => Promise.all([
-    BillingOrders.find({ purpose: 'subscription', status: 'fulfilled' }, { _id: 0 }).lean(),
+    BillingOrders.find({ purpose: { $in: INVOICED_PURPOSES }, status: 'fulfilled' }, { _id: 0 }).lean(),
     Invoices.find({ invoice_number: { $type: 'string' } }, { _id: 0, billing_order_id: 1 }).lean(),
   ]), 'billing:invoice');
   const have = new Set(numbered.map((row) => row.billing_order_id));

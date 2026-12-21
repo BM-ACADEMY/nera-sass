@@ -392,9 +392,14 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
           return res.status(400).json({ error: 'Connect a WhatsApp number to this workspace, or list an approved sending number, before turning the Messaging API on' });
         }
       }
+      // A plan paid online keeps its end date while staff leave the same plan
+      // in place; choosing another plan by hand makes it a staff grant (no end).
+      const before = await Tenants.findOne({ id: tenantIdParam(req) }, { _id: 0, messaging_api: 1 }).lean();
+      const paidUntil = before?.messaging_api?.api_plan_until || null;
+      const keepUntil = paidUntil && settings.api_plan && settings.api_plan === before.messaging_api.api_plan;
       const tenant = await Tenants.findOneAndUpdate(
         { id: tenantIdParam(req), status: 'active' },
-        { $set: { messaging_api: { ...settings, changed_at: new Date(), changed_by: req.user.id }, updated_at: new Date() } },
+        { $set: { messaging_api: { ...settings, ...(keepUntil ? { api_plan_until: paidUntil } : {}), changed_at: new Date(), changed_by: req.user.id }, updated_at: new Date() } },
         { new: true, projection: { _id: 0 } },
       ).lean();
       if (!tenant) return res.status(404).json({ error: 'Tenant not found or not active' });

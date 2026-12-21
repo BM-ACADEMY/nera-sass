@@ -43,7 +43,7 @@ test('GET messaging-api: founder sees settings and own-month usage of that works
   const { founder, as, month } = await setup();
   let res = await request(app).get('/api/admin/tenants/1/messaging-api').set(as(founder));
   assert.strictEqual(res.status, 200, JSON.stringify(res.body));
-  assert.deepStrictEqual(res.body.messaging_api, { enabled: false, approved_phone_number_ids: [], api_plan: null, changed_at: null, changed_by: null, changed_by_name: null });
+  assert.deepStrictEqual(res.body.messaging_api, { enabled: false, approved_phone_number_ids: [], api_plan: null, api_plan_until: null, changed_at: null, changed_by: null, changed_by_name: null });
   assert.strictEqual(res.body.usage.month, month);
   assert.deepStrictEqual(res.body.usage.used, { otp: 7, notification: 3, total: 10 });
   assert.strictEqual(res.body.usage.plan, null);
