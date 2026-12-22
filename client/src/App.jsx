@@ -125,7 +125,10 @@ function WorkspaceTypeGuard({ apiOnly, user, children }) {
 // (components/layout/panel.css) and do not show the support chat.
 const OWN_LOOK = ['/inbox', '/whatsapp', '/templates'];
 
-const ASSISTANT_SUGGESTIONS = ['How many leads this week?', 'Which templates are approved?', 'How much of my plan is used?'];
+const ASSISTANT_SUGGESTIONS = {
+  full: ['How do I send a campaign?', 'How many new leads this week?', 'How do I turn on AI replies?', 'How much of my plan is used?'],
+  api_only: ['How much API usage is left?', 'How do I create an API key?', 'Which templates are approved?', 'How do I send an OTP?'],
+};
 const askAssistant = (messages) => api.askAssistant(messages);
 
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
@@ -249,7 +252,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       </SidebarProvider>
       {supportChat && <SupportChat open={chatOpen} onOpenChange={showChat} />}
       {assistantShown && (
-        <AssistantChat ask={askAssistant} suggestions={ASSISTANT_SUGGESTIONS} open={assistantOpen} bottom={assistantBottom}
+        <AssistantChat ask={askAssistant} suggestions={ASSISTANT_SUGGESTIONS[apiOnly ? 'api_only' : 'full']} open={assistantOpen} bottom={assistantBottom}
           onOpenChange={(open) => { setAssistantOpen(open); if (open) setChatOpen(false); }} />
       )}
       </SupportChatContext.Provider>

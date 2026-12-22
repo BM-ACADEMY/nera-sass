@@ -139,7 +139,7 @@ test('staff use only their sections, and see only their own leads', async () => 
   const staff = await person({ tenant_id: 1, role: 'staff', sections: ['leads'], email: 's@x.test' });
   const send = (m) => post(staff, m);
   assert.deepStrictEqual(await lookup(send, 'get_templates_summary'), { error: 'unknown tool' });
-  assert.deepStrictEqual(calls[0].tools.map((t) => t.function.name), ['get_leads_summary', 'find_leads', 'get_contacts_count', 'get_plan_status', 'get_whatsapp_status']);
+  assert.deepStrictEqual(calls[0].tools.map((t) => t.function.name), ['get_help', 'get_leads_summary', 'find_leads', 'get_contacts_count', 'get_plan_status', 'get_whatsapp_status', 'get_tickets_summary', 'find_contact']);
   assert.strictEqual((await lookup(asAlpha, 'get_contacts_count')).contacts, 2);
   assert.strictEqual((await lookup(send, 'get_contacts_count')).contacts, 0, 'not the cached answer of the owner');
 });
@@ -187,16 +187,17 @@ test('admin: all workspaces, or one by name or id', async () => {
   });
 });
 
-test('token budget: short prompt, last 4 messages, 200 tokens, one round of lookups', async () => {
-  for (const panel of ['client', 'admin']) assert.ok(assistant.systemPrompt(panel).split(/[\s,.()=]+/).length * 1.35 < 150, `${panel} prompt is too long`);
-  script = [Array(5).fill(['get_contacts_count', {}]), 'Done', 'never asked'];
-  const talk = Array.from({ length: 9 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i} ${'x'.repeat(i === 7 ? 3000 : 1)}` }));
+test('token budget: short prompt, last 8 messages, 600 tokens, five lookups', async () => {
+  for (const panel of ['client', 'admin']) assert.ok(assistant.systemPrompt(panel).split(/[\s,.()=]+/).length * 1.35 < 300, `${panel} prompt is too long`);
+  script = [Array.from({ length: 7 }, (_, i) => ['find_leads', { name: `name ${i}` }]), 'Done', 'never asked'];
+  const talk = Array.from({ length: 13 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `${i} ${'x'.repeat(i === 11 ? 3000 : 1)}` }));
   assert.strictEqual((await post(alpha, talk)).status, 200);
-  assert.strictEqual(calls.length, 2, 'one call with tools and one for the answer');
-  assert.deepStrictEqual([calls[1].tools, results().length], [undefined, 3]);
+  assert.strictEqual(calls.length, 2);
+  assert.deepStrictEqual([calls[1].tools, results().length], [undefined, 5], 'five lookups are used up: it can only answer');
   const sent = calls[0].messages;
-  assert.deepStrictEqual(sent.map((m) => m.content.slice(0, 2)), ['Yo', 'm5', 'm6', 'm7', 'm8']);
-  assert.ok(sent[3].content.length <= 800);
+  assert.deepStrictEqual(sent.slice(1).map((m) => parseInt(m.content, 10)), [5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.strictEqual(sent[7].content.length, 1500);
+  assert.ok(calls.every((call) => call.maxTokens === 600));
 
   // The cap goes to the provider with every request.
   let body;
@@ -206,6 +207,8 @@ test('token budget: short prompt, last 4 messages, 200 tokens, one round of look
     return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }], usage: USAGE }), { headers: { 'Content-Type': 'application/json' } });
   };
   try {
+    await realComplete({ messages: [{ role: 'user', content: 'hi' }], maxTokens: 600 });
+    assert.strictEqual(body.max_tokens, 600);
     await realComplete({ messages: [{ role: 'user', content: 'hi' }] });
   } finally {
     global.fetch = realFetch;
@@ -213,6 +216,21 @@ test('token budget: short prompt, last 4 messages, 200 tokens, one round of look
   assert.strictEqual(body.max_tokens, 200);
   assert.strictEqual(body.auth, 'Bearer test-key');
   assert.match(body.url, /openrouter\.ai/);
+});
+
+test('a second round of lookups when the model asks, never a third', async () => {
+  script = [[['get_contacts_count']], [['get_plan_status'], ['get_contacts_count']], [['get_messages_summary']]];
+  assert.strictEqual((await asAlpha('Contacts, and my plan?')).body.reply, "I don't have that data.", 'no text after the last round');
+  assert.deepStrictEqual(calls.map((call) => Boolean(call.tools)), [true, true, false]);
+  assert.deepStrictEqual(results().map((row) => Object.keys(row)[0]), ['contacts', 'plan'], 'the same lookup is not repeated');
+  assert.deepStrictEqual((await usage()).at(-1).tools, ['get_contacts_count', 'get_plan_status']);
+
+  // It asks again for what it already has: one last call without tools.
+  calls = [];
+  script = [[['get_contacts_count']], [['get_contacts_count']], 'You have 2 contacts.'];
+  assert.strictEqual((await asAlpha('Contacts?')).body.reply, 'You have 2 contacts.');
+  assert.strictEqual(calls.length, 3);
+  assert.strictEqual(calls[2].tools, undefined);
 });
 
 test('the same lookup is read once in five minutes, per workspace', async () => {
@@ -230,6 +248,45 @@ test('a number without a lookup is never shown', async () => {
   assert.strictEqual(await reply(''), "I don't have that data.");
   assert.strictEqual(await reply('Hello! Ask me about your leads.'), 'Hello! Ask me about your leads.');
   assert.strictEqual(await reply('Yes, 1,000 is a lot.', 'Is 1000 a lot?'), 'Yes, 1,000 is a lot.');
+});
+
+test('numbers in help steps and results are known; a lookup that found nothing proves nothing', async () => {
+  const reply = async (tool, args, text) => { script = [[[tool, args]], text]; return (await asAlpha('A question')).body; };
+  const help = await reply('get_help', { question: 'reply window' }, 'You can write for 24 hours after the last message.');
+  assert.deepStrictEqual(help, { reply: 'You can write for 24 hours after the last message.', link: { label: 'WhatsApp Chat', path: '/inbox' } });
+  assert.deepStrictEqual(await reply('get_contacts_count', {}, 'You have 2 contacts.'), { reply: 'You have 2 contacts.' }, 'no button without a help topic');
+  for (const last of ['[WhatsApp Chat](/inbox)', 'Page: [WhatsApp Chat](/inbox).', '- Link: /inbox']) {
+    assert.strictEqual((await reply('get_help', { question: 'reply window' }, `1. Wait.\n\n${last}`)).reply, '1. Wait.', 'the button already opens this page');
+  }
+  assert.match((await reply('get_help', { question: 'reply window' }, '1. Wait.\nOpen [WhatsApp Chat](/inbox) now')).reply, /inbox/);
+  assert.deepStrictEqual(await reply('get_help', { question: 'weather in Chennai' }, 'It is 31 degrees.'), { reply: "I don't have that data." });
+  assert.deepStrictEqual(await reply('get_platform_summary', {}, 'There are 12 workspaces.'), { reply: "I don't have that data." });
+  assert.strictEqual((await reply('get_help', { question: 'weather' }, 'I do not know. Raise a ticket on [Support](/support).')).reply, 'I do not know. Raise a ticket on [Support](/support).');
+});
+
+test('made-up steps are replaced: a fitting help topic is looked up when the model did not', async () => {
+  script = ['Click Magic > New.', 'Press **Create key**.'];
+  const { body } = await asAlpha('API key enga create pannanum?');
+  assert.deepStrictEqual(body, { reply: 'Press **Create key**.', link: { label: 'API Keys', path: '/developer/api-keys' } });
+  assert.match(results()[0].topics[0].steps, /Create key/);
+  assert.deepStrictEqual((await usage()).at(-1).tools, ['get_help']);
+  calls = [];
+  script = ['Hello!'];
+  assert.strictEqual((await asAlpha('Vanakkam')).body.reply, 'Hello!');
+  assert.strictEqual(calls.length, 1, 'no extra call for small talk');
+});
+
+test('ASSISTANT_DAILY_QUESTIONS changes the daily limit', async () => {
+  try {
+    process.env.ASSISTANT_DAILY_QUESTIONS = '1';
+    assert.strictEqual((await asAlpha('One')).status, 200);
+    const over = await asAlpha('Two');
+    assert.deepStrictEqual([over.status, over.body.error], [429, 'You have asked 1 questions today. Please come back tomorrow.']);
+    process.env.ASSISTANT_DAILY_QUESTIONS = 'lots';
+    assert.strictEqual((await asAlpha('Two')).status, 200);
+  } finally {
+    delete process.env.ASSISTANT_DAILY_QUESTIONS;
+  }
 });
 
 test('40 questions a day for a customer user; admin has no limit; all are logged', async () => {
