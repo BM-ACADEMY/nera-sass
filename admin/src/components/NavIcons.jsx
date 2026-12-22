@@ -58,6 +58,16 @@ export const UsageIcon = () => (
   </Svg>
 );
 
+// Payments: a card whose details are being filled in.
+export const PaymentsIcon = () => (
+  <Svg>
+    <rect x="2.5" y="5" width="19" height="14" rx="2" />
+    <path d="M2.5 10h19" />
+    <path className="ni-draw" pathLength="1" d="M6.5 15h4" />
+    <path className="ni-blink ni-d2" d="M16.5 15h1" />
+  </Svg>
+);
+
 // Founder Reports: bars growing on a chart.
 export const ReportsIcon = () => (
   <Svg>

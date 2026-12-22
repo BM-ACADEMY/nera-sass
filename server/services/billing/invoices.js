@@ -244,6 +244,13 @@ async function getInvoice(id) {
   return invoice;
 }
 
+/** Any workspace's invoice, for platform staff (the caller checks platform.billing.view). */
+const getInvoiceForStaff = (id) => runAsSystem(async () => {
+  const invoice = await Invoices.findOne({ id: Number(id), invoice_number: { $type: 'string' } }, { _id: 0 }).lean();
+  if (!invoice) throw new InvoiceError(404, 'Invoice not found');
+  return invoice;
+}, 'admin:invoice');
+
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = (paise) => `₹${(Number(paise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -277,4 +284,4 @@ const PAGE_HEADERS = Object.freeze({
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
 });
 
-module.exports = { PAGE_HEADERS, InvoiceError, financialYear, cleanProfile, billingProfile, saveBillingProfile, ensureForOrder, issueMissing, listInvoices, getInvoice, renderHtml, publicInvoice, seller };
+module.exports = { PAGE_HEADERS, InvoiceError, financialYear, cleanProfile, billingProfile, saveBillingProfile, ensureForOrder, issueMissing, listInvoices, getInvoice, getInvoiceForStaff, renderHtml, publicInvoice, seller };
