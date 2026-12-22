@@ -12,7 +12,7 @@ import TenantsList from '../components/TenantsList';
 import UsersPage from '../components/users/UsersPage';
 import AppSidebar from '../components/AppSidebar';
 import PageBreadcrumbs from '../components/PageBreadcrumbs';
-import { CampaignsIcon, NumbersIcon, ReportsIcon, SupportIcon, TemplatesIcon, UsageIcon, UsersIcon, WaitlistIcon, WorkflowIcon, WorkspacesIcon } from '../components/NavIcons';
+import { CampaignsIcon, NumbersIcon, PaymentsIcon, ReportsIcon, SupportIcon, TemplatesIcon, UsageIcon, UsersIcon, WaitlistIcon, WorkflowIcon, WorkspacesIcon } from '../components/NavIcons';
 import InboxPage from './InboxPage';
 import StatsCards from '../components/StatsCards';
 import ClientsManagement from '../components/ClientsManagement';
@@ -25,6 +25,7 @@ import TicketDetail from '../components/support/TicketDetail';
 import AdminSettingsView from '../components/AdminSettingsView';
 import TemplatesPage from '../components/templates/TemplatesPage';
 import CampaignsPage from '../components/campaigns/CampaignsPage';
+import PaymentsPage from '../components/payments/PaymentsPage';
 import axiosClient from '../api/axiosClient';
 import { disconnectRealtime, useLiveEvent, useLiveRefresh } from '../api/realtime';
 import { Button } from '@/components/ui/button';
@@ -61,6 +62,7 @@ const TAB_SLUGS = {
   campaigns: 'campaigns',
   workflows: 'workflow-logs',
   'founder-reports': 'founder-reports',
+  payments: 'payments',
   usages: 'usages',
   waitlist: 'waitlist',
   support: 'support-tickets',
@@ -185,6 +187,7 @@ const Dashboard = () => {
   const [inboxUnread, setInboxUnread] = useState(0);
   const canInbox = Boolean(permissions['platform.inbox']);
   const canCampaigns = Boolean(permissions['platform.campaigns']);
+  const canBilling = Boolean(permissions['platform.billing.view']);
   const canSendToClient = Boolean(permissions['platform.users.manage']);
   const fetchInboxUnread = async () => {
     try {
@@ -287,6 +290,7 @@ const Dashboard = () => {
         { key: 'inbox', label: 'WhatsApp Chat', desc: 'Chats on the Getnera number', whatsapp: true, badge: inboxUnread, hidden: !canInbox },
       ],
     },
+    { label: 'Billing', items: [{ key: 'payments', icon: PaymentsIcon, label: 'Payments', desc: 'Razorpay payments of every workspace', hidden: !canBilling }] },
     { label: 'Usages', items: [{ key: 'usages', icon: UsageIcon, label: 'OpenRouter', desc: 'AI balance, spend and replies', hidden: !canViewUsage }] },
     {
       label: 'Insights',
@@ -433,6 +437,9 @@ const Dashboard = () => {
           {activeTab === 'campaigns' && (canCampaigns
             ? <CampaignsPage itemId={itemId} basePath={`/dashboard/${TAB_SLUGS.campaigns}`} />
             : userProfile && <p className="text-sm text-muted-foreground">You do not have access to campaigns.</p>)}
+          {activeTab === 'payments' && (canBilling
+            ? <PaymentsPage tenants={tenants} refreshKey={detailRefresh} />
+            : userProfile && <p className="text-sm text-muted-foreground">You do not have access to payments.</p>)}
           {activeTab === 'settings' && <AdminSettingsView userProfile={userProfile} section={itemId} permissions={permissions} onProfileChanged={fetchProfile} />}
         </Page>
       </SidebarInset>

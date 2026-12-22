@@ -1109,6 +1109,26 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
     }
   });
 
+  // Razorpay payments of every workspace, filtered and paged. Read only.
+  router.get('/billing/payments', permit('platform.billing.view'), async (req, res) => {
+    try {
+      return res.json(await billing.paymentsList.listPayments(req.query));
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // One invoice of any workspace as a printable page (open it, Save as PDF).
+  router.get('/billing/invoices/:invoiceId', permit('platform.billing.view'), async (req, res) => {
+    try {
+      if (!/^\d{1,15}$/.test(req.params.invoiceId)) return res.status(404).json({ error: 'Invoice not found' });
+      const invoice = await billing.invoices.getInvoiceForStaff(req.params.invoiceId);
+      return res.set(billing.invoices.PAGE_HEADERS).send(billing.invoices.renderHtml(invoice));
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
   router.get('/tenants/:id/billing', permit('platform.billing.view'), async (req, res) => {
     try {
       const tenant = await loadTenant(tenantIdParam(req));
