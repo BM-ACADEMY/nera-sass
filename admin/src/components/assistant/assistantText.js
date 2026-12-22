@@ -1,4 +1,5 @@
-// The little markdown the assistant uses: lists and **bold**. Everything else is plain text.
+// The little markdown the assistant uses: lists, **bold** and [links](/to/a/page).
+// Everything else is plain text.
 
 const BULLET = /^\s*[-*•]\s+(.+)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.+)$/;
@@ -24,6 +25,14 @@ export function blocksOf(text) {
   return blocks.map(({ type, text: body, items }) => (type === 'text' ? { type, text: body } : { type, items }));
 }
 
-/** A line as parts: [{ text, bold }]. */
-export const partsOf = (text) => String(text).split(/(\*\*[^*]+\*\*)/).filter(Boolean)
-  .map((part) => (/^\*\*[^*]+\*\*$/.test(part) ? { text: part.slice(2, -2), bold: true } : { text: part, bold: false }));
+/** A page of this panel, such as /developer/api-keys: never another site. */
+export const isPagePath = (path) => typeof path === 'string' && /^\/[a-z0-9_-]+(\/[a-z0-9_-]+)*$/i.test(path);
+
+const LINK = /^\[([^[\]]+)\]\(([^()\s]+)\)$/;
+/** A line as parts: [{ text, bold, path? }]. A link to anywhere but a page of this panel stays text. */
+export const partsOf = (text) => String(text).split(/(\*\*[^*]+\*\*|\[[^[\]]+\]\([^()\s]+\))/).filter(Boolean).flatMap((part) => {
+  if (/^\*\*[^*]+\*\*$/.test(part)) return partsOf(part.slice(2, -2)).map((inner) => ({ ...inner, bold: true }));
+  const link = LINK.exec(part);
+  if (!link) return [{ text: part, bold: false }];
+  return [isPagePath(link[2]) ? { text: link[1], bold: false, path: link[2] } : { text: link[1], bold: false }];
+});

@@ -653,9 +653,9 @@ class LeadOSAPI {
     return this.postSupportForm(`/tickets/${id}/messages`, { body }, files);
   }
 
-  // Getnera AI: the last messages in, the answer text out.
+  // Getnera AI: the last messages in, { reply, link? } out.
   async askAssistant(messages) {
-    return (await this.post('/assistant/ask', { messages })).reply;
+    return this.post('/assistant/ask', { messages });
   }
 
   // The signed-in person's own WhatsApp number for ticket updates: { phone, enabled }.

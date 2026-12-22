@@ -43,10 +43,10 @@ import '../components/layout/panel.css';
 import AttentionList from '../components/AttentionList';
 import AssistantChat from '../components/assistant/AssistantChat';
 
-const ASSISTANT_SUGGESTIONS = ['How many workspaces are active?', 'How many new signups this week?', 'How many support tickets are open?'];
+const ASSISTANT_SUGGESTIONS = ['How many workspaces are active?', 'How do I grant a plan?', 'How much money came in this month?', 'How many support tickets are open?'];
 const askAssistant = async (messages) => {
   try {
-    return (await axiosClient.post('/admin/assistant/ask', { messages })).data.reply;
+    return (await axiosClient.post('/admin/assistant/ask', { messages })).data;
   } catch (err) {
     throw new Error(err.response?.data?.error || 'Getnera AI could not answer. Please try again.', { cause: err });
   }

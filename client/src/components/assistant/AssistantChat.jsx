@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { FiPlus, FiSend, FiX } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
+import { FiArrowRight, FiPlus, FiSend, FiX } from 'react-icons/fi';
 import { LuSparkles } from 'react-icons/lu';
-import { blocksOf, partsOf } from './assistantText.js';
+import { blocksOf, isPagePath, partsOf } from './assistantText.js';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -10,16 +11,19 @@ import './assistant.css';
 // Getnera AI: the floating button and its panel. The same files are in
 // client/src/components/assistant and admin/src/components/assistant.
 
-const SENT = 4; // the server reads only the last messages (services/assistant.js)
+const SENT = 8; // the server reads only the last messages (services/assistant.js)
 const CLOSE_MS = 200; // assistant.css
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const Inline = ({ text }) => partsOf(text).map((part, i) => (part.bold ? <strong key={i}>{part.text}</strong> : part.text));
+const Inline = ({ text, onPage }) => partsOf(text).map((part, i) => {
+  const shown = part.path ? <button type="button" onClick={() => onPage(part.path)} className="cursor-pointer font-medium text-[#086561] underline underline-offset-2 hover:text-[#064b4d]">{part.text}</button> : part.text;
+  return part.bold ? <strong key={i}>{shown}</strong> : <span key={i}>{shown}</span>;
+});
 
-const Answer = ({ text }) => blocksOf(text).map((block, i) => {
-  if (block.type === 'text') return <p key={i} className="whitespace-pre-wrap"><Inline text={block.text} /></p>;
+const Answer = ({ text, onPage }) => blocksOf(text).map((block, i) => {
+  if (block.type === 'text') return <p key={i} className="whitespace-pre-wrap"><Inline text={block.text} onPage={onPage} /></p>;
   const List = block.type;
-  return <List key={i} className={cn('flex flex-col gap-0.5 pl-4.5', List === 'ol' ? 'list-decimal' : 'list-disc')}>{block.items.map((item, n) => <li key={n}><Inline text={item} /></li>)}</List>;
+  return <List key={i} className={cn('flex flex-col gap-1 pl-4.5', List === 'ol' ? 'list-decimal' : 'list-disc')}>{block.items.map((item, n) => <li key={n}><Inline text={item} onPage={onPage} /></li>)}</List>;
 });
 
 const Typing = () => (
@@ -29,8 +33,9 @@ const Typing = () => (
 );
 
 /**
- * ask(messages) resolves to the answer text. `bottom` is a class that places
- * the button above whatever else sits in the corner.
+ * ask(messages) resolves to { reply, link? }; link ({ label, path }) becomes an
+ * "Open <page>" button. `bottom` is a class that places the button above
+ * whatever else sits in the corner.
  */
 export default function AssistantChat({ ask, suggestions, open, onOpenChange, bottom = 'bottom-4' }) {
   const [shown, setShown] = useState(open); // stays true while the closing animation runs
@@ -38,8 +43,10 @@ export default function AssistantChat({ ask, suggestions, open, onOpenChange, bo
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const navigate = useNavigate();
   const talk = useRef(0); // an answer to a talk that was cleared is dropped
   const end = useRef(null);
+  const last = useRef(null);
   const input = useRef(null);
   const button = useRef(null);
 
@@ -52,11 +59,22 @@ export default function AssistantChat({ ask, suggestions, open, onOpenChange, bo
     const timer = setTimeout(() => setShown(false), still() ? 0 : CLOSE_MS);
     return () => clearTimeout(timer);
   }, [open]);
-  useEffect(() => { if (open) end.current?.scrollIntoView({ block: 'end' }); }, [open, messages, busy, error]);
+  // A new answer is read from its first line; anything else scrolls to the end.
+  useEffect(() => {
+    if (!open) return;
+    if (!busy && !error && messages.at(-1)?.role === 'assistant') last.current?.scrollIntoView({ block: 'start' });
+    else end.current?.scrollIntoView({ block: 'end' });
+  }, [open, messages, busy, error]);
 
   const close = () => {
     onOpenChange(false);
     button.current?.focus();
+  };
+
+  // On a phone the panel covers the page, so it closes.
+  const openPage = (path) => {
+    if (window.matchMedia('(max-width: 639px)').matches) onOpenChange(false);
+    navigate(path);
   };
 
   const send = async (text) => {
@@ -69,8 +87,8 @@ export default function AssistantChat({ ask, suggestions, open, onOpenChange, bo
     setError('');
     setBusy(true);
     try {
-      const reply = await ask(next.slice(-SENT));
-      if (talk.current === now) setMessages([...next, { role: 'assistant', content: reply }]);
+      const { reply, link } = await ask(next.slice(-SENT).map(({ role, content }) => ({ role, content })));
+      if (talk.current === now) setMessages([...next, { role: 'assistant', content: reply, link: isPagePath(link?.path) ? link : null }]);
     } catch (err) {
       if (talk.current !== now) return;
       setError(err.message || 'Getnera AI could not answer. Please try again.');
@@ -119,8 +137,9 @@ export default function AssistantChat({ ask, suggestions, open, onOpenChange, bo
               </div>
             )}
             {messages.map((m, i) => (
-              <div key={i} className={cn('flex max-w-[85%] flex-col gap-1.5 rounded-2xl px-3.5 py-2 break-words', m.role === 'user' ? 'self-end rounded-br-sm bg-[#086561] text-white' : 'self-start rounded-bl-sm bg-slate-100')}>
-                {m.role === 'user' ? <span className="whitespace-pre-wrap">{m.content}</span> : <Answer text={m.content} />}
+              <div key={i} ref={i === messages.length - 1 ? last : null} className={cn('flex max-w-[85%] scroll-mt-4 flex-col gap-1.5 rounded-2xl px-3.5 py-2 break-words', m.role === 'user' ? 'self-end rounded-br-sm bg-[#086561] text-white' : 'self-start rounded-bl-sm bg-slate-100')}>
+                {m.role === 'user' ? <span className="whitespace-pre-wrap">{m.content}</span> : <Answer text={m.content} onPage={openPage} />}
+                {m.link && <Button size="sm" variant="outline" className="mt-1 mb-1 self-start bg-white" onClick={() => openPage(m.link.path)}>Open {m.link.label} <FiArrowRight /></Button>}
               </div>
             ))}
             {busy && <Typing />}
@@ -129,7 +148,7 @@ export default function AssistantChat({ ask, suggestions, open, onOpenChange, bo
           </div>
 
           <form className="flex items-end gap-2 border-t border-slate-200 p-3" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
-            <Textarea ref={input} rows={1} value={draft} maxLength={500} placeholder="Ask about your leads, templates or plan" aria-label="Your question" className="max-h-32 min-h-9 resize-none"
+            <Textarea ref={input} rows={1} value={draft} maxLength={500} placeholder="Ask about Getnera or your data" aria-label="Your question" className="max-h-32 min-h-9 resize-none"
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); } }} />
             <Button type="submit" size="icon" aria-label="Send" className="bg-[#086561] hover:bg-[#064b4d]" disabled={busy || !draft.trim()}><FiSend /></Button>

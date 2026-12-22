@@ -16,15 +16,15 @@ const key = () => String(process.env.OPENROUTER_ASSISTANT_KEY || '').trim();
 const configured = () => Boolean(key());
 const model = () => String(process.env.OPENROUTER_ASSISTANT_MODEL || '').trim() || DEFAULT_MODEL;
 
-/** One model call: { message, usage }. Every call is capped at MAX_TOKENS. */
-async function complete({ messages, tools, toolChoice, json = false }) {
+/** One model call: { message, usage }. Every call is capped, at MAX_TOKENS unless the caller names another cap. */
+async function complete({ messages, tools, toolChoice, json = false, maxTokens = MAX_TOKENS }) {
   if (!configured()) throw new Error('OPENROUTER_ASSISTANT_KEY is not configured');
   const client = new OpenAI({
     baseURL: 'https://openrouter.ai/api/v1', apiKey: key(), timeout: 20000, maxRetries: 1,
     defaultHeaders: { 'X-OpenRouter-Title': 'Getnera Assistant' },
   });
   const completion = await client.chat.completions.create({
-    model: model(), messages, max_tokens: MAX_TOKENS, temperature: 0.1, usage: { include: true },
+    model: model(), messages, max_tokens: maxTokens, temperature: 0.1, usage: { include: true },
     ...(tools ? { tools, tool_choice: toolChoice || 'auto' } : {}),
     ...(json ? { response_format: { type: 'json_object' } } : {}),
   });
