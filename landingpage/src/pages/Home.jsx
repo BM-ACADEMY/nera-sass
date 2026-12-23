@@ -25,7 +25,7 @@ const links = [
 export default function Home() {
   const [plan, setPlan] = useState('general')
   return (
-    <Layout links={links}>
+    <Layout links={links} menu>
       <main>
         <Hero />
         <Marquee />

@@ -51,9 +51,10 @@ export default function Pricing({ onPlan }) {
               transition={{ duration: 0.8, delay: i * 0.1, ease }}
             >
               {p.code === 'whatsapp' && <span className="price-badge">{showOffer ? 'Launch offer' : 'Most popular'}</span>}
-              <div className="plan-terms"><h3>{titles[p.code] || p.name}</h3> <strong>Rs {Number(p.price_inr).toLocaleString('en-IN')}</strong> plus GST per {p.billing_cycle === 'yearly' ? 'year' : 'month'}.</div>
+              <h3>{titles[p.code] || p.name}</h3>
               <p className="price-desc">{p.description}</p>
-              {showOffer && p.code === 'whatsapp' && <p className="launch-terms">Launch prices, first 50 customers, 6 months prepaid: WhatsApp Rs 1,499 a month plus GST.</p>}
+              <p className="price-amount"><strong>₹{Number(p.price_inr).toLocaleString('en-IN')}</strong> <span>/ {p.billing_cycle === 'yearly' ? 'year' : 'month'} + GST</span></p>
+              {showOffer && p.code === 'whatsapp' && <p className="launch-terms">Launch prices, first 50 customers, 6 months prepaid: WhatsApp ₹1,499 a month plus GST.</p>}
               {p.code === 'complete' && <p className="plan-discount">Save 5% when you prepay for 3 months or 10% for 6 months.</p>}
               <ul className="price-features">
                 {(p.features || []).filter(f => !/calendar/i.test(f)).map((f) => (
