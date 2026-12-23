@@ -6,7 +6,7 @@ import { captureUtmParams, initPixel } from '../lib/tracking'
 import Nav from './Nav'
 import Footer from './Footer'
 
-export default function Layout({ links, children }) {
+export default function Layout({ links, menu = false, children }) {
   const { scrollYProgress } = useScroll()
   const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.3 })
 
@@ -43,7 +43,7 @@ export default function Layout({ links, children }) {
   return (
     <>
       <motion.div className="scroll-progress" style={{ scaleX: progress }} aria-hidden="true" />
-      <Nav links={links} />
+      <Nav links={links} menu={menu} />
       {children}
       <Footer />
     </>

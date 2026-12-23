@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { motion, useScroll, useMotionValueEvent } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useScroll, useMotionValueEvent } from 'framer-motion'
 import { Logo } from './Icons'
 
 const DASHBOARD = 'https://app.getnera.in'
@@ -12,11 +12,14 @@ function readSignedIn() {
   try { return { name: decodeURIComponent(cookies.gn_name || '') } } catch { return { name: '' } }
 }
 
-export default function Nav({ links }) {
+export default function Nav({ links, menu = false }) {
   const { scrollY } = useScroll()
   const [hidden, setHidden] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [signedIn, setSignedIn] = useState(null)
+  const [open, setOpen] = useState(false)
+  const header = useRef(null)
+  const toggle = useRef(null)
 
   // Read after hydration (the page is prerendered), and again when the visitor comes back.
   useEffect(() => {
@@ -32,15 +35,34 @@ export default function Nav({ links }) {
     }
   }, [])
 
+  // Small screens: close the menu on Escape or a press outside it.
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (e) => { if (!header.current?.contains(e.target)) setOpen(false) }
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      toggle.current?.focus()
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
   useMotionValueEvent(scrollY, 'change', (y) => {
     const prev = scrollY.getPrevious() ?? 0
     setHidden(y > prev && y > 240)
+    if (Math.abs(y - prev) > 4) setOpen(false)
     setScrolled(y > 24)
   })
 
   return (
     <motion.header
-      className={`nav ${scrolled ? 'is-scrolled' : ''}`}
+      ref={header}
+      className={`nav ${scrolled || open ? 'is-scrolled' : ''} ${menu ? 'has-menu' : ''}`}
       initial={{ y: -80, opacity: 0 }}
       animate={{ y: hidden ? -100 : 0, opacity: 1 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -57,11 +79,27 @@ export default function Nav({ links }) {
               <a href={DASHBOARD} className="nav-dash">Go to dashboard</a>
             </span>
           ) : (
-            <a key={l.href} href={l.href} className={l.cta ? 'nav-cta' : l.minor ? 'nav-minor' : undefined}>
+            <a key={l.href} href={l.href} className={l.cta ? 'nav-cta' : l.minor ? 'nav-minor' : 'nav-login'}>
               {l.label}
             </a>
           ))}
+          {menu && (
+            <button type="button" className="nav-toggle" ref={toggle} onClick={() => setOpen(!open)}
+              aria-expanded={open} aria-controls="nav-menu" aria-label={open ? 'Close menu' : 'Open menu'}>
+              <i /><i />
+            </button>
+          )}
         </nav>
+        <AnimatePresence>
+          {menu && open && (
+            <motion.nav id="nav-menu" className="nav-menu" aria-label="Menu"
+              initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+              {links.filter((l) => !l.cta && !(signedIn && l.label === 'Login')).map((l) => (
+                <a key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</a>
+              ))}
+            </motion.nav>
+          )}
+        </AnimatePresence>
       </div>
     </motion.header>
   )
