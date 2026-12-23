@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Layout from '../components/Layout'
+import HelpWidget from '../components/HelpWidget'
 import Hero from '../sections/Hero'
 import Marquee from '../sections/Marquee'
 import IntegrationFlow from '../sections/IntegrationFlow'
@@ -38,6 +39,7 @@ export default function Home() {
         <Faq />
         <Contact plan={plan} onPlan={setPlan} />
       </main>
+      <HelpWidget />
     </Layout>
   )
 }

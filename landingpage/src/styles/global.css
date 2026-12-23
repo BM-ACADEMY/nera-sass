@@ -2175,3 +2175,29 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 }
 @media (max-width: 900px) { .dk-pin { padding: 0; } }
 @media (max-width: 700px) { .flow2-stack { padding-bottom: 44px; } .flow2-cta { margin-top: 8px; } }
+
+/* ---------- help button (landing page) ---------- */
+.help { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 60; }
+.help-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 999px; cursor: pointer;
+  font: 700 0.98rem var(--sans); color: #fff; background: var(--accent); border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 14px 34px -12px rgba(8, 19, 14, 0.6); transition: background 0.25s var(--ease);
+}
+.help-btn:hover { background: #18704a; }
+.help-btn:focus-visible, .help-panel a:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.help-x { width: 20px; font-size: 1.5rem; line-height: 1; text-align: center; }
+.help-panel {
+  position: absolute; right: 0; bottom: 60px; width: min(330px, calc(100vw - 32px)); max-height: calc(100svh - 110px); overflow-y: auto;
+  padding: 18px 10px 10px; border-radius: var(--radius); background: var(--paper); border: 1px solid var(--line);
+  box-shadow: 0 30px 70px -24px rgba(8, 19, 14, 0.5);
+}
+.help-title { margin: 0 10px 8px; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+.help-panel ul { list-style: none; margin: 0; padding: 0; }
+.help-panel a { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; color: var(--ink); text-decoration: none; }
+.help-panel a:hover { background: var(--soft); }
+.help-panel a > svg { flex: none; color: var(--muted); }
+.help-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.help-text { flex: 1; min-width: 0; line-height: 1.35; }
+.help-text strong, .help-text small { display: block; }
+.help-text small { font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .help { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); } }
