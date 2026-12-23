@@ -101,7 +101,7 @@ export default function Hero() {
 
         <motion.div className="hc-actions" {...fade(0.45)}>
           <Magnetic>
-            <a className="btn btn-green" href="https://app.getnera.in/login">
+            <a className="btn btn-green" href="#contact">
               Get started <IconArrow width={18} height={18} />
             </a>
           </Magnetic>
