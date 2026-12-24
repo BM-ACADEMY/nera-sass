@@ -4,7 +4,7 @@ import { FiCheck } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import { formatRupees } from '../settings/billingPolicy.js';
 import { Callout } from '../settings/SettingsKit.jsx';
-import { API_PLANS, EXTRA_MESSAGE_NOTE, monthLabel, usageBar } from './developerPolicy.js';
+import { API_PLANS, PLAN_LIMIT_NOTE, monthLabel, usageBar } from './developerPolicy.js';
 import { CardsSkeleton, HeaderSkeleton, LoadError, Page, PageHeader, Panel } from '../../components/layout/PageKit.jsx';
 import { MessageSplit } from './DeveloperKit.jsx';
 import UsageAlertsCard from './UsageAlertsCard.jsx';
@@ -137,7 +137,7 @@ export default function UsagePlanPage() {
             );
           })}
         </div>
-        <p className="px-5 pb-5 text-[13px] text-muted-foreground sm:px-6">{EXTRA_MESSAGE_NOTE}</p>
+        <p className="px-5 pb-5 text-[13px] text-muted-foreground sm:px-6">{PLAN_LIMIT_NOTE}</p>
       </Panel>
     </Page>
   );
