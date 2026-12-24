@@ -14,6 +14,10 @@ module.exports = defineModel('campaign_message_queue', {
   template_language: { type: String, default: "en" },
   template_body: { type: String },
   template_header: { type: String },
+  // Only for the inbox copy (campaignTemplates.campaignSnapshot).
+  template_header_format: { type: String },
+  template_footer: { type: String },
+  template_buttons: { type: Mixed },
   template_parameters: { type: Mixed, default: () => ({}) },
   recipient_parameters: { type: Mixed, default: () => ({}) },
   recipient_data: { type: Mixed, default: () => ({}) },

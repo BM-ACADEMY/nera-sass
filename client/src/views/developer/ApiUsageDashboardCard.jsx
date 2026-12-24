@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiActivity } from 'react-icons/fi';
-import { C } from '../../constants/theme.js';
+import { BRAND, C } from '../../constants/theme.js';
 import { api } from '../../services/api.js';
+import { useBillingChanged } from '../../hooks/useBillingChanged.js';
 import { canSeeDeveloper, dashboardUsage } from './developerPolicy.js';
 
 const BAR = { error: '#ef4444', warn: '#f59e0b', ok: '#16a34a' };
@@ -21,6 +22,8 @@ const Figure = ({ label, value }) => (
 // pages (same rule as the sidebar), so the dashboard is unchanged for others.
 export default function ApiUsageDashboardCard() {
   const [card, setCard] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useBillingChanged(useCallback(() => setAttempt((n) => n + 1), []));
 
   useEffect(() => {
     let active = true;
@@ -29,7 +32,7 @@ export default function ApiUsageDashboardCard() {
       .then((summary) => { if (active && summary?.enabled) setCard(dashboardUsage(summary)); })
       .catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   if (!card) return null;
   const tone = card.bar?.tone || 'ok';
@@ -39,7 +42,7 @@ export default function ApiUsageDashboardCard() {
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700, color: C.text }}>
           <FiActivity color={C.accent} /> Messaging API this month
         </span>
-        <Link to="/developer/usage" style={{ fontSize: 13, fontWeight: 600, color: C.accent }}>Usage &amp; Plan →</Link>
+        <Link to="/developer/usage" style={{ fontSize: 13, fontWeight: 600, color: BRAND.text }}>Usage &amp; Plan →</Link>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 16 }}>
         <Figure label="Sent this month" value={num(card.sent)} />

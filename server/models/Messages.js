@@ -8,8 +8,12 @@ module.exports = defineModel('messages', {
   msg_type: { type: String, default: "text" },
   template_name: { type: String },
   template_language: { type: String },
+  // { header, body, footer, buttons } as sent, values filled in; missing on older messages.
+  template_snapshot: { type: Mixed },
   wa_msg_id: { type: String },
   status: { type: String, default: "sent" },
+  error: { type: String }, // why WhatsApp did not deliver it
+  error_code: { type: Number }, // Meta's error number, when it gave one
   is_ai: { type: Boolean, default: false },
   sent_by: { type: Number },
   sent_at: { type: Date, default: Date.now },

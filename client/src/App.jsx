@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import { Building2, Globe, Mail, Phone, MapPin, FileText, ShieldCheck, ArrowRight, Lock } from 'lucide-react';
 import { STYLE } from './constants/theme.js';
+import { pageBrand } from './theme/engine.js';
+import { getTheme, subscribeTheme } from './theme/runtime.js';
 import { PrivacyPolicy } from './views/PrivacyPolicy.jsx';
 import { TermsAndConditions } from './views/TermsAndConditions.jsx';
 import { DataDeletion } from './views/DataDeletion.jsx';
@@ -13,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import WhatsAppNumberPage from './views/whatsapp/WhatsAppNumberPage.jsx';
 import { Header } from './components/layout/Header.jsx';
+import NoticesProvider from './components/NoticesProvider.jsx';
 import { useAuth, syncCurrentUser } from './hooks/useAuth.js';
 import { NOTICE_KEY } from './services/session.js';
 import { Dashboard } from './views/Dashboard.jsx';
@@ -28,6 +31,7 @@ import { ReportsView } from './views/ReportsView.jsx';
 import { SettingsView } from './views/SettingsView.jsx';
 import TeamPage from './views/team/TeamPage.jsx';
 import BillingPage from './views/billing/BillingPage.jsx';
+import RenewalReminder from './views/billing/RenewalReminder.jsx';
 import SessionsPage from './views/account/SessionsPage.jsx';
 import ApiKeysPage from './views/developer/ApiKeysPage.jsx';
 import DeliveryLogPage from './views/developer/DeliveryLogPage.jsx';
@@ -153,6 +157,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       <ApiOnlyContext.Provider value={apiOnly}>
       <SidebarProvider className="h-svh overflow-hidden">
         <AppSidebar workspace={workspace} onLogout={logout} />
+        <NoticesProvider>
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
           <div className="min-h-0 flex-1 overflow-y-auto bg-background">
@@ -162,7 +167,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
                   Any other address, typed or old, goes to the dashboard. */}
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               {/* API only workspaces get their own dashboard: API usage and shortcuts, no leads. */}
-              <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome>{apiOnly ? <ApiOnlyDashboard /> : <Dashboard />}</SectionRoute>} />
+              <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome>{apiOnly ? <ApiOnlyDashboard workspace={workspace} /> : <Dashboard />}</SectionRoute>} />
               <Route path="/leads" element={<SectionRoute user={user} section="leads"><LeadsView onLeadClick={handleLeadClick} refreshTrigger={leadRefresh} /></SectionRoute>} />
               <Route path="/sales-tasks" element={<SectionRoute user={user} section="sales_tasks"><SalesTasksView /></SectionRoute>} />
               <Route path="/inbox" element={<SectionRoute user={user} section="inbox"><InboxView /></SectionRoute>} />
@@ -185,20 +190,37 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               {/* Developer (Messaging API): API keys are for Owners (api_keys.manage); the server checks again. */}
               <Route path="/developer/api-keys" element={user?.role === 'owner' ? <ApiKeysPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
               <Route path="/developer/delivery-log" element={user?.role === 'owner' ? <DeliveryLogPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
-              <Route path="/developer/usage" element={user?.role === 'owner' ? <UsagePlanPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
+              <Route path="/developer/usage" element={user?.role === 'owner' ? <UsagePlanPage workspace={workspace} /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
               <Route path="/developer/docs" element={<ApiDocsPage />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
             </WorkspaceTypeGuard>
           </div>
         </SidebarInset>
+        </NoticesProvider>
+        {workspace.permissions?.manage_billing && <RenewalReminder tenantId={workspace.tenant.id ?? user.tenant_id} user={user} />}
       </SidebarProvider>
       </ApiOnlyContext.Provider>
     </>
   );
 }
 
+// antd needs real colours, not CSS variables. `brand` is null while the theme
+// leaves the page alone (theme/engine.js).
+const antdBrand = (brand) => (brand ? {
+  token: { colorPrimary: brand.color, colorPrimaryHover: brand.hover, colorLink: brand.text },
+  components: {
+    Button: { primaryColor: brand.foreground },
+    Radio: { colorPrimary: brand.text, colorPrimaryHover: brand.text },
+    Tabs: { inkBarColor: brand.color },
+    Menu: { itemSelectedBg: brand.tint, itemSelectedColor: brand.text },
+    Input: { activeShadow: `0 0 0 3px ${brand.text}26` },
+    Select: { optionSelectedBg: brand.tint },
+  },
+} : { token: {}, components: {} });
+
 export default function App() {
+  const brand = antdBrand(pageBrand(useSyncExternalStore(subscribeTheme, getTheme)));
   const { user, login, logout, completeSession, loading: authLoading, error: authError } = useAuth();
   const [selectedLead, setSelectedLead] = useState(null);
   const [leadRefresh, setLeadRefresh] = useState(0);
@@ -226,16 +248,18 @@ export default function App() {
           borderRadiusLG: 12,
           controlHeight: 36,
           boxShadowTertiary: '0 1px 2px 0 rgb(0 0 0 / 0.05)',
+          ...brand.token,
         },
         components: {
           Card: { headerFontSize: 15, paddingLG: 20 },
           Table: { headerBg: '#f8fafc', headerColor: '#475569', headerSplitColor: 'transparent', rowHoverBg: '#f8fafc', borderColor: '#e2e8f0' },
-          Button: { fontWeight: 500, primaryShadow: 'none', defaultShadow: 'none', dangerShadow: 'none' },
+          Button: { fontWeight: 500, primaryShadow: 'none', defaultShadow: 'none', dangerShadow: 'none', ...brand.components.Button },
           Modal: { titleFontSize: 17 },
-          Tabs: { itemSelectedColor: '#0f172a', inkBarColor: '#2563eb', titleFontSize: 14 },
-          Menu: { itemSelectedBg: '#eff6ff', itemSelectedColor: '#1d4ed8' },
-          Input: { activeShadow: '0 0 0 3px rgb(37 99 235 / 0.15)' },
-          Select: { optionSelectedBg: '#eff6ff' },
+          Tabs: { itemSelectedColor: '#0f172a', inkBarColor: '#2563eb', titleFontSize: 14, ...brand.components.Tabs },
+          Menu: { itemSelectedBg: '#eff6ff', itemSelectedColor: '#1d4ed8', ...brand.components.Menu },
+          Input: { activeShadow: '0 0 0 3px rgb(37 99 235 / 0.15)', ...brand.components.Input },
+          Radio: { ...brand.components.Radio },
+          Select: { optionSelectedBg: '#eff6ff', ...brand.components.Select },
         },
       }}
     >

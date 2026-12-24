@@ -58,8 +58,8 @@ const SectionPicker = ({ value, onChange, grantable, disabled }) => {
       <span className="text-[13px] font-semibold text-slate-700">What can they open?</span>
       <div className="grid gap-1.5 sm:grid-cols-2">
         {shown.map((section) => (
-          <label key={section.key} className={cn('flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors', value.includes(section.key) ? 'border-primary bg-blue-50/60' : 'border-border hover:bg-slate-50', disabled && 'cursor-not-allowed opacity-60')}>
-            <input type="checkbox" checked={value.includes(section.key)} onChange={() => toggle(section.key)} disabled={disabled} className="size-4 accent-blue-600" />
+          <label key={section.key} className={cn('flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors', value.includes(section.key) ? 'border-primary bg-brand-50/60' : 'border-border hover:bg-slate-50', disabled && 'cursor-not-allowed opacity-60')}>
+            <input type="checkbox" checked={value.includes(section.key)} onChange={() => toggle(section.key)} disabled={disabled} className="size-4 accent-brand-600" />
             <span className="text-slate-800">{section.label}</span>
           </label>
         ))}
@@ -89,10 +89,10 @@ const PasswordFields = ({ password, setPassword, confirm, setConfirm, disabled }
 const MethodOption = ({ value, current, onChange, title, text, disabled }) => (
   <label className={cn(
     'flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
-    current === value ? 'border-primary bg-blue-50/60' : 'border-border hover:bg-slate-50',
+    current === value ? 'border-primary bg-brand-50/60' : 'border-border hover:bg-slate-50',
     disabled && 'cursor-not-allowed opacity-60',
   )}>
-    <input type="radio" name="team-method" value={value} checked={current === value} onChange={() => onChange(value)} disabled={disabled} className="mt-1 accent-blue-600" />
+    <input type="radio" name="team-method" value={value} checked={current === value} onChange={() => onChange(value)} disabled={disabled} className="mt-1 accent-brand-600" />
     <span>
       <span className="block text-sm font-semibold text-slate-800">{title}</span>
       <span className="block text-xs text-muted-foreground">{text}</span>

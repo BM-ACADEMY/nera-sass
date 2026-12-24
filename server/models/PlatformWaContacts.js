@@ -14,6 +14,10 @@ module.exports = defineModel('platform_wa_contacts', {
   last_message_preview: { type: String },
   last_message_direction: { type: String },
   last_inbound_at: { type: Date }, // starts Meta's 24-hour customer service window
+  // Campaign consent: opted_in (uploaded list, or START after a STOP) | opted_out (STOP).
+  marketing_status: { type: String, default: null },
+  marketing_status_at: { type: Date },
+  marketing_source: { type: String },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
 }, { autoId: true, unique: [['wa_id']], indexes: [['last_message_at']] });

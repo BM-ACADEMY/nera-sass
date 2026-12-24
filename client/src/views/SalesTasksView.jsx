@@ -59,7 +59,7 @@ function Assignee({ task }) {
 function LeadLink({ task, onOpen }) {
   if (!task.lead_id) return <span className="text-sm text-muted-foreground">No lead</span>;
   return (
-    <button type="button" onClick={() => onOpen(task)} className="group inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1.5 text-left text-sm font-medium text-blue-700 hover:underline" title="Open the chat with this lead">
+    <button type="button" onClick={() => onOpen(task)} className="group inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1.5 text-left text-sm font-medium text-brand-700 hover:underline" title="Open the chat with this lead">
       <span className="truncate">{task.name || 'Unnamed lead'}</span>
       <FiExternalLink className="size-3.5 shrink-0 opacity-60 group-hover:opacity-100" />
     </button>
@@ -76,7 +76,7 @@ function CompleteToggle({ task, busy, onToggle }) {
       aria-label={done ? 'Reopen task' : 'Mark as done'}
       title={done ? 'Reopen task' : 'Mark as done'}
       className={cn('mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:opacity-50',
-        done ? 'text-green-600 hover:text-green-700' : 'text-slate-300 hover:text-blue-600')}
+        done ? 'text-green-600 hover:text-green-700' : 'text-slate-300 hover:text-brand-600')}
     >
       {done ? <FiCheckCircle className="size-5" /> : <FiCircle className="size-5" />}
     </button>
@@ -734,8 +734,8 @@ export const SalesTasksView = () => {
 
       {/* Selection bar */}
       {selected.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5">
-          <span className="text-sm font-medium text-blue-900">{selected.length} selected</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2.5">
+          <span className="text-sm font-medium text-brand-900">{selected.length} selected</span>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" className="bg-white" onClick={askCompleteSelected}><FiCheck /> Mark as done</Button>
             <Button size="sm" variant="outline" className="bg-white text-red-600 hover:text-red-700" onClick={() => setConfirm({ kind: 'selected', ...bulkTaskConfirm('selected', selected.length) })}><FiTrash2 /> Delete</Button>
@@ -784,7 +784,7 @@ export const SalesTasksView = () => {
                   <CompleteToggle task={task} busy={busy} onToggle={toggleDone} />
                   <div className="min-w-0 flex-1">
                     <button type="button" onClick={() => toggleDetails(task)} aria-expanded={open}
-                      className={cn('flex max-w-full cursor-pointer items-center gap-1.5 text-left text-sm font-semibold hover:text-blue-700', done && 'text-muted-foreground line-through')}>
+                      className={cn('flex max-w-full cursor-pointer items-center gap-1.5 text-left text-sm font-semibold hover:text-brand-700', done && 'text-muted-foreground line-through')}>
                       {task.unread && !done && <span className="size-2 shrink-0 rounded-full bg-blue-600" title="New" />}
                       <span className="truncate">{taskTitle(task)}</span>
                       {open ? <FiChevronUp className="size-4 shrink-0 text-muted-foreground" /> : <FiChevronDown className="size-4 shrink-0 text-muted-foreground" />}
@@ -800,7 +800,7 @@ export const SalesTasksView = () => {
                 </div>
               );
               return (
-                <li key={task.id} className={cn('px-4 py-3', overdue && 'bg-red-50/40', checked && 'bg-blue-50/50')}>
+                <li key={task.id} className={cn('px-4 py-3', overdue && 'bg-red-50/40', checked && 'bg-brand-50/50')}>
                   {/* Desktop row */}
                   <div className="hidden grid-cols-[20px_minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_32px] items-center gap-4 md:grid">
                     <input type="checkbox" className="size-4 cursor-pointer accent-primary" aria-label={`Select ${taskTitle(task)}`} checked={checked} onChange={toggleSelect} />

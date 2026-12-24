@@ -147,6 +147,7 @@ test('Template text in the customer chat', async (t) => {
     assert.ok(!JSON.stringify(res.body).includes('SECRET'));
     assert.strictEqual(plain.type, 'text');
     assert.strictEqual(plain.content, 'see my_file_name');
+    assert.ok(res.body.messages.every((m) => m.template_snapshot === undefined), 'old messages get no snapshot');
     // Nothing was rewritten in the database.
     assert.strictEqual(await runAsTenant(1, () => Messages.countDocuments({ content: '[Template] welcome_msg' })), 2);
   });
@@ -171,6 +172,12 @@ test('Template text in the customer chat', async (t) => {
     assert.strictEqual(shown.type, 'template');
     assert.strictEqual(shown.content, saved.content);
     assert.strictEqual(shown.template_buttons.length, 2);
+    // The parts are kept as sent, so the chat never has to guess them.
+    assert.deepStrictEqual(saved.template_snapshot, {
+      header: 'Hi Ravi', body: 'Welcome Ravi, your order 42 is ready.', footer: 'Brand A',
+      buttons: [{ type: 'URL', text: 'Track', url: 'https://a.example/track' }, { type: 'QUICK_REPLY', text: 'Thanks' }],
+    });
+    assert.deepStrictEqual(shown.template_snapshot, saved.template_snapshot);
   });
 
   await t.test('T5. n8n send-template for an unknown template keeps the placeholder and the Template type', async () => {

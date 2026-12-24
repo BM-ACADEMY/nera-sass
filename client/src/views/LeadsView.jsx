@@ -447,10 +447,10 @@ export const LeadsView = ({ onLeadClick, refreshTrigger }) => {
 
         {/* Bulk actions: only while rows on this page are ticked */}
         {selectedIds.length > 0 && (
-          <div className="flex flex-col gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2.5 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2 text-[13px] font-semibold text-blue-800">
+          <div className="flex flex-col gap-2 rounded-lg border border-brand-200 bg-brand-50/70 px-3 py-2.5 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-brand-800">
               {bulkBusy && <Spinner />} {selectedIds.length} selected
-              <Button variant="ghost" size="sm" className="h-7 px-2 text-blue-700" onClick={() => setSelected(new Set())}><FiX /> Clear</Button>
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-brand-700" onClick={() => setSelected(new Set())}><FiX /> Clear</Button>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:ml-auto sm:flex">
               <Select key={`assign-${bulkKey}`} onValueChange={bulkAssign} disabled={bulkBusy}>
@@ -495,7 +495,7 @@ export const LeadsView = ({ onLeadClick, refreshTrigger }) => {
                   tabIndex={0}
                   onClick={() => onLeadClick(lead)}
                   onKeyDown={(e) => { if (e.key === 'Enter') onLeadClick(lead); }}
-                  className={cn('flex cursor-pointer gap-3 rounded-lg border px-3 py-3 text-left hover:bg-muted/50', selected.has(lead.id) ? 'border-blue-300 bg-blue-50/50' : 'border-border')}
+                  className={cn('flex cursor-pointer gap-3 rounded-lg border px-3 py-3 text-left hover:bg-muted/50', selected.has(lead.id) ? 'border-brand-300 bg-brand-50/50' : 'border-border')}
                 >
                   <div className="pt-2.5"><Checkbox checked={selected.has(lead.id)} onChange={() => setSelected((current) => toggleOne(current, lead.id))} label={`Select ${lead.name || 'lead'}`} /></div>
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -536,7 +536,7 @@ export const LeadsView = ({ onLeadClick, refreshTrigger }) => {
                 </TableHeader>
                 <TableBody>
                   {leads.map((lead) => (
-                    <TableRow key={lead.id} onClick={() => onLeadClick(lead)} className={cn('cursor-pointer', selected.has(lead.id) && 'bg-blue-50/50 hover:bg-blue-50')}>
+                    <TableRow key={lead.id} onClick={() => onLeadClick(lead)} className={cn('cursor-pointer', selected.has(lead.id) && 'bg-brand-50/50 hover:bg-brand-50')}>
                       <TableCell className="pr-0"><Checkbox checked={selected.has(lead.id)} onChange={() => setSelected((current) => toggleOne(current, lead.id))} label={`Select ${lead.name || 'lead'}`} /></TableCell>
                       <TableCell>
                         <div className="flex items-center gap-3">

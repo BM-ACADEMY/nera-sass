@@ -35,6 +35,7 @@ const {
 const { NO_ID, ieq, escapeRegex, insertIgnore, phoneTailRegex, withLock } = require('../db/mongo');
 const founderNotify = require('../services/founderNotify');
 const sendPolicy = require('../services/sendPolicy');
+const { snapshotOfPayload } = require('../services/templateText');
 
 // Every WhatsApp send in this file asks the send policy first. A refusal is
 // thrown so the caller's existing failure handling (nothing sent) applies.
@@ -2267,6 +2268,7 @@ Naturally reference relevant details already discussed when useful. Do not inven
     let delivered = false;
     let waMessageId = null;
     let outboundMessageType = 'text';
+    let sentTemplate = null; // kept with the message so the chat can show its parts
     const phoneNumberId = lead.phone_number_id;
     const waAccessToken = lead.client_wa_token;
     if (lead.phone && phoneNumberId && waAccessToken && !(await erasure.isErased(lead.phone))) {
@@ -2318,6 +2320,12 @@ Naturally reference relevant details already discussed when useful. Do not inven
         );
         waMessageId = waRes.data?.messages?.[0]?.id || null;
         delivered = true;
+        if (messagePayload.type === 'template') {
+          sentTemplate = {
+            template_name: messagePayload.template.name, template_language: messagePayload.template.language.code,
+            template_snapshot: await snapshotOfPayload(messagePayload.template, { clientId: lead.client_id, phoneNumberId }),
+          };
+        }
       } catch (waErr) {
         console.error('[Demo Reminder] WhatsApp send failed:', waErr.response?.data || waErr.message);
       }
@@ -2327,11 +2335,11 @@ Naturally reference relevant details already discussed when useful. Do not inven
     await Conversations.updateOne({ id: conversationId }, { $set: { last_message: message, last_message_at: new Date() } });
     const reminderMessage = await Messages.create({
       conversation_id: conversationId, direction: 'outbound', msg_type: outboundMessageType, content: message,
-      wa_msg_id: waMessageId, status: delivered ? 'sent' : 'failed', is_ai: within24Hours, sent_at: new Date(),
+      wa_msg_id: waMessageId, status: delivered ? 'sent' : 'failed', is_ai: within24Hours, sent_at: new Date(), ...sentTemplate,
     });
     const savedReminder = { rows: [{
       id: reminderMessage.id, direction: reminderMessage.direction, type: reminderMessage.msg_type, content: reminderMessage.content,
-      wa_msg_id: reminderMessage.wa_msg_id, status: reminderMessage.status, is_ai: reminderMessage.is_ai, timestamp: reminderMessage.sent_at,
+      wa_msg_id: reminderMessage.wa_msg_id, status: reminderMessage.status, is_ai: reminderMessage.is_ai, timestamp: reminderMessage.sent_at, ...sentTemplate,
     }] };
     await DemoCallReminders.updateOne({ id: claim.rows[0].id }, { $set: {
       status: delivered ? 'sent' : 'failed', message, wa_message_id: waMessageId, sent_at: delivered ? new Date() : null,

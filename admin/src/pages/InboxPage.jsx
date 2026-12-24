@@ -51,7 +51,7 @@ const listTime = (d) => {
 const hoursLeft = (closesAt) => Math.max(0, Math.ceil((new Date(closesAt).getTime() - Date.now()) / 3600000));
 
 const Ticks = ({ status }) => {
-  if (status === 'failed') return <FiAlertTriangle className="size-3.5 text-red-500" title="Not delivered" />;
+  if (status === 'failed') return null; // the reason is below the bubble
   if (status === 'sending') return <FiClock className="size-3 opacity-70" title="Sending" />;
   if (status === 'sent') return <FiCheck className="size-3.5 opacity-70" title="Sent" />;
   const read = status === 'read';
@@ -407,14 +407,16 @@ const InboxPage = ({ embedded = false, conversationId: conversationIdProp, baseP
     }
   };
 
-  // Messages grouped under a date heading.
+  // Messages grouped under a date heading; the first of a run from one side starts a group.
   const grouped = useMemo(() => {
     const out = [];
     let day = null;
+    let side = null;
     for (const m of messages) {
       const d = dayOf(m.created_at);
-      if (d !== day) { out.push({ divider: d, key: `d-${d}-${m.id}` }); day = d; }
-      out.push(m);
+      if (d !== day) { out.push({ divider: d, key: `d-${d}-${m.id}` }); day = d; side = null; }
+      out.push({ message: m, first: m.direction !== side });
+      side = m.direction;
     }
     return out;
   }, [messages]);
@@ -619,18 +621,18 @@ const InboxPage = ({ embedded = false, conversationId: conversationIdProp, baseP
                 </div>
               )}
 
-              <div className="min-h-0 flex-1 overflow-y-auto bg-[#efeae2] px-3 py-4 sm:px-8">
+              <div className="min-h-0 flex-1 overflow-y-auto wa-wallpaper px-3 py-4 sm:px-8">
                 {hasMore && (
                   <div className="mb-3 flex justify-center">
                     <Button size="sm" variant="outline" className="bg-white" onClick={loadOlder}>Load older messages</Button>
                   </div>
                 )}
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-0.5">
                   {grouped.map((item) => (item.divider ? (
                     <div key={item.key} className="my-2 flex justify-center">
                       <span className="rounded-md bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm">{item.divider}</span>
                     </div>
-                  ) : bubble(item)))}
+                  ) : bubble(item.message, { first: item.first })))}
                   <div ref={bottomRef} />
                 </div>
               </div>

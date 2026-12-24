@@ -2,9 +2,9 @@ import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Virtuoso } from 'react-virtuoso';
 import { useFloating, autoUpdate, offset, flip, shift, FloatingPortal, useDismiss, useInteractions } from '@floating-ui/react';
-import { MessageCircle, Search, Send, ChevronLeft, ChevronRight, ChevronDown, Check, Clock, Paperclip, Copy, Edit2, Trash2, X, MoreVertical, Image, Film, Music, FileText, Smile, Mic, Square, CornerUpLeft, CornerUpRight, Pin, Star, CheckSquare, Forward, Download, ZoomIn, ZoomOut, Phone, Video, User, Sparkles, ExternalLink, Plus, Tag, Camera } from 'lucide-react';
+import { MessageCircle, Search, Send, ChevronLeft, ChevronRight, ChevronDown, Check, Clock, Paperclip, Copy, Edit2, Trash2, X, MoreVertical, Image, Film, Music, FileText, Smile, Mic, Square, CornerUpLeft, CornerUpRight, Pin, Star, CheckSquare, Forward, Download, ZoomIn, ZoomOut, Phone, Video, User, Sparkles, Plus, Tag, Camera } from 'lucide-react';
 import { io as socketIO } from 'socket.io-client';
-import { C } from '../constants/theme.js';
+import { BRAND, C } from '../constants/theme.js';
 import { useLeads, useLead, useAllianceInbox, useAllianceLead } from '../hooks/useLeads.js';
 import { api, allianceInboxApi } from '../services/api.js';
 import { labelsAsInboxTags } from './leads/labels/labelsApi.js';
@@ -12,6 +12,9 @@ import { toast } from 'react-hot-toast';
 import { VoiceRecorder, voiceFileName } from '../components/chat/VoiceRecorder.jsx';
 import { CameraDialog } from '../components/chat/CameraDialog.jsx';
 import { SendPreview, toPending, MAX_FILE, MAX_FILES } from '../components/chat/SendPreview.jsx';
+import { WaButtons, WaFailure, WaTemplate, WaTextWithMeta } from '../components/chat/WaMessageParts.jsx';
+import { failureReason, templateParts } from '../utils/waText.js';
+import { ERROR_MESSAGES } from '../utils/friendlyError.js';
 
 // The emoji picker is large and only opens on demand: load it then, in its own chunk.
 const EmojiPickerLazy = lazy(() => import('emoji-picker-react'));
@@ -30,7 +33,7 @@ const WA_GREEN = '#25D366';
 // Files the server takes as WhatsApp documents (server/services/tenantUploads.js).
 const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.jpg,.jpeg,.png,.webp,.mp4,.3gp,.mp3,.m4a,.aac,.amr,.ogg,.opus';
 // Same palette as the admin panel's WhatsApp Chat.
-const CHAT_BG = '#efeae2';
+
 const BAR_BG = '#f0f2f5';
 const LINE = '#e5e7eb';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -82,6 +85,14 @@ const INBOX_CSS = `
 .wa-list-item:hover { background: #f8fafc; }
 .wa-list-item[data-active="true"], .wa-list-item[data-active="true"]:hover { background: #f0fdf4; }
 `;
+
+// Who a message is from: a run of messages from one sender shares one tail and one name.
+const senderKind = (m) => {
+  if (m.direction === 'inbound' || m.from === 'lead') return 'lead';
+  if (m.is_ai === true || m.sender_type === 'ai' || m.sender === 'ai' || m.from === 'ai') return 'ai';
+  return m.sender_type === 'automation' ? 'automation' : 'you';
+};
+const metaSentence = (code) => ERROR_MESSAGES.en?.meta?.[code];
 
 // Hours left in Meta's 24-hour customer-service window, or 0 when closed.
 const replyWindowHoursLeft = (lastInboundAt) => {
@@ -530,9 +541,10 @@ export const InboxWorkspace = ({ mode = 'leados' }) => {
     });
 
     // Status update (sent → delivered → read)
-    socket.on(socketEvents.status, ({ wa_message_id, status }) => {
+    socket.on(socketEvents.status, ({ wa_message_id, status, error, error_code }) => {
+      const failure = status === 'failed' ? { error, error_code } : {};
       setLocalMessages((prev) =>
-        prev.map((m) => ((m.wa_message_id || m.wa_msg_id) === wa_message_id ? { ...m, status } : m))
+        prev.map((m) => ((m.wa_message_id || m.wa_msg_id) === wa_message_id ? { ...m, status, ...failure } : m))
       );
     });
 
@@ -918,30 +930,7 @@ export const InboxWorkspace = ({ mode = 'leados' }) => {
 
   const getMessageText = (m) => m.content || m.message || m.text || '';
 
-  const renderMessageWithLinks = (text) => {
-    if (!text) return null;
-    const urlRegex = /(https?:\/\/[^\s]+)/g;
-    const parts = text.split(urlRegex);
-    return parts.map((part, i) => {
-      if (part.match(urlRegex)) {
-        let cleanUrl = part;
-        let trailing = '';
-        if (/[.,!?;:]$/.test(cleanUrl)) {
-          trailing = cleanUrl.slice(-1);
-          cleanUrl = cleanUrl.slice(0, -1);
-        }
-        return (
-          <span key={i}>
-            <a href={cleanUrl} target="_blank" rel="noreferrer" style={{ color: C.blue, textDecoration: 'underline' }} onClick={(e) => e.stopPropagation()}>
-              {cleanUrl}
-            </a>
-            {trailing}
-          </span>
-        );
-      }
-      return part;
-    });
-  };
+
   const renderLastMessage = (lead) => {
     const lastMsg = lead.last_msg;
     if (!lastMsg || Object.keys(lastMsg).every(k => lastMsg[k] === null)) {
@@ -1369,8 +1358,8 @@ return (
         })()}
 
         {/* Messages area */}
-        {/* Plain chat colour, no wallpaper image (same as the admin chat) */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: CHAT_BG, position: 'relative', overflow: 'hidden' }}>
+        {/* Our own wallpaper (same as the admin chat) */}
+        <div className="wa-wallpaper" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
           {loadingLead && localMessages.length === 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 24 }}>
               <span style={{ height: 40, width: '45%', borderRadius: 8, background: 'rgba(255,255,255,.7)' }} />
@@ -1449,10 +1438,14 @@ return (
               }}
               itemContent={(i, m) => {
                 const messageIndex = i - messageFirstItemIndex;
-                const isLead = m.direction === 'inbound' || m.from === 'lead';
-                const isAI = m.is_ai === true || m.sender_type === 'ai' || m.sender === 'ai' || m.from === 'ai';
-                const isAutomation = !isLead && m.sender_type === 'automation';
+                const kind = senderKind(m);
+                const isLead = kind === 'lead';
+                const isAI = kind === 'ai';
+                const isAutomation = kind === 'automation';
                 const isSending = m.id?.toString().startsWith('optimistic-');
+                const isTemplate = m.type === 'template' || m.msg_type === 'template';
+                const parts = templateParts(m);
+                const isFailed = !isLead && !isSending && !m.is_deleted && m.status === 'failed';
 
                 // Determine if we should show date header
                 let showDateHeader = false;
@@ -1476,8 +1469,31 @@ return (
                   }
                 }
 
+                const previous = filteredMessages[messageIndex - 1];
+                const isFirstOfGroup = showDateHeader || !previous || senderKind(previous) !== kind;
+                const meta = (
+                  <>
+                    {m.is_starred && <Star size={11} fill="currentColor" aria-label="Starred" />}
+                    <span>
+                      {isSending ? 'sending…' : new Date(m.timestamp || m.sent_at || m.time || new Date())
+                        .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })
+                        .toLowerCase()}
+                    </span>
+                    {!isLead && !isSending && m.status !== 'failed' && (
+                      m.status === 'sent' ? (
+                        <Check size={13} style={{ color: '#8696a0' }} />
+                      ) : (
+                        <span style={{ color: (m.status === 'read' || m.status === 'seen') ? '#53bdeb' : '#8696a0', display: 'inline-flex' }}>
+                          <Check size={13} style={{ marginRight: -6 }} />
+                          <Check size={13} />
+                        </span>
+                      )
+                    )}
+                  </>
+                );
+
                 return (
-                  <div style={{ padding: '0 18px', marginBottom: 11 }}>
+                  <div style={{ padding: `${isFirstOfGroup ? 10 : 2}px 18px 0` }}>
                     {showDateHeader && (
                       <div style={{ display: 'flex', justifyContent: 'center', margin: '20px 0 14px 0' }}>
                         <span style={{
@@ -1509,23 +1525,17 @@ return (
                       onChange={() => {
                         setSelectedMessageIds(prev => prev.includes(m.id) ? prev.filter(id => id !== m.id) : [...prev, m.id]);
                       }}
-                      style={{ width: 18, height: 18, accentColor: C.accent, cursor: 'pointer' }}
+                      style={{ width: 18, height: 18, accentColor: BRAND.fill, cursor: 'pointer' }}
                     />
                   </div>
                 )}
-                <div style={{ position: 'relative', maxWidth: 'min(70%, 560px)' }}>
+                <div className="wa-width" data-template={isTemplate} style={{ position: 'relative' }}>
                   <div
-                    style={{
-                      position: 'relative',
-                      background: highlightedMessageKey === getMessageIdentity(m)
-                        ? (isLead ? '#f0f2f5' : '#c6f1bd')
-                        : (selectedMessageIds.includes(m.id) ? (isLead ? '#f0f2f5' : '#c6f1bd') : (isLead ? '#ffffff' : '#d9fdd3')),
-                      border: 'none',
-                      borderRadius: isLead ? '0px 8px 8px 8px' : '8px 0px 8px 8px',
-                      padding: '8px 12px 8px 12px',
-                      boxShadow: '0 1px 0.5px rgba(11,20,26,.13)',
-                      transition: 'all 0.3s ease'
-                    }}
+                    className="wa-bubble"
+                    data-side={isLead ? 'in' : 'out'}
+                    data-tail={isFirstOfGroup}
+                    data-marked={highlightedMessageKey === getMessageIdentity(m) || selectedMessageIds.includes(m.id)}
+                    data-selecting={isSelectMode}
                   onClick={() => {
                     if (isSelectMode) {
                       setSelectedMessageIds(prev => prev.includes(m.id) ? prev.filter(id => id !== m.id) : [...prev, m.id]);
@@ -1598,14 +1608,14 @@ return (
                       <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)} style={{ width: '100%', background: C.bg, color: C.text, border: '1px solid ' + C.border, borderRadius: 5, padding: 5, fontSize: 12, minHeight: 40 }} />
                       <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
                         <button onClick={() => setEditingMessageId(null)} style={{ background: 'transparent', border: 'none', color: C.muted, fontSize: 11, cursor: 'pointer' }}>Cancel</button>
-                        <button onClick={saveEdit} disabled={editSaving} style={{ background: C.accent, border: 'none', color: '#fff', fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer', opacity: editSaving ? 0.6 : 1 }}>
+                        <button onClick={saveEdit} disabled={editSaving} style={{ background: BRAND.fill, border: 'none', color: BRAND.onFill, fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer', opacity: editSaving ? 0.6 : 1 }}>
                           {editSaving ? 'Saving...' : 'Save'}
                         </button>
                       </div>
                     </div>
                   ) : (
                     <>
-                      {isLead && (
+                      {isFirstOfGroup && isLead && (
                         <p style={{
                           fontSize: 11,
                           color: getNameColor(activeObj?.name || 'Contact'),
@@ -1616,9 +1626,9 @@ return (
                           {activeObj?.name || 'Contact'}
                         </p>
                       )}
-                      {isAI && <p style={{ fontSize: 10.5, color: '#15803d', fontWeight: 600, margin: '0 0 2px' }}>AI</p>}
-                      {isAutomation && <p style={{ fontSize: 10.5, color: '#15803d', fontWeight: 600, margin: '0 0 2px' }}>Automated reminder</p>}
-                      {!isLead && !isAI && !isAutomation && <p style={{ fontSize: 10.5, color: '#475569', fontWeight: 600, margin: '0 0 2px' }}>You</p>}
+                      {isFirstOfGroup && isAI && <p style={{ fontSize: 10.5, color: '#15803d', fontWeight: 600, margin: '0 0 2px' }}>AI</p>}
+                      {isFirstOfGroup && isAutomation && <p style={{ fontSize: 10.5, color: '#15803d', fontWeight: 600, margin: '0 0 2px' }}>Automated reminder</p>}
+                      {isFirstOfGroup && kind === 'you' && <p style={{ fontSize: 10.5, color: '#475569', fontWeight: 600, margin: '0 0 2px' }}>You</p>}
 
                       {m.reply_to && (
                         <div style={{ padding: '6px 10px', background: C.bg + '50', borderLeft: `4px solid ${C.accent}`, borderRadius: 4, marginBottom: 6, opacity: 0.8 }}>
@@ -1710,81 +1720,10 @@ return (
                         );
                       })()}
 
-                      <div style={{ display: 'block', minWidth: '70px', position: 'relative' }}>
-                        {(m.type === 'template' || m.msg_type === 'template') && (
-                          <div style={{ fontSize: 10.5, fontWeight: 600, color: '#166534', marginBottom: 2, display: 'inline-flex', alignItems: 'center', gap: 4, paddingRight: 24 }}>
-                            <FileText size={11} /> Template{m.template_name ? ` · ${m.template_name}` : ''}
-                          </div>
-                        )}
-                        <span style={{ fontSize: '14.2px', color: '#111b21', whiteSpace: 'pre-wrap', lineHeight: '19px', wordBreak: 'break-word' }}>
-                          {renderMessageWithLinks(getMessageText(m))}
-                        </span>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          float: 'right',
-                          margin: '6px 0 -4px 8px',
-                          position: 'relative',
-                          top: 2,
-                          userSelect: 'none'
-                        }}>
-                          <span style={{ fontSize: 10, color: '#667781' }}>
-                            {isSending ? 'sending…' : new Date(m.timestamp || m.sent_at || m.time || new Date())
-                              .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })
-                              .toLowerCase()}
-                          </span>
-                          {!isLead && !isSending && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-                              {m.status === 'failed' ? (
-                                <span style={{ color: '#ef4444', fontSize: 11, fontWeight: 'bold' }}>✕</span>
-                              ) : m.status === 'sent' ? (
-                                <Check size={13} style={{ color: '#8696a0' }} />
-                              ) : (
-                                <span style={{ color: (m.status === 'read' || m.status === 'seen') ? '#53bdeb' : '#8696a0', display: 'inline-flex' }}>
-                                  <Check size={13} style={{ marginRight: -6 }} />
-                                  <Check size={13} />
-                                </span>
-                              )}
-                            </span>
-                          )}
-                        </span>
-                        {/* Clear float to prevent collapse */}
-                        <div style={{ clear: 'both' }} />
-                      </div>
-                      {Array.isArray(m.template_buttons) && m.template_buttons.length > 0 && (
-                        <div style={{ margin: '9px -12px -8px -12px', borderTop: '1px solid #e9edef' }}>
-                          {m.template_buttons.map((button, buttonIndex) => {
-                            const type = String(button.type || '').toUpperCase();
-                            const label = button.text || (type === 'URL' ? 'Open link' : type === 'PHONE_NUMBER' ? 'Call' : 'Reply');
-                            const href = type === 'URL' && /^https?:\/\//i.test(String(button.url || ''))
-                              ? button.url
-                              : type === 'PHONE_NUMBER' && button.phone_number
-                                ? `tel:${String(button.phone_number).replace(/[^+\d]/g, '')}`
-                                : null;
-                            const ButtonTag = href ? 'a' : 'div';
-                            return (
-                              <ButtonTag
-                                key={`${type}-${label}-${buttonIndex}`}
-                                href={href || undefined}
-                                target={type === 'URL' ? '_blank' : undefined}
-                                rel={type === 'URL' ? 'noopener noreferrer' : undefined}
-                                style={{ minHeight: 40, padding: '10px 12px', borderTop: buttonIndex ? '1px solid #e9edef' : 'none', color: '#0a8576', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontSize: 14, fontWeight: 500, textDecoration: 'none', cursor: href ? 'pointer' : 'default', background: 'transparent' }}
-                              >
-                                {type === 'URL' ? <ExternalLink size={14} /> : type === 'PHONE_NUMBER' ? <Phone size={14} /> : <CornerUpLeft size={14} />}
-                                {label}
-                              </ButtonTag>
-                            );
-                          })}
-                        </div>
-                      )}
+                      {parts ? <WaTemplate parts={parts} meta={meta} /> : <WaTextWithMeta text={getMessageText(m)} meta={meta} />}
+                      {isTemplate && m.template_name && <div className="wa-tpl-name">Template · {m.template_name}</div>}
+                      <WaButtons buttons={parts ? parts.buttons : m.template_buttons} />
                     </>
-                  )}
-
-                  {m.is_starred && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4, paddingRight: 4 }}>
-                      <Star size={11} fill={C.muted} color={C.muted} style={{ opacity: 0.8 }} />
-                    </div>
                   )}
 
                   {/* Reaction Bubbles */}
@@ -1818,6 +1757,8 @@ return (
                     </div>
                   )}
                 </div>
+
+                {isFailed && <WaFailure reason={failureReason(m, { known: metaSentence })} />}
 
                 {/* Single Emoji Trigger Button (shows on hover) */}
                 {activeDropdownId !== m.id && !isSelectMode && !m.is_deleted && !isSending && (
@@ -2326,7 +2267,7 @@ return (
 
                       </span>
                       <div ref={tagMenuRef} style={{ position: 'relative' }}>
-                        <button onClick={() => setShowTagMenu(!showTagMenu)} style={{ background: 'transparent', border: 'none', color: C.accent, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                        <button onClick={() => setShowTagMenu(!showTagMenu)} style={{ background: 'transparent', border: 'none', color: BRAND.text, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600 }}>
                           <Plus size={14} /> Add Tag
                         </button>
                         {showTagMenu && (
@@ -2390,7 +2331,7 @@ return (
                                   await inboxApi.assignTag(activeObj.id, newTag.id);
                                   refetchLeadsList();
                                 } catch(e) { console.error(e); }
-                              }} style={{ width: '100%', background: C.accent, color: '#fff', border: 'none', padding: '6px', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: newTagName.trim() ? 'pointer' : 'not-allowed', opacity: newTagName.trim() ? 1 : 0.5 }}>
+                              }} style={{ width: '100%', background: BRAND.fill, color: BRAND.onFill, border: 'none', padding: '6px', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: newTagName.trim() ? 'pointer' : 'not-allowed', opacity: newTagName.trim() ? 1 : 0.5 }}>
                                 Create & Assign
                               </button>
                             </div>
@@ -2513,15 +2454,15 @@ return (
             {!(pinMessageModal.pinned_until && new Date(pinMessageModal.pinned_until) > new Date()) && (
               <div style={{ padding: '12px 24px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', margin: '10px 0' }}>
-                  <input type="radio" name="pin_duration" value="24" checked={pinDuration === 24} onChange={() => setPinDuration(24)} style={{ accentColor: C.accent, width: 18, height: 18 }} />
+                  <input type="radio" name="pin_duration" value="24" checked={pinDuration === 24} onChange={() => setPinDuration(24)} style={{ accentColor: BRAND.fill, width: 18, height: 18 }} />
                   <span style={{ color: C.text, fontSize: 15 }}>24 hours</span>
                 </label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', margin: '10px 0' }}>
-                  <input type="radio" name="pin_duration" value="168" checked={pinDuration === 168} onChange={() => setPinDuration(168)} style={{ accentColor: C.accent, width: 18, height: 18 }} />
+                  <input type="radio" name="pin_duration" value="168" checked={pinDuration === 168} onChange={() => setPinDuration(168)} style={{ accentColor: BRAND.fill, width: 18, height: 18 }} />
                   <span style={{ color: C.text, fontSize: 15 }}>7 days</span>
                 </label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', margin: '10px 0' }}>
-                  <input type="radio" name="pin_duration" value="720" checked={pinDuration === 720} onChange={() => setPinDuration(720)} style={{ accentColor: C.accent, width: 18, height: 18 }} />
+                  <input type="radio" name="pin_duration" value="720" checked={pinDuration === 720} onChange={() => setPinDuration(720)} style={{ accentColor: BRAND.fill, width: 18, height: 18 }} />
                   <span style={{ color: C.text, fontSize: 15 }}>30 days</span>
                 </label>
               </div>
@@ -2530,14 +2471,14 @@ return (
             <div style={{ padding: 24, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
               <button
                 onClick={() => setPinMessageModal(null)}
-                style={{ background: 'transparent', border: 'none', color: C.accent, fontSize: 15, fontWeight: 500, cursor: 'pointer', padding: '8px 16px' }}
+                style={{ background: 'transparent', border: 'none', color: BRAND.text, fontSize: 15, fontWeight: 500, cursor: 'pointer', padding: '8px 16px' }}
               >
                 Cancel
               </button>
               <button
                 onClick={handlePin}
                 disabled={pinning}
-                style={{ background: C.accent, color: '#fff', border: 'none', borderRadius: 24, fontSize: 15, fontWeight: 500, cursor: pinning ? 'not-allowed' : 'pointer', padding: '8px 24px', opacity: pinning ? 0.7 : 1 }}
+                style={{ background: BRAND.fill, color: BRAND.onFill, border: 'none', borderRadius: 24, fontSize: 15, fontWeight: 500, cursor: pinning ? 'not-allowed' : 'pointer', padding: '8px 24px', opacity: pinning ? 0.7 : 1 }}
               >
                 {pinMessageModal.pinned_until && new Date(pinMessageModal.pinned_until) > new Date() ? 'Unpin' : 'Pin'}
               </button>
@@ -2585,8 +2526,8 @@ return (
                       <div style={{ color: C.text, fontSize: 15, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lead.name}</div>
                       <div style={{ color: C.muted, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lead.phone}</div>
                     </div>
-                    <div style={{ width: 22, height: 22, borderRadius: 4, border: `2px solid ${isSelected ? C.accent : C.muted}`, background: isSelected ? C.accent : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      {isSelected && <Check size={16} color="#fff" strokeWidth={3} />}
+                    <div style={{ width: 22, height: 22, borderRadius: 4, border: `2px solid ${isSelected ? BRAND.fill : C.muted}`, background: isSelected ? BRAND.fill : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      {isSelected && <Check size={16} color={BRAND.onFill} strokeWidth={3} />}
                     </div>
                   </div>
                 );
@@ -2598,7 +2539,7 @@ return (
                 <button
                   onClick={handleForward}
                   disabled={forwarding}
-                  style={{ background: C.accent, color: '#fff', border: 'none', borderRadius: 50, width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: forwarding ? 'not-allowed' : 'pointer', opacity: forwarding ? 0.7 : 1, boxShadow: '0 4px 10px rgba(0,0,0,0.2)' }}
+                  style={{ background: BRAND.fill, color: BRAND.onFill, border: 'none', borderRadius: 50, width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: forwarding ? 'not-allowed' : 'pointer', opacity: forwarding ? 0.7 : 1, boxShadow: '0 4px 10px rgba(0,0,0,0.2)' }}
                 >
                   <Send size={20} style={{ marginLeft: 3 }} />
                 </button>
@@ -2732,7 +2673,7 @@ return (
               </div>
               <div style={{ padding: '16px 24px', borderTop: '1px solid ' + C.border, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
                 <button type="button" onClick={() => setShowEditContactModal(false)} style={{ background: 'transparent', border: 'none', color: C.text, fontSize: 14, fontWeight: 500, cursor: 'pointer', padding: '8px 16px' }}>Cancel</button>
-                <button type="submit" disabled={savingContact} style={{ background: C.accent, color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 500, cursor: savingContact ? 'not-allowed' : 'pointer', padding: '8px 24px', opacity: savingContact ? 0.7 : 1 }}>{savingContact ? 'Saving...' : 'Save Changes'}</button>
+                <button type="submit" disabled={savingContact} style={{ background: BRAND.fill, color: BRAND.onFill, border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 500, cursor: savingContact ? 'not-allowed' : 'pointer', padding: '8px 24px', opacity: savingContact ? 0.7 : 1 }}>{savingContact ? 'Saving...' : 'Save Changes'}</button>
               </div>
             </form>
           </div>

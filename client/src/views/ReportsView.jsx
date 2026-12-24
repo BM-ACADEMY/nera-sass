@@ -8,7 +8,7 @@ import {
   Download, TrendingUp, TrendingDown, Users, DollarSign, Flame, 
   Award, BarChart3, Layers, Briefcase, Calendar, ChevronRight, Activity, Globe
 } from 'lucide-react';
-import { C } from '../constants/theme.js';
+import { BRAND, C } from '../constants/theme.js';
 import { api } from '../services/api.js';
 
 export const ReportsView = () => {
@@ -201,7 +201,7 @@ export const ReportsView = () => {
                 <input type="date" value={value} max={label === 'From Date' ? toDate || undefined : undefined} min={label === 'To Date' ? fromDate || undefined : undefined} onChange={e => setter(e.target.value)} style={{ colorScheme: 'dark', background: C.card, color: C.text, border: `1px solid ${C.border}`, borderRadius: 6, padding: '5px 7px', fontSize: 10, outline: 'none', fontFamily: 'inherit' }} />
               </label>
             ))}
-            <button onClick={applyCustomRange} disabled={!fromDate || !toDate || fromDate > toDate} style={{ background: C.accent, color: '#fff', border: 0, borderRadius: 6, padding: '7px 10px', fontSize: 9, fontWeight: 700, cursor: 'pointer', opacity: !fromDate || !toDate || fromDate > toDate ? .45 : 1 }}>Apply</button>
+            <button onClick={applyCustomRange} disabled={!fromDate || !toDate || fromDate > toDate} style={{ background: BRAND.fill, color: BRAND.onFill, border: 0, borderRadius: 6, padding: '7px 10px', fontSize: 9, fontWeight: 700, cursor: 'pointer', opacity: !fromDate || !toDate || fromDate > toDate ? .45 : 1 }}>Apply</button>
             <button onClick={resetCustomRange} style={{ background: 'transparent', color: C.muted, border: `1px solid ${C.border}`, borderRadius: 6, padding: '6px 9px', fontSize: 9, fontWeight: 600, cursor: 'pointer' }}>Reset</button>
           </div>
           
@@ -307,7 +307,7 @@ export const ReportsView = () => {
             onClick={() => setActiveTab(tab.id)}
             style={{
               background: 'transparent', border: 'none',
-              borderBottom: activeTab === tab.id ? `2px solid ${C.accent}` : '2px solid transparent',
+              borderBottom: activeTab === tab.id ? `2px solid ${BRAND.fill}` : '2px solid transparent',
               color: activeTab === tab.id ? C.text : C.muted,
               padding: '10px 4px', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6,
               transition: 'all 0.2s ease', cursor: 'pointer'

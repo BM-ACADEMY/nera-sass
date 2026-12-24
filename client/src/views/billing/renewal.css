@@ -1,0 +1,35 @@
+/* Plan renewal reminder. CSS animations only, each runs once. The final state
+   is the element's own style, so with reduced motion it shows at once. */
+@property --rn-n { syntax: '<integer>'; inherits: true; initial-value: 0; }
+
+.rn-teal { --rn: #0d9488; --rn-soft: #f0fdfa; --rn-text: #0f766e; }
+.rn-amber { --rn: #d97706; --rn-soft: #fffbeb; --rn-text: #b45309; }
+.rn-red { --rn: #dc2626; --rn-soft: #fef2f2; --rn-text: #b91c1c; }
+.rn-green { --rn: #16a34a; --rn-soft: #f0fdf4; --rn-text: #15803d; }
+
+.rn-ring circle { fill: none; stroke-width: 8; }
+.rn-ring .rn-track { stroke: color-mix(in srgb, var(--rn) 16%, white); }
+.rn-ring .rn-value { stroke: var(--rn); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: var(--rn-off); }
+/* A round cap would still draw a dot on an empty ring. */
+.rn-ring .rn-value[data-empty='true'] { stroke-linecap: butt; }
+.rn-ring .rn-tick { fill: none; stroke: var(--rn); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.rn-count { --rn-n: var(--rn-days); counter-reset: rn var(--rn-n); }
+.rn-count::before { content: counter(rn); }
+
+@keyframes rn-fade { from { opacity: 0; } }
+@keyframes rn-rise { from { opacity: 0; transform: translateY(18px) scale(0.96); } }
+@keyframes rn-drain { from { stroke-dashoffset: 0; } }
+@keyframes rn-refill { from { stroke-dashoffset: 100; } }
+@keyframes rn-countdown { from { --rn-n: var(--rn-max); } }
+@keyframes rn-tick { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } }
+@keyframes rn-shake { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(-12deg); } 40%, 80% { transform: rotate(12deg); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='dialog-overlay']:has(+ .rn-card) { animation: rn-fade 220ms ease-out both; }
+  .rn-card { animation: rn-rise 300ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .rn-value { animation: rn-drain 900ms cubic-bezier(0.3, 0, 0.2, 1) 150ms both; }
+  .rn-count { animation: rn-countdown 900ms cubic-bezier(0.3, 0, 0.2, 1) 150ms both; }
+  .rn-green .rn-value { animation: rn-refill 700ms cubic-bezier(0.3, 0, 0.2, 1) both; }
+  .rn-tick { animation: rn-tick 320ms ease-out 620ms both; }
+  .rn-shake { animation: rn-shake 450ms ease-in-out 950ms 1; }
+}

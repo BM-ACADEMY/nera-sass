@@ -4,32 +4,37 @@ import { Search, X, FileText } from 'lucide-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import { C } from '../../constants/theme.js';
+import { SECTIONS } from './AppSidebar.jsx';
+import PageBreadcrumbs from './PageBreadcrumbs.jsx';
+import NotificationBell from './NotificationBell.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { mySections, hasSection } from '../../views/settings/teamPolicy.js';
+import { findSection } from '../../views/settings/settingsPolicy.js';
 import { useApiOnly } from '../../views/developer/ApiOnlyContext.js';
 import { API_ONLY_PATHS } from '../../views/developer/workspaceTypePolicy.js';
 
-// Optional product label next to the page title (build setting); nothing is
+// Optional product label next to the breadcrumbs (build setting); nothing is
 // shown when it is not set.
 const PRODUCT_LABEL = (import.meta.env.VITE_PRODUCT_LABEL || '').trim();
 
-const LABELS = {
-  dashboard: 'Dashboard',
-  leads: 'Lead Management',
-  inbox: 'WhatsApp Chat',
-  whatsapp: 'WhatsApp Number',
-  campaigns: 'Campaigns',
-  templates: 'Templates',
-  brain: 'AI Brain',
-  reports: 'Reports',
-  clients: 'Clients',
-  settings: 'Settings',
-  team: 'Team',
-  billing: 'Billing',
-  'sales-tasks': 'Sales Tasks',
-  calendar: 'Calendar',
-  plugins: 'Plugins',
-  account: 'My sessions',
+// Pages opened from the profile menu, which the sidebar does not list.
+const PROFILE_PAGES = { settings: 'Settings', billing: 'Billing', account: 'My sessions' };
+
+// The trail for an address: sidebar section > page > what is open inside it.
+const breadcrumbsFor = (pathname) => {
+  const isPage = (item) => pathname === item.path || pathname.startsWith(`${item.path}/`);
+  const group = SECTIONS.find(({ items }) => items.some(isPage));
+  const page = group?.items.find(isPage);
+  const [first, second] = pathname.split('/').filter(Boolean);
+  if (!page) {
+    const label = PROFILE_PAGES[first] || 'Dashboard';
+    const settingsSection = first === 'settings' && second ? findSection(second) : null;
+    return settingsSection ? [{ label, to: '/settings' }, { label: settingsSection.title }] : [{ label }];
+  }
+  const crumbs = [{ label: group.label }, { label: page.label, to: page.path }];
+  if (first === 'templates' && second) crumbs.push({ label: second === 'new' ? 'New template' : 'Edit template' });
+  // A section named like its page: no "Plugins > Plugins".
+  return group.label === page.label ? crumbs.slice(1) : crumbs;
 };
 
 // Only the pages in the sidebar; other addresses are not routed. Pages this
@@ -66,20 +71,10 @@ export const Header = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const apiOnly = useApiOnly();
-  const activePath = location.pathname.split('/')[1] || 'dashboard';
-  const activeLabel = LABELS[activePath] || 'Dashboard';
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef(null);
-  const [dataMode, setDataMode] = useState(localStorage.getItem('leados_data_mode') || 'live');
-
-  const handleDataModeChange = (mode) => {
-    setDataMode(mode);
-    localStorage.setItem('leados_data_mode', mode);
-    window.location.reload();
-  };
-
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -113,11 +108,12 @@ export const Header = () => {
       <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b border-border bg-card px-4 md:px-6">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-        <h1 className="m-0 truncate text-lg font-semibold tracking-normal text-foreground">{activeLabel}</h1>
+        <PageBreadcrumbs items={breadcrumbsFor(location.pathname)} />
         {PRODUCT_LABEL && <span className="hidden text-xs text-muted-foreground sm:inline">{PRODUCT_LABEL}</span>}
         <button type="button" onClick={() => setSearchOpen(true)} className="ml-auto hidden h-9 w-56 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground hover:bg-muted md:flex">
           <Search size={15} /> Search pages <kbd className="ml-auto rounded border border-border bg-muted px-1.5 text-[10px]">Ctrl K</kbd>
         </button>
+        <NotificationBell />
       </header>
 
       {searchOpen && (

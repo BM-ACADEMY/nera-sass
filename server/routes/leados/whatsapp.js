@@ -127,14 +127,14 @@ app.post('/api/whatsapp/send', auth, requireSection(LEAD_WORK), async (req, res)
             if (!existingTemplateMsg) {
               await Messages.create({
                 conversation_id: convId, direction: 'outbound', content: wakeupText, msg_type: 'template',
-                template_name: WAKEUP_TEMPLATE, template_language: 'en',
+                template_name: WAKEUP_TEMPLATE, template_language: 'en', template_snapshot: wakeup?.snapshot,
                 wa_msg_id: waMsgId, status: 'sent', is_ai: false, sent_at: new Date(),
               });
             }
             // Push to inbox in real-time
             io.emit('outgoing_message', { lead_id: String(lead.id), message: {
               direction: 'outbound', content: wakeupText, type: 'template', msg_type: 'template', template_name: WAKEUP_TEMPLATE,
-              template_buttons: wakeup?.buttons || [], sent_at: new Date(),
+              template_buttons: wakeup?.buttons || [], template_snapshot: wakeup?.snapshot, sent_at: new Date(),
             } });
           }
         } catch (err) {

@@ -1,17 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import {
   FiSearch,
   FiX,
-  FiPlus,
-  FiUsers,
-  FiUserPlus,
-  FiSmartphone,
-  FiActivity,
-  FiBarChart2,
-  FiFileText,
-  FiGrid,
-  FiCpu
+  FiPlus
 } from 'react-icons/fi';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import CreateTenantModal from '../components/CreateTenantModal';
@@ -20,6 +12,8 @@ import SendToClientDialog from '../components/workspaces/SendToClientDialog';
 import TenantsList from '../components/TenantsList';
 import UsersPage from '../components/users/UsersPage';
 import AppSidebar from '../components/AppSidebar';
+import PageBreadcrumbs from '../components/PageBreadcrumbs';
+import { CampaignsIcon, NumbersIcon, ReportsIcon, TemplatesIcon, UsageIcon, UsersIcon, WaitlistIcon, WorkflowIcon, WorkspacesIcon } from '../components/NavIcons';
 import InboxPage from './InboxPage';
 import StatsCards from '../components/StatsCards';
 import ClientsManagement from '../components/ClientsManagement';
@@ -29,8 +23,10 @@ import FounderReportsView from '../components/FounderReportsView';
 import WaitlistView from '../components/WaitlistView';
 import AdminSettingsView from '../components/AdminSettingsView';
 import TemplatesPage from '../components/templates/TemplatesPage';
+import CampaignsPage from '../components/campaigns/CampaignsPage';
+import CustomizationPage from '../components/customization/CustomizationPage';
 import axiosClient from '../api/axiosClient';
-import { disconnectRealtime, useLiveEvent, useLiveRefresh, useLiveStatus } from '../api/realtime';
+import { disconnectRealtime, useLiveEvent, useLiveRefresh } from '../api/realtime';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -50,12 +46,14 @@ const TAB_SLUGS = {
   tenants: 'workspaces',
   clients: 'whatsapp-numbers',
   templates: 'templates',
+  campaigns: 'campaigns',
   workflows: 'workflow-logs',
   'founder-reports': 'founder-reports',
   usages: 'usages',
   waitlist: 'waitlist',
   users: 'users',
   settings: 'settings',
+  customization: 'customization',
 };
 const TAB_BY_SLUG = Object.fromEntries(Object.entries(TAB_SLUGS).map(([key, slug]) => [slug, key]));
 
@@ -85,6 +83,9 @@ const Dashboard = () => {
   const detailTenantId = tabSlug === TAB_SLUGS.tenants && itemId ? Number(itemId) : null;
   const [detailRefresh, setDetailRefresh] = useState(0);
   const activeTab = TAB_BY_SLUG[tabSlug] || 'tenants'; // 'tenants' | 'clients' | 'workflows' | 'founder-reports' | 'users' | 'settings'
+  // Set by a page with unsaved changes (Customization): asks before leaving it.
+  const leaveGuard = useRef(null);
+  const leave = (proceed) => (leaveGuard.current ? leaveGuard.current(proceed) : proceed());
   const setActiveTab = (key) => navigate(`/dashboard/${TAB_SLUGS[key]}`);
   const [users, setUsers] = useState([]);
   const [tenants, setTenants] = useState([]);
@@ -146,11 +147,12 @@ const Dashboard = () => {
     fetchUsers();
     setDetailRefresh((n) => n + 1);
   });
-  const live = useLiveStatus();
 
   // Unread chats on the platform's own WhatsApp number (sidebar badge).
   const [inboxUnread, setInboxUnread] = useState(0);
   const canInbox = Boolean(permissions['platform.inbox']);
+  const canCampaigns = Boolean(permissions['platform.campaigns']);
+  const canCustomize = Boolean(permissions['platform.appearance.manage']);
   const canSendToClient = Boolean(permissions['platform.users.manage']);
   const fetchInboxUnread = async () => {
     try {
@@ -217,44 +219,54 @@ const Dashboard = () => {
       .some(field => String(field || '').toLowerCase().includes(q));
   });
 
-  // Sidebar sections; account settings open from the profile menu.
+  // Sidebar sections; account settings open from the profile menu. `hidden`
+  // pages stay listed here so the breadcrumbs can still name them.
   const canViewUsage = Boolean(permissions['platform.openrouter.view']);
-  const menuSections = [
-    { label: 'Customers', items: [{ key: 'tenants', icon: FiGrid, label: 'Workspaces' }] },
+  const pageSections = [
+    { label: 'Customers', items: [{ key: 'tenants', icon: WorkspacesIcon, label: 'Workspaces' }] },
     {
       label: 'WhatsApp',
       items: [
-        { key: 'clients', icon: FiSmartphone, label: 'WhatsApp Numbers' },
-        { key: 'templates', icon: FiFileText, label: 'Templates' },
-        ...(canInbox ? [{ key: 'inbox', label: 'WhatsApp Chat', whatsapp: true, badge: inboxUnread }] : []),
+        { key: 'clients', icon: NumbersIcon, label: 'WhatsApp Numbers' },
+        { key: 'templates', icon: TemplatesIcon, label: 'Templates' },
+        { key: 'campaigns', icon: CampaignsIcon, label: 'Campaigns', hidden: !canCampaigns },
+        { key: 'inbox', label: 'WhatsApp Chat', whatsapp: true, badge: inboxUnread, hidden: !canInbox },
       ],
     },
-    ...(canViewUsage ? [{ label: 'Usages', items: [{ key: 'usages', icon: FiCpu, label: 'OpenRouter' }] }] : []),
+    { label: 'Usages', items: [{ key: 'usages', icon: UsageIcon, label: 'OpenRouter', hidden: !canViewUsage }] },
     {
       label: 'Insights',
       items: [
-        { key: 'founder-reports', icon: FiBarChart2, label: 'Founder Reports' },
-        { key: 'waitlist', icon: FiUserPlus, label: 'Waitlist' },
-        { key: 'workflows', icon: FiActivity, label: 'Workflow Logs' },
+        { key: 'founder-reports', icon: ReportsIcon, label: 'Founder Reports' },
+        { key: 'waitlist', icon: WaitlistIcon, label: 'Waitlist' },
+        { key: 'workflows', icon: WorkflowIcon, label: 'Workflow Logs' },
       ],
     },
-    { label: 'Team', items: [{ key: 'users', icon: FiUsers, label: 'Users & Team' }] },
+    { label: 'Team', items: [{ key: 'users', icon: UsersIcon, label: 'Users & Team' }] },
   ];
+  const menuSections = pageSections.map((section) => ({ ...section, items: section.items.filter((item) => !item.hidden) }));
 
-  const getTabTitle = () => {
+  // Name of the item opened inside a section (/dashboard/<slug>/<itemId>).
+  const getItemLabel = () => {
+    if (!itemId) return null;
     switch (activeTab) {
-      case 'tenants': return detailTenantId ? 'Workspace Details' : 'Workspaces & Tenants';
-      case 'clients': return 'WhatsApp Numbers & Meta Inventory';
-      case 'templates': return itemId === 'new' ? 'New template' : itemId ? 'Edit template' : 'Template Management';
-      case 'workflows': return 'Workflow Automation Engines';
-      case 'founder-reports': return 'Founder Reports';
-      case 'usages': return 'OpenRouter';
-      case 'waitlist': return 'Waitlist';
-      case 'users': return 'Users & Team';
-      case 'settings': return ({ profile: 'Profile', 'two-step': 'Two-step verification', password: 'Password & sessions', sessions: 'My sessions', system: 'System' })[itemId] || 'Settings';
-      case 'inbox': return 'WhatsApp Chat';
-      default: return 'Platform Administration';
+      case 'tenants': return tenants.find((tenant) => tenant.id === detailTenantId)?.name || 'Workspace details';
+      case 'templates': return itemId === 'new' ? 'New template' : 'Edit template';
+      case 'campaigns': return itemId === 'new' ? 'New campaign' : null;
+      case 'settings': return ({ profile: 'Profile', 'two-step': 'Two-step verification', password: 'Password & sessions', sessions: 'My sessions', system: 'System' })[itemId] || null;
+      default: return null;
     }
+  };
+
+  const getBreadcrumbs = () => {
+    const section = pageSections.find(({ items }) => items.some((item) => item.key === activeTab));
+    const pageLabel = section?.items.find((item) => item.key === activeTab).label || (activeTab === 'customization' ? 'Customization' : 'Settings');
+    const itemLabel = getItemLabel();
+    return [
+      ...(section ? [{ label: section.label }] : []),
+      { label: pageLabel, to: `/dashboard/${TAB_SLUGS[activeTab]}` },
+      ...(itemLabel ? [{ label: itemLabel }] : []),
+    ];
   };
 
   // /dashboard or an unknown section: land on Workspaces with a real URL.
@@ -266,26 +278,20 @@ const Dashboard = () => {
       <AppSidebar
         sections={menuSections}
         activeTab={activeTab}
-        onSelect={(key) => { setActiveTab(key); setSearchQuery(''); }}
-        onOpenSettings={(section) => navigate(`/dashboard/${TAB_SLUGS.settings}${section ? `/${section}` : ''}`)}
+        onSelect={(key) => leave(() => { setActiveTab(key); setSearchQuery(''); })}
+        onOpenSettings={(section) => leave(() => navigate(`/dashboard/${TAB_SLUGS.settings}${section ? `/${section}` : ''}`))}
+        onOpenCustomization={canCustomize ? () => activeTab !== 'customization' && setActiveTab('customization') : null}
         workspaceCount={tenants.length}
         userCount={users.length}
         userProfile={userProfile}
-        onLogout={handleLogout}
+        onLogout={() => leave(handleLogout)}
       />
 
       <SidebarInset>
         <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b border-border bg-card px-4 md:px-6">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-          <h1 className="truncate text-lg font-semibold">{getTabTitle()}</h1>
-          <span
-            className={cn('ml-1 hidden shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold sm:inline-flex', live ? 'border-green-200 bg-green-50 text-green-700' : 'border-border bg-muted text-muted-foreground')}
-            title={live ? 'Changes appear here as they happen' : 'Live updates are reconnecting; data refreshes when you return to this tab'}
-          >
-            <span className={cn('size-1.5 rounded-full', live ? 'animate-pulse bg-green-500' : 'bg-slate-400')} />
-            {live ? 'Live' : 'Offline'}
-          </span>
+          <PageBreadcrumbs items={getBreadcrumbs()} />
 
           {activeTab === 'tenants' && !detailTenantId && (
             <div className="relative ml-auto hidden w-full max-w-72 sm:block">
@@ -378,6 +384,12 @@ const Dashboard = () => {
           {activeTab === 'waitlist' && <WaitlistView canRecord={Boolean(permissions['platform.billing.manage'])} />}
 
           {activeTab === 'templates' && <TemplatesPage itemId={itemId} basePath={`/dashboard/${TAB_SLUGS.templates}`} canManage={Boolean(permissions['platform.meta'])} />}
+          {activeTab === 'campaigns' && (canCampaigns
+            ? <CampaignsPage itemId={itemId} basePath={`/dashboard/${TAB_SLUGS.campaigns}`} />
+            : userProfile && <p className="text-sm text-muted-foreground">You do not have access to campaigns.</p>)}
+          {activeTab === 'customization' && (canCustomize
+            ? <CustomizationPage guardRef={leaveGuard} />
+            : userProfile && <p className="text-sm text-muted-foreground">Founder access required.</p>)}
           {activeTab === 'settings' && <AdminSettingsView userProfile={userProfile} section={itemId} permissions={permissions} onProfileChanged={fetchProfile} />}
         </div>
       </SidebarInset>

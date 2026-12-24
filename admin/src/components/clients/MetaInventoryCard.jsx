@@ -98,7 +98,7 @@ const StatusCell = (props) => <TableCell><StatusBadges {...props} /></TableCell>
 
 // Below the lg breakpoint each number is a card instead of a table row.
 const PhoneCard = ({ phone, onEditName, highlighted = false, children }) => (
-  <div className={cn('flex flex-col gap-3 rounded-lg border p-3', highlighted ? 'border-primary bg-blue-50/70 ring-1 ring-primary' : 'border-border')}>
+  <div className={cn('flex flex-col gap-3 rounded-lg border p-3', highlighted ? 'border-primary bg-brand-50/70 ring-1 ring-primary' : 'border-border')}>
     <div className="flex min-w-0 items-center gap-3">
       <PhoneAvatar phone={phone} />
       <div className="min-w-0">
@@ -617,7 +617,7 @@ const MetaInventoryCard = ({ inventory, onRefresh, focusTenantId = null, onClear
                           key={waba.waba_id}
                           onClick={() => setSelectedWabaId(waba.waba_id)}
                           aria-selected={active}
-                          className={cn('cursor-pointer', active && 'bg-blue-50/70 hover:bg-blue-50/70')}
+                          className={cn('cursor-pointer', active && 'bg-brand-50/70 hover:bg-brand-50/70')}
                         >
                           <TableCell>
                             <div className="flex min-w-0 items-center gap-2.5">
@@ -669,7 +669,7 @@ const MetaInventoryCard = ({ inventory, onRefresh, focusTenantId = null, onClear
                       aria-pressed={active}
                       className={cn(
                         'flex w-full cursor-pointer flex-col gap-2 rounded-lg border p-3 text-left transition-colors',
-                        active ? 'border-primary bg-blue-50/70 ring-1 ring-primary' : 'border-border hover:bg-muted/50'
+                        active ? 'border-primary bg-brand-50/70 ring-1 ring-primary' : 'border-border hover:bg-muted/50'
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -825,7 +825,7 @@ const MetaInventoryCard = ({ inventory, onRefresh, focusTenantId = null, onClear
                   empty="No number under this account is assigned yet."
                   assigned
                   rows={assigned.map((phone) => (
-                    <TableRow key={phone.phone_number_id} className={cn(isFocusedPhone(phone) && 'bg-blue-50/70 hover:bg-blue-50/70')}>
+                    <TableRow key={phone.phone_number_id} className={cn(isFocusedPhone(phone) && 'bg-brand-50/70 hover:bg-brand-50/70')}>
                       <PhoneCell phone={phone} />
                       <StatusCell phone={phone} onEditName={openDisplayNameEditor} />
                       <TableCell>{workspaceOf(phone)}</TableCell>

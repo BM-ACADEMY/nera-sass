@@ -1,0 +1,33 @@
+@media (prefers-reduced-motion: no-preference) {
+  .notice-bell[data-state="open"] svg {
+    transform-origin: 50% 12%;
+    animation: notice-ring 480ms ease-out;
+  }
+  .notice-panel {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  }
+  .notice-panel[data-state="open"] {
+    animation: notice-open 240ms cubic-bezier(.2,.85,.28,1.12);
+  }
+  .notice-panel[data-state="closed"] {
+    animation: notice-close 140ms ease-in forwards;
+  }
+  .notice-panel[data-state="open"] .notice-row {
+    animation: notice-slide 230ms ease-out backwards;
+  }
+  @keyframes notice-ring {
+    15% { transform: rotate(18deg); }
+    35% { transform: rotate(-15deg); }
+    55% { transform: rotate(10deg); }
+    75% { transform: rotate(-6deg); }
+  }
+  @keyframes notice-open {
+    from { opacity: 0; transform: translateY(-10px) scale(.93); }
+  }
+  @keyframes notice-close {
+    to { opacity: 0; transform: translateY(-6px) scale(.96); }
+  }
+  @keyframes notice-slide {
+    from { opacity: 0; transform: translateY(-7px); }
+  }
+}

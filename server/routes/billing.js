@@ -115,6 +115,16 @@ router.get('/summary', async (req, res) => {
   }
 });
 
+// GET /api/billing/renewals — plans that end within 7 days or have ended, for
+// the reminder shown to people who can pay.
+router.get('/renewals', requirePermission('billing.manage'), async (req, res) => {
+  try {
+    res.json(await billing.renewals.due());
+  } catch (error) {
+    fail(res, error, 'renewals');
+  }
+});
+
 // GET /api/billing/wallet/ledger?limit=&before=
 router.get('/wallet/ledger', requirePermission('billing.view'), async (req, res) => {
   try {
@@ -215,10 +225,13 @@ router.post('/orders/verify', requirePermission('billing.manage'), async (req, r
       verified: true,
       order: result.order,
       subscription: result.subscription || null,
+      api_plan: result.api_plan || null,
       wallet_credit_pending: Boolean(result.pending_webhook),
       message: result.pending_webhook
         ? 'Payment received. Your wallet will be credited as soon as Razorpay confirms it (usually within a minute).'
-        : (result.subscription ? `Your ${result.subscription.plan_name} plan is active.` : 'Payment confirmed.'),
+        : (result.subscription ? `Your ${result.subscription.plan_name} plan is active.`
+          : result.api_plan ? `Your API plan is active until ${new Date(result.api_plan.api_plan_until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}.`
+            : 'Payment confirmed.'),
     });
   } catch (error) {
     fail(res, error, 'verify order');

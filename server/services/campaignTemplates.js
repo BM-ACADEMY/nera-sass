@@ -4,6 +4,8 @@
  * campaign routes (validation) and the send queue (sending).
  */
 
+const { cleanButtons } = require('./templateText');
+
 function getTemplateVariableNumbers(value) {
   const numbers = [...String(value || '').matchAll(/\{\{\s*(\d+)\s*\}\}/g)]
     .map((match) => Number(match[1]));
@@ -80,13 +82,32 @@ function campaignTemplatePayload(msg) {
   return templatePayload;
 }
 
-/** The template body with every {{n}} filled in, for the inbox mirror. */
-function renderCampaignBody(msg) {
+function renderCampaignPart(msg, section) {
   const mappings = parseJson(msg.template_parameters);
-  return getTemplateVariableNumbers(msg.template_body).reduce(
-    (body, number) => body.replace(new RegExp(`\\{\\{\\s*${number}\\s*\\}\\}`, 'g'), resolveCampaignParameter(mappings.body?.[String(number)], msg)),
-    String(msg.template_body || ''),
+  const text = msg[`template_${section}`];
+  return getTemplateVariableNumbers(text).reduce(
+    (out, number) => out.replace(new RegExp(`\\{\\{\\s*${number}\\s*\\}\\}`, 'g'), () => resolveCampaignParameter(mappings[section]?.[String(number)], msg)),
+    String(text || ''),
   );
+}
+
+/** The template body with every {{n}} filled in, for the inbox mirror. */
+const renderCampaignBody = (msg) => renderCampaignPart(msg, 'body');
+
+/**
+ * { header, body, footer, buttons } of a campaign row as sent, or undefined
+ * for a row queued before the footer and buttons were kept with it. A media
+ * header is not text (template_header is then a file handle).
+ */
+function campaignSnapshot(msg) {
+  if (!Array.isArray(msg.template_buttons)) return undefined;
+  const textHeader = String(msg.template_header_format || 'TEXT').toUpperCase() === 'TEXT';
+  return {
+    header: textHeader ? renderCampaignPart(msg, 'header') : '',
+    body: renderCampaignBody(msg),
+    footer: msg.template_footer || '',
+    buttons: cleanButtons(msg.template_buttons),
+  };
 }
 
 module.exports = {
@@ -96,4 +117,5 @@ module.exports = {
   validateCampaignParameterMappings,
   campaignTemplatePayload,
   renderCampaignBody,
+  campaignSnapshot,
 };

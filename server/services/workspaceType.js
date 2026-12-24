@@ -14,6 +14,13 @@ const WORKSPACE_TYPES = ['full', 'api_only'];
 // Sections (permissions.SECTIONS) an api_only workspace may still use.
 const API_ONLY_SECTIONS = ['dashboard', 'templates'];
 
+// Template categories an api_only workspace may create, edit and submit. The
+// Messaging API sends OTPs with AUTHENTICATION templates and notifications with
+// UTILITY templates, and refuses MARKETING (messagingApiRules.templateAllowed).
+// The first one is preselected. The panel gets this list from the server, so
+// this is the only place to change it.
+const API_ONLY_TEMPLATE_CATEGORIES = ['AUTHENTICATION', 'UTILITY'];
+
 const typeOf = (tenant) => (tenant && tenant.workspace_type === 'api_only' ? 'api_only' : 'full');
 const isApiOnly = (tenant) => typeOf(tenant) === 'api_only';
 const cleanType = (value) => (WORKSPACE_TYPES.includes(value) ? value : null);
@@ -21,4 +28,18 @@ const cleanType = (value) => (WORKSPACE_TYPES.includes(value) ? value : null);
 /** True when this workspace may use at least one of the sections. */
 const sectionsAllowed = (tenant, sections) => !isApiOnly(tenant) || sections.some((s) => API_ONLY_SECTIONS.includes(s));
 
-module.exports = { WORKSPACE_TYPES, API_ONLY_SECTIONS, typeOf, isApiOnly, cleanType, sectionsAllowed };
+/** The categories this workspace may use, or null for all of them. */
+const templateCategories = (tenant) => (isApiOnly(tenant) ? API_ONLY_TEMPLATE_CATEGORIES : null);
+/** False when one of the categories is locked. A missing category is locked too. */
+const templateCategoryAllowed = (tenant, ...categories) => {
+  const allowed = templateCategories(tenant);
+  return !allowed || categories.every((c) => allowed.includes(String(c || '').trim().toUpperCase()));
+};
+const CATEGORY_NOT_ALLOWED = Object.freeze({
+  error: 'This template category is not available in an API-only workspace. Use Authentication or Utility.', code: 'CATEGORY_NOT_ALLOWED',
+});
+
+module.exports = {
+  WORKSPACE_TYPES, API_ONLY_SECTIONS, API_ONLY_TEMPLATE_CATEGORIES, CATEGORY_NOT_ALLOWED,
+  typeOf, isApiOnly, cleanType, sectionsAllowed, templateCategories, templateCategoryAllowed,
+};

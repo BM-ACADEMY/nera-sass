@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Select, Radio, Button } from 'antd';
-import { C } from '../constants/theme.js';
+import { BRAND, C } from '../constants/theme.js';
 import { Badge, ScoreBar } from '../components/ui.jsx';
 import { useLeads, useLead } from '../hooks/useLeads.js';
 import { useAuth } from '../hooks/useAuth.js';
@@ -913,7 +913,7 @@ const LeadActionsDrawer = ({ leadId, onClose, onUpdate, navigate }) => {
                     onChange={(e) => setSelectedScore(e.target.value)}
                     onMouseUp={(e) => handleScoreChange(e.target.value)}
                     onTouchEnd={(e) => handleScoreChange(e.target.value)}
-                    style={{ flex: 1, accentColor: C.accent, cursor: 'pointer' }}
+                    style={{ flex: 1, accentColor: BRAND.fill, cursor: 'pointer' }}
                   />
                   <span style={{ fontSize: 12, fontWeight: 700, color: selectedScore >= 80 ? C.green : selectedScore >= 55 ? C.accent : C.blue, minWidth: 26, textAlign: 'right' }}>
                     {selectedScore}
@@ -938,7 +938,7 @@ const LeadActionsDrawer = ({ leadId, onClose, onUpdate, navigate }) => {
                   onClick={handleSaveNotes}
                   disabled={savingNotes}
                   style={{
-                    marginTop: 8, background: C.accent, border: 'none', color: '#fff',
+                    marginTop: 8, background: BRAND.fill, border: 'none', color: BRAND.onFill,
                     padding: '8px 16px', borderRadius: 8, fontSize: 11, fontWeight: 600,
                     display: 'flex', alignItems: 'center', gap: 6, float: 'right',
                     cursor: savingNotes ? 'not-allowed' : 'pointer'
@@ -957,8 +957,8 @@ const LeadActionsDrawer = ({ leadId, onClose, onUpdate, navigate }) => {
                   <button
                     onClick={() => navigate('/inbox', { state: { leadId: leadId } })}
                     style={{
-                      flex: 1, background: `${C.accent}15`, border: `1px solid ${C.accent}40`,
-                      color: C.accent, padding: '10px 14px', borderRadius: 9, fontSize: 12,
+                      flex: 1, background: 'color-mix(in srgb, var(--primary-text) 8.235%, transparent)', border: '1px solid color-mix(in srgb, var(--primary-text) 25.1%, transparent)',
+                      color: BRAND.text, padding: '10px 14px', borderRadius: 9, fontSize: 12,
                       fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                       cursor: 'pointer'
                     }}
@@ -998,7 +998,7 @@ const LeadActionsDrawer = ({ leadId, onClose, onUpdate, navigate }) => {
                       <span style={{ fontSize: 9, color: C.muted }}>Click input to copy</span>
                       <button
                         onClick={() => setGeneratedLink('')}
-                        style={{ background: 'transparent', border: 'none', color: C.accent, fontSize: 10, fontWeight: 600 }}
+                        style={{ background: 'transparent', border: 'none', color: BRAND.text, fontSize: 10, fontWeight: 600 }}
                       >
                         Generate New
                       </button>

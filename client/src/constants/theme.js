@@ -17,6 +17,14 @@ export const C = {
   dim: "#94a3b8",
 };
 
+// Brand actions (main buttons, active tabs, links) in inline styles: they follow
+// the panel's theme (src/theme). CSS only; charts and status colours stay on C.
+export const BRAND = {
+  fill: "var(--primary)",
+  onFill: "var(--primary-foreground)",
+  text: "var(--primary-text)",
+};
+
 export const STYLE = [
   "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');",
   "*, *::before, *::after { box-sizing: border-box; }",

@@ -99,8 +99,9 @@ async function findDefinition(name, language, scope = {}) {
 }
 
 /**
- * { text, buttons } for a template send, or null when the definition is
- * unknown. params = array (positional body values) or { header, body } where
+ * { text, buttons, snapshot } for a template send, or null when the definition
+ * is unknown. snapshot = the parts as sent ({ header, body, footer, buttons }),
+ * stored on the message so the chat can show them. params = array (positional body values) or { header, body } where
  * each is an array (positional) or an object (named).
  */
 async function renderTemplate(name, language, params, scope = {}) {
@@ -108,11 +109,27 @@ async function renderTemplate(name, language, params, scope = {}) {
     const def = await findDefinition(name, language, scope);
     if (!def || !def.body) return null;
     const split = params && !Array.isArray(params) && (params.body || params.header) ? params : { body: params };
-    const text = [fill(def.header, split.header), fill(def.body, split.body), def.footer].filter(Boolean).join('\n\n');
-    return { text, buttons: def.buttons };
+    const header = fill(def.header, split.header);
+    const body = fill(def.body, split.body);
+    const text = [header, body, def.footer].filter(Boolean).join('\n\n');
+    return { text, buttons: def.buttons, snapshot: { header, body, footer: def.footer, buttons: def.buttons } };
   } catch {
     return null;
   }
+}
+
+/**
+ * The snapshot of a ready Graph API `template` object (name, language and
+ * components), or undefined when its definition is unknown.
+ */
+async function snapshotOfPayload(template, scope = {}) {
+  if (!template?.name) return undefined;
+  const values = (type) => {
+    const params = (template.components || []).filter((c) => String(c.type).toLowerCase() === type).flatMap((c) => c.parameters || []);
+    return params.some((p) => p.parameter_name) ? Object.fromEntries(params.map((p) => [p.parameter_name, p.text])) : params.map((p) => p.text);
+  };
+  const shown = await renderTemplate(template.name, template.language?.code, { header: values('header'), body: values('body') }, scope);
+  return shown?.snapshot;
 }
 
 /** Message text for a template send; `fallback` (or the name) when unknown. */
@@ -164,4 +181,4 @@ async function resolvePlaceholders(rows, scope = {}) {
   return rows;
 }
 
-module.exports = { renderTemplate, renderTemplateText, resolvePlaceholders, placeholderName, findDefinition, wabaOf };
+module.exports = { cleanButtons, snapshotOfPayload, renderTemplate, renderTemplateText, resolvePlaceholders, placeholderName, findDefinition, wabaOf };

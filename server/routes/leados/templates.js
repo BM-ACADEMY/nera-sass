@@ -6,6 +6,7 @@
 const { requireSection } = require('../../services/permissions');
 const alerts = require('../../services/alerts');
 const { explainRejection, cleanReasonCode } = require('../../services/templateRejection');
+const { templateCategoryAllowed, CATEGORY_NOT_ALLOWED } = require('../../services/workspaceType');
 
 // Rejection reason as the customer sees it: Meta's code in plain words, never raw text.
 const withRejection = (t) => (t.status === 'rejected' ? { ...t, rejection: explainRejection(t.rejection_reason) } : t);
@@ -140,6 +141,7 @@ app.post('/api/templates', auth, requireSection('templates'), async (req, res) =
   try {
     await templateParameterDefinitionsReady;
     const { name, category, language, header_format, header, body, footer, buttons, client_id, samples, parameter_definitions = {}, template_scope = 'leados' } = req.body;
+    if (!templateCategoryAllowed(req.tenant, category)) return res.status(403).json(CATEGORY_NOT_ALLOWED);
     const created = await Templates.create({
       name, category, language: language || 'en', header_format: header_format || 'TEXT', header: header || null, body,
       footer: footer || null, buttons: buttons || [], client_id: client_id || null, status: 'draft', created_at: new Date(),
@@ -158,6 +160,7 @@ app.post('/api/templates/:id/submit', auth, requireSection('templates'), async (
   try {
     const tpl = await Templates.findOne({ id: req.params.id }, NO_ID).lean();
     if (!tpl) return res.status(404).json({ error: 'Template not found' });
+    if (!templateCategoryAllowed(req.tenant, tpl.category || 'UTILITY')) return res.status(403).json(CATEGORY_NOT_ALLOWED);
 
     const client = tpl.client_id
       ? await Clients.findOne({ id: tpl.client_id }, NO_ID).lean()
@@ -373,6 +376,8 @@ app.put('/api/templates/:id', auth, requireSection('templates'), async (req, res
 
     const current = await Templates.findOne({ id }, NO_ID).lean();
     if (!current) return res.status(404).json({ error: 'Template not found' });
+    const currentCategory = current.category || 'UTILITY';
+    if (!templateCategoryAllowed(req.tenant, currentCategory, category || currentCategory)) return res.status(403).json(CATEGORY_NOT_ALLOWED);
 
     // Build components for Meta
     const components = [];

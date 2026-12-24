@@ -55,6 +55,7 @@ const presentMessage = (m, quote = null) => ({
   type: m.type,
   text: hiddenText(m) ? '' : m.text || '',
   template_name: m.template_name || null,
+  template_snapshot: m.template_snapshot || null,
   // Signed media-server link when a copy exists; otherwise the panel loads
   // the file through /inbox/messages/:id/media.
   media_url: m.media_ref && mediaStore.enabled() ? mediaStore.signedUrl(m.media_ref) : null,
@@ -79,6 +80,7 @@ const presentMessage = (m, quote = null) => ({
   } : null,
   status: m.status,
   error: m.error || null,
+  error_code: m.error_code ?? null,
   sent_by_name: m.sent_by_name || null,
   created_at: m.created_at,
 });

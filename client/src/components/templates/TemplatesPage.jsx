@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { FiPlus, FiRefreshCw, FiSearch, FiEye, FiEdit2, FiTrash2, FiFileText, FiAlertTriangle, FiSmartphone } from 'react-icons/fi';
+import { FiPlus, FiRefreshCw, FiSearch, FiEye, FiEdit2, FiTrash2, FiFileText, FiAlertTriangle, FiLock, FiSmartphone } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import axiosClient from './templatesClient';
 import ConfirmDialog from './ConfirmDialog';
 import TemplateEditor, { EMPTY_FORM, LANGUAGES } from './TemplateEditor';
 import TemplatePreview, { toEditorShape } from './TemplatePreview';
 import ReviewTime from './ReviewTime';
+import { isLocked, LOCKED_TEXT } from '../../utils/templateCategories.js';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -22,7 +23,8 @@ const STATUS_VARIANT = { APPROVED: 'success', PENDING: 'warning', IN_APPEAL: 'wa
 const STATUS_FILTERS = [['all', 'All'], ['APPROVED', 'Approved'], ['PENDING', 'Pending'], ['REJECTED', 'Rejected']];
 const langName = (code) => LANGUAGES.find(([c]) => c === code)?.[1] || code;
 const title = (s) => String(s || '').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
-const editable = (t) => ['APPROVED', 'REJECTED', 'PAUSED'].includes(t.status);
+// allowed = the categories an API-only workspace may use; null means all.
+const editable = (t, allowed) => ['APPROVED', 'REJECTED', 'PAUSED'].includes(t.status) && !isLocked(t.category, allowed);
 const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const StatusBadge = ({ status }) => <Badge variant={STATUS_VARIANT[status] || 'muted'}>{title(status || 'unknown').replace('_', ' ')}</Badge>;
 
@@ -114,15 +116,18 @@ const TemplatesPage = ({ itemId, basePath = '/templates' }) => {
   if (itemId) {
     if (!data) return <div className="p-4 md:p-8"><Skeleton className="h-96 rounded-xl" /></div>;
     const wrap = (node) => <div className="p-4 md:p-8">{node}</div>;
-    if (itemId === 'new') return wrap(<TemplateEditor onCancel={() => navigate(basePath)} onSaved={async () => { await load(); navigate(basePath); }} />);
+    if (itemId === 'new') return wrap(<TemplateEditor allowedCategories={data.allowed_categories} onCancel={() => navigate(basePath)} onSaved={async () => { await load(); navigate(basePath); }} />);
     const current = (data.templates || []).find((t) => t.template_id === itemId);
     if (!current) return wrap(<Card className="p-6"><Empty heading="Template not found" text="It may have been deleted in Meta. Refresh the list and try again." action={<Button variant="outline" onClick={() => navigate(basePath)}>Back to templates</Button>} /></Card>);
+    if (isLocked(current.category, data.allowed_categories)) return wrap(<Card className="p-6"><Empty icon={FiLock} heading={`${title(current.category)} templates cannot be edited`} text={`${LOCKED_TEXT}. You can still see this template in the list.`} action={<Button variant="outline" onClick={() => navigate(basePath)}>Back to templates</Button>} /></Card>);
     return wrap(
-      <TemplateEditor key={current.template_id} templateId={current.template_id} initial={{ ...EMPTY_FORM, ...toEditorShape(current) }} onCancel={() => navigate(basePath)} onSaved={async () => { await load(); navigate(basePath); }} />,
+      <TemplateEditor key={current.template_id} templateId={current.template_id} allowedCategories={data.allowed_categories} initial={{ ...EMPTY_FORM, ...toEditorShape(current) }} onCancel={() => navigate(basePath)} onSaved={async () => { await load(); navigate(basePath); }} />,
     );
   }
 
   const canManage = Boolean(data?.can_manage);
+  const allowed = data?.allowed_categories;
+  const editTitle = (t) => (isLocked(t.category, allowed) ? LOCKED_TEXT : editable(t, allowed) ? 'Edit' : 'Pending templates cannot be edited');
 
   return (
     <div className="flex flex-col gap-5 p-4 md:p-8">
@@ -193,7 +198,7 @@ const TemplatesPage = ({ itemId, basePath = '/templates' }) => {
                           <TableCell>
                             <div className="flex justify-end gap-1">
                               <Button variant="ghost" size="icon" className="size-8" onClick={() => setPreview(t)} aria-label="Preview" title="Preview"><FiEye /></Button>
-                              {canManage && <Button variant="ghost" size="icon" className="size-8" onClick={() => navigate(`${basePath}/${t.template_id}`)} disabled={!editable(t)} aria-label="Edit" title={editable(t) ? 'Edit' : 'Pending templates cannot be edited'}><FiEdit2 /></Button>}
+                              {canManage && <Button variant="ghost" size="icon" className="size-8" onClick={() => navigate(`${basePath}/${t.template_id}`)} disabled={!editable(t, allowed)} aria-label="Edit" title={editTitle(t)}>{isLocked(t.category, allowed) ? <FiLock /> : <FiEdit2 />}</Button>}
                               {canManage && <Button variant="ghost" size="icon" className="size-8 hover:text-red-600" onClick={() => remove(t)} aria-label="Delete" title="Delete"><FiTrash2 /></Button>}
                             </div>
                           </TableCell>
@@ -217,7 +222,8 @@ const TemplatesPage = ({ itemId, basePath = '/templates' }) => {
           {preview?.rejection && (
             <p className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-[12.5px] text-red-800"><FiAlertTriangle className="mt-0.5 shrink-0" /> Rejected by Meta: {preview.rejection?.message || title(preview.rejected_reason).replace(/_/g, ' ')}{preview.rejection?.fix ? ` ${preview.rejection.fix}` : ''}</p>
           )}
-          {canManage && preview?.rejection && editable(preview) && (
+          {preview && isLocked(preview.category, allowed) && <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[12.5px] text-slate-700"><FiLock className="shrink-0" /> {LOCKED_TEXT}. This template cannot be edited or sent for review.</p>}
+          {canManage && preview?.rejection && editable(preview, allowed) && (
             <Button onClick={() => { const id = preview.template_id; setPreview(null); navigate(`${basePath}/${id}`); }}><FiEdit2 /> Fix and resubmit</Button>
           )}
           {preview && <TemplatePreview template={toEditorShape(preview)} />}

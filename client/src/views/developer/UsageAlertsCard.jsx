@@ -66,7 +66,7 @@ export default function UsageAlertsCard() {
                     <label key={o.key} className="flex items-center gap-2 text-[13px]">
                       <input
                         type="checkbox"
-                        className="size-4 accent-blue-600"
+                        className="size-4 accent-brand-600"
                         checked={draft[o.key]}
                         disabled={saving}
                         onChange={(e) => setDraft((d) => ({ ...d, [o.key]: e.target.checked }))}

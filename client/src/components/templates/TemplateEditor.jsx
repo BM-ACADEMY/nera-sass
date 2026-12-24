@@ -1,11 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import {
-  FiCheck, FiArrowLeft, FiPlus, FiTrash2, FiUploadCloud, FiBell, FiKey, FiExternalLink, FiPhone, FiCopy, FiCornerUpLeft, FiInfo, FiAlertTriangle,
+  FiCheck, FiArrowLeft, FiPlus, FiTrash2, FiUploadCloud, FiBell, FiKey, FiExternalLink, FiPhone, FiCopy, FiCornerUpLeft, FiInfo, FiAlertTriangle, FiLock,
 } from 'react-icons/fi';
 import { HiOutlineMegaphone } from 'react-icons/hi2';
 import axiosClient from './templatesClient';
 import TemplatePreview from './TemplatePreview';
+import { defaultCategory, isLocked, LOCKED_TEXT } from '../../utils/templateCategories.js';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -85,9 +86,9 @@ const Steps = ({ step }) => (
       const current = n === step;
       return (
         <li key={label} className={cn('flex items-center gap-2', i > 0 && 'flex-1')} aria-current={current ? 'step' : undefined}>
-          {i > 0 && <span className={cn('h-px min-w-4 flex-1', done || current ? 'bg-blue-300' : 'bg-slate-200')} />}
-          <span className={cn('flex shrink-0 items-center gap-2 rounded-full py-1 pr-3 pl-1 font-semibold whitespace-nowrap', current ? 'bg-blue-50 text-blue-700' : done ? 'text-slate-700' : 'text-slate-400')}>
-            <span className={cn('flex size-6 items-center justify-center rounded-full border text-[11px]', done ? 'border-green-600 bg-green-600 text-white' : current ? 'border-blue-600 bg-white text-blue-700' : 'border-slate-300 bg-white')}>
+          {i > 0 && <span className={cn('h-px min-w-4 flex-1', done || current ? 'bg-brand-300' : 'bg-slate-200')} />}
+          <span className={cn('flex shrink-0 items-center gap-2 rounded-full py-1 pr-3 pl-1 font-semibold whitespace-nowrap', current ? 'bg-brand-50 text-brand-700' : done ? 'text-slate-700' : 'text-slate-400')}>
+            <span className={cn('flex size-6 items-center justify-center rounded-full border text-[11px]', done ? 'border-green-600 bg-green-600 text-white' : current ? 'border-brand-600 bg-white text-brand-700' : 'border-slate-300 bg-white')}>
               {done ? <FiCheck className="size-3.5" /> : n}
             </span>
             <span className={cn(!current && 'hidden sm:inline')}>{label}</span>
@@ -108,14 +109,30 @@ const Section = ({ title, hint, children, className }) => (
   </Card>
 );
 
+// A category this workspace cannot use: out of the tab order, and a click only
+// shakes the lock once.
+const LockedTab = ({ category, className }) => {
+  const lock = useRef(null);
+  const shake = () => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    lock.current?.animate({ transform: ['rotate(0)', 'rotate(-14deg)', 'rotate(14deg)', 'rotate(-8deg)', 'rotate(0)'] }, { duration: 320, easing: 'ease-in-out' });
+  };
+  return (
+    <button type="button" aria-disabled="true" tabIndex={-1} title={LOCKED_TEXT} aria-describedby="tpl-locked" onClick={shake} className={cn('flex cursor-not-allowed items-center justify-center gap-2 bg-slate-50 px-2 py-2.5 text-[13px] font-semibold text-slate-400', className)}>
+      <span ref={lock} className="inline-flex shrink-0"><FiLock className="size-4" /></span> <span className="truncate">{category.label}</span>
+    </button>
+  );
+};
+
 /**
  * Create (template = null) or edit an admin template. Edit keeps the name and
- * language (Meta does not allow changing them).
+ * language (Meta does not allow changing them). allowedCategories comes from
+ * the server for an API-only workspace; null means every category.
  */
-const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
+const TemplateEditor = ({ initial, templateId, allowedCategories = null, onCancel, onSaved }) => {
   const editing = Boolean(templateId);
   const [step, setStep] = useState(editing ? 2 : 1);
-  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(initial || {}) }));
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, category: defaultCategory(allowedCategories, EMPTY_FORM.category), ...(initial || {}) }));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
@@ -123,6 +140,8 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
   const fileRef = useRef(null);
   const category = CATEGORIES.find((c) => c.key === form.category) || CATEGORIES[0];
   const isAuth = form.category === 'AUTHENTICATION';
+  const locked = (key) => isLocked(key, allowedCategories);
+  const lockedLabels = CATEGORIES.filter((c) => locked(c.key)).map((c) => c.label);
 
   const set = (patch) => { setForm((f) => ({ ...f, ...patch })); setError(null); };
   const setSample = (name, value) => setForm((f) => ({ ...f, samples: { ...f.samples, [name]: value } }));
@@ -239,7 +258,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
           {step === 1 && (
             <Section title="Set up your template" hint="Choose the category that best describes your message template, then the type of message you want to send.">
               <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-border">
-                {CATEGORIES.map((c) => (
+                {CATEGORIES.map((c) => (locked(c.key) ? <LockedTab key={c.key} category={c} className={c.key !== 'MARKETING' && 'border-l border-border'} /> : (
                   <button
                     key={c.key}
                     type="button"
@@ -248,12 +267,13 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
                   >
                     <c.icon className="size-4" /> <span className="truncate">{c.label}</span>
                   </button>
-                ))}
+                )))}
               </div>
+              {lockedLabels.length > 0 && <p id="tpl-locked" className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground"><FiLock className="shrink-0" /> {lockedLabels.join(', ')}: {LOCKED_TEXT}</p>}
               <div className="flex flex-col gap-1">
                 {category.options.map((o) => (
-                  <label key={o.key} className="flex cursor-pointer items-start gap-3 rounded-lg bg-blue-50/70 px-3 py-3">
-                    <span className="mt-0.5 flex size-4 items-center justify-center rounded-full border-2 border-blue-600"><span className="size-2 rounded-full bg-blue-600" /></span>
+                  <label key={o.key} className="flex cursor-pointer items-start gap-3 rounded-lg bg-brand-50/70 px-3 py-3">
+                    <span className="mt-0.5 flex size-4 items-center justify-center rounded-full border-2 border-brand-600"><span className="size-2 rounded-full bg-brand-600" /></span>
                     <span>
                       <span className="block text-sm font-semibold">{o.title}</span>
                       <span className="block text-[12.5px] text-muted-foreground">{o.text}</span>
@@ -273,7 +293,9 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
                 <div className="flex flex-col gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-[13px] text-blue-900 sm:flex-row sm:items-center">
                   <FiInfo className="hidden shrink-0 sm:block" />
                   <span className="flex-1">This message looks like <b>{CATEGORIES.find((c) => c.key === detected.category)?.label}</b>. {detected.reason}</span>
-                  <Button size="sm" className="w-fit shrink-0" onClick={() => set({ category: detected.category })}>Use {CATEGORIES.find((c) => c.key === detected.category)?.label}</Button>
+                  {locked(detected.category)
+                    ? <span className="shrink-0 font-semibold">{LOCKED_TEXT}</span>
+                    : <Button size="sm" className="w-fit shrink-0" onClick={() => set({ category: detected.category })}>Use {CATEGORIES.find((c) => c.key === detected.category)?.label}</Button>}
                 </div>
               )}
               <Section title="Template name and language">
@@ -304,7 +326,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
                     <Label>Category</Label>
                     <Select value={form.category} onValueChange={(v) => set({ category: v })}>
                       <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                      <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.key} value={c.key}>{c.label}</SelectItem>)}</SelectContent>
+                      <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.key} value={c.key} disabled={locked(c.key)} title={locked(c.key) ? LOCKED_TEXT : undefined}>{c.label}{locked(c.key) && <FiLock className="size-3.5" aria-label={LOCKED_TEXT} />}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                 </div>
@@ -313,7 +335,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
               {isAuth ? (
                 <Section title="Code delivery" hint="Authentication templates use Meta's fixed wording; you choose the options.">
                   <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                    <input type="checkbox" className="size-4 accent-blue-600" checked={form.add_security_recommendation} onChange={(e) => set({ add_security_recommendation: e.target.checked })} />
+                    <input type="checkbox" className="size-4 accent-brand-600" checked={form.add_security_recommendation} onChange={(e) => set({ add_security_recommendation: e.target.checked })} />
                     Add security recommendation ("For your security, do not share this code.")
                   </label>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -359,7 +381,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
                         <span className="absolute top-1/2 right-3 -translate-y-1/2"><Counter value={form.header_text} max={60} /></span>
                       </div>
                       {!varsIn(form.header_text).length && (
-                        <button type="button" className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[12.5px] text-blue-700 hover:underline" onClick={() => set({ header_text: `${form.header_text}${form.header_text ? ' ' : ''}${nextVariable()}`.slice(0, 60) })}><FiPlus /> Add variable</button>
+                        <button type="button" className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[12.5px] text-brand-700 hover:underline" onClick={() => set({ header_text: `${form.header_text}${form.header_text ? ' ' : ''}${nextVariable()}`.slice(0, 60) })}><FiPlus /> Add variable</button>
                       )}
                     </div>
                   )}
@@ -396,7 +418,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
                         {[['B', '*', 'font-bold', 'Bold'], ['I', '_', 'italic', 'Italic'], ['S', '~', 'line-through', 'Strikethrough'], ['</>', '```', 'font-mono text-[11px]', 'Monospace']].map(([label, mark, cls, title]) => (
                           <button key={title} type="button" title={title} aria-label={title} onClick={() => insertInBody(mark, mark)} className={cn('flex h-7 min-w-7 cursor-pointer items-center justify-center rounded px-1.5 text-[13px] text-slate-600 hover:bg-muted', cls)}>{label}</button>
                         ))}
-                        <button type="button" onClick={() => insertInBody(nextVariable())} className="ml-1 inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[12.5px] font-medium text-blue-700 hover:bg-blue-50"><FiPlus /> Add variable</button>
+                        <button type="button" onClick={() => insertInBody(nextVariable())} className="ml-1 inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[12.5px] font-medium text-brand-700 hover:bg-brand-50"><FiPlus /> Add variable</button>
                       </div>
                     </div>
                   </div>
@@ -476,7 +498,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
                 {[
                   ['Name', <code key="n" className="text-[13px]">{form.name}</code>],
                   ['Language', LANGUAGES.find(([c]) => c === form.language)?.[1] || form.language],
-                  ['Category', <span key="c" className="inline-flex items-center gap-2"><Badge variant="info">{category.label}</Badge><button type="button" onClick={() => setStep(isAuth ? 1 : 2)} className="cursor-pointer text-[12px] text-blue-700 hover:underline">Change</button></span>],
+                  ['Category', <span key="c" className="inline-flex items-center gap-2"><Badge variant="info">{category.label}</Badge><button type="button" onClick={() => setStep(isAuth ? 1 : 2)} className="cursor-pointer text-[12px] text-brand-700 hover:underline">Change</button></span>],
                   ['Header', isAuth ? 'None' : form.header_format === 'NONE' ? 'None' : form.header_format === 'TEXT' ? 'Text' : `${form.header_format.toLowerCase()} (${form.media_name || 'uploaded'})`],
                   ['Variables', isAuth ? 'Verification code' : variables.length ? variables.map((v) => `{{${v}}}`).join(', ') : 'None'],
                   ['Buttons', isAuth ? 'Copy code' : form.buttons.length ? form.buttons.map((b) => b.text || b.example || b.type).join(', ') : 'None'],
@@ -487,7 +509,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
               {mismatch && (
                 <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900 sm:flex-row sm:items-center">
                   <span className="flex-1">You chose {category.label}, but the message reads like <b>{CATEGORIES.find((c) => c.key === detected.category)?.label}</b>. {detected.reason} Meta may change the category on review.</span>
-                  <Button size="sm" variant="outline" className="w-fit shrink-0 bg-white" onClick={() => set({ category: detected.category })}>Use {CATEGORIES.find((c) => c.key === detected.category)?.label}</Button>
+                  {!locked(detected.category) && <Button size="sm" variant="outline" className="w-fit shrink-0 bg-white" onClick={() => set({ category: detected.category })}>Use {CATEGORIES.find((c) => c.key === detected.category)?.label}</Button>}
                 </div>
               )}
               {form.category === 'MARKETING' && (

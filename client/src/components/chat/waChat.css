@@ -1,0 +1,82 @@
+/* WhatsApp-style chat. The same file is in the customer panel (components/chat)
+   and the admin panel (components/inbox): change both. */
+
+/* Warm beige with our own small drawings. */
+.wa-wallpaper {
+  background-color: #efeae2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='220' viewBox='0 0 240 220' fill='none' stroke='%23cfc4b2' stroke-opacity='.55' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath transform='translate(14 16) rotate(-12 12 12)' d='M3 5h18v12H9l-4 4v-4H3z M8 10h8 M8 13h5'/%3E%3Cpath transform='translate(70 8) rotate(10 12 12)' d='M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z'/%3E%3Cpath transform='translate(126 18) rotate(-8 12 12)' d='M4 8h13v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z M17 10h2a2.5 2.5 0 0 1 0 5h-2 M8 2v3 M12 2v3'/%3E%3Cpath transform='translate(184 10) rotate(14 12 12)' d='M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20z'/%3E%3Cpath transform='translate(40 62) rotate(8 12 12)' d='M3 6h18v13H3z M3 7l9 7 9-7'/%3E%3Cpath transform='translate(98 60) rotate(-14 12 12)' d='M5 19C5 9 11 4 20 4c0 9-5 15-15 15z M5 19l8-8'/%3E%3Cpath transform='translate(154 66) rotate(6 12 12)' d='M7 2h10v20H7z M10.5 19h3'/%3E%3Cpath transform='translate(208 64) rotate(-10 12 12)' d='M12 8a4 4 0 1 0 .01 0z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M19 5l-1.5 1.5 M6.5 17.5L5 19'/%3E%3Cpath transform='translate(10 114) rotate(12 12 12)' d='M9 18V5l11-2v12 M9 18a3 3 0 1 1-.01-1 M20 15a3 3 0 1 1-.01-1'/%3E%3Cpath transform='translate(68 118) rotate(-6 12 12)' d='M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11-1 4.5 4.5 0 0 1 0 9z'/%3E%3Cpath transform='translate(124 116) rotate(10 12 12)' d='M3 8h4l2-3h6l2 3h4v11H3z M12 10a3.5 3.5 0 1 0 .01 0z'/%3E%3Cpath transform='translate(182 120) rotate(-12 12 12)' d='M6 17V10a6 6 0 0 1 12 0v7l2 2H4z M10 21h4'/%3E%3Cpath transform='translate(38 170) rotate(-10 12 12)' d='M4 9h16v12H4z M2 5h20v4H2z M12 5v16 M12 5C8 5 7 1 9.5 1S12 5 12 5s0-4 2.5-4S16 5 12 5'/%3E%3Cpath transform='translate(96 172) rotate(14 12 12)' d='M8 13a5 5 0 1 1 3-1l9 9-2 1-2-2-2 1-1-2'/%3E%3Cpath transform='translate(152 170) rotate(-6 12 12)' d='M2 12C4 6 8 3 12 3s8 3 10 9z M12 12v7a2 2 0 0 0 4 0'/%3E%3Cpath transform='translate(206 174) rotate(8 12 12)' d='M12 21s7-6.5 7-11.5a7 7 0 0 0-14 0C5 14.5 12 21 12 21z M12 7a2.5 2.5 0 1 0 .01 0z'/%3E%3C/svg%3E");
+  background-size: 240px 220px;
+}
+
+.wa-bubble {
+  --wa-bg: #ffffff;
+  position: relative;
+  min-width: 0;
+  padding: 6px 9px 7px;
+  border-radius: 8px;
+  background: var(--wa-bg);
+  box-shadow: 0 1px 1px rgba(11, 20, 26, .13);
+  color: #111b21;
+  font-size: 14.2px;
+  line-height: 19px;
+  text-align: left;
+  transition: background-color .3s ease;
+}
+.wa-bubble[data-side="out"] { --wa-bg: #d9fdd3; }
+.wa-bubble[data-marked="true"] { --wa-bg: #f0f2f5; }
+.wa-bubble[data-side="out"][data-marked="true"] { --wa-bg: #c6f1bd; }
+.wa-bubble[data-highlighted="true"] { outline: 2px solid #fbbf24; }
+
+/* The tail, on the first bubble of a group only. */
+.wa-bubble[data-tail="true"][data-side="in"] { border-top-left-radius: 0; }
+.wa-bubble[data-tail="true"][data-side="out"] { border-top-right-radius: 0; }
+.wa-bubble[data-tail="true"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 12px;
+  background: var(--wa-bg);
+  transition: background-color .3s ease;
+}
+.wa-bubble[data-tail="true"][data-side="in"]::before { right: 100%; clip-path: path("M8 0H1.5C.2 0-.4 1.3.5 2.3L8 12Z"); }
+.wa-bubble[data-tail="true"][data-side="out"]::before { left: 100%; clip-path: path("M0 0H6.5C7.8 0 8.4 1.3 7.5 2.3L0 12Z"); }
+
+/* How wide a message may be. */
+.wa-width { max-width: 65%; min-width: 0; }
+.wa-width[data-template="true"] { max-width: min(380px, 85%); }
+@media (max-width: 640px) {
+  .wa-width, .wa-width[data-template="true"] { max-width: min(380px, 88%); }
+}
+
+.wa-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wa-link { color: #027a5b; text-decoration: underline; word-break: break-all; }
+.wa-code { padding: 0 3px; border-radius: 4px; background: rgba(11, 20, 26, .06); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+.wa-more { display: inline; padding: 0; border: 0; background: none; color: #027a5b; font: inherit; font-weight: 700; cursor: pointer; }
+.wa-more:hover { text-decoration: underline; }
+
+.wa-body::after { content: ""; display: block; clear: both; }
+.wa-meta { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; color: #667781; font-size: 11px; line-height: 15px; white-space: nowrap; user-select: none; }
+.wa-meta-float { float: right; margin: 6px 0 -3px 10px; }
+
+.wa-tpl-header { margin-bottom: 4px; padding-right: 18px; font-size: 15px; font-weight: 700; }
+.wa-tpl-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 4px; color: #667781; font-size: 12.5px; line-height: 16px; }
+.wa-tpl-footer > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.wa-tpl-name { color: #667781; font-size: 10px; line-height: 13px; overflow-wrap: anywhere; }
+
+.wa-buttons { margin: 7px -9px -7px; }
+.wa-button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 40px; padding: 9px 12px; border: 0; border-top: 1px solid rgba(11, 20, 26, .1); background: none; color: #0a8576; font: inherit; font-size: 14px; font-weight: 500; text-align: center; text-decoration: none; }
+a.wa-button, button.wa-button { cursor: pointer; }
+a.wa-button:hover, button.wa-button:hover { background: rgba(11, 20, 26, .03); }
+.wa-button svg { flex-shrink: 0; width: 16px; height: 16px; }
+.wa-button span { min-width: 0; overflow-wrap: anywhere; }
+
+/* While selecting, a click anywhere on the message selects it. */
+.wa-bubble[data-selecting="true"] :is(a, button, audio, video, img) { pointer-events: none; }
+
+.wa-failure { display: flex; align-items: flex-start; gap: 4px; margin-top: 3px; color: #b42318; font-size: 11.5px; line-height: 15px; }
+.wa-failure svg { flex-shrink: 0; width: 13px; height: 13px; margin-top: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-bubble, .wa-bubble::before { transition: none; }
+}

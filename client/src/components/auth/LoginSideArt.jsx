@@ -137,7 +137,7 @@ function LiveChat({ onToast, onTyping, reduced }) {
       {/* Messages: newest at the bottom; each new row grows, so older ones glide up */}
       <div
         key={round}
-        className="relative flex flex-1 flex-col justify-end overflow-hidden px-3 pt-2"
+        className="relative flex flex-1 flex-col justify-start overflow-hidden px-3 pt-2"
         style={{ background: '#efeae2', backgroundImage: 'radial-gradient(rgba(13,27,20,0.05) 1px, transparent 1px)', backgroundSize: '14px 14px' }}
       >
         {SCRIPT.slice(0, shown).map((m, i) => (
@@ -256,7 +256,6 @@ export default function LoginSideArt() {
   const svgRef = useRef(null);
   const [eye, setEye] = useState({ x: 0, y: 0, tilt: 0 });
   const [toast, setToast] = useState(false);
-  const [bookingRevealed, setBookingRevealed] = useState(false);
   const [saved, setSaved] = useState(false);
   const [typing, setTyping] = useState(null);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -290,15 +289,11 @@ export default function LoginSideArt() {
 
   // The calendar card follows the booked card a moment later
   useEffect(() => {
-    if (!bookingRevealed) return undefined;
     const id = setTimeout(() => setSaved(true), reducedMotion ? 0 : 1300);
     return () => clearTimeout(id);
-  }, [bookingRevealed, reducedMotion]);
+  }, [reducedMotion]);
 
-  const onToast = useCallback((visible) => {
-    setToast(visible);
-    if (visible) setBookingRevealed(true);
-  }, []);
+  const onToast = useCallback((visible) => setToast(visible), []);
   const onTyping = useCallback((v) => setTyping(v), []);
 
   return (
@@ -373,15 +368,14 @@ export default function LoginSideArt() {
         </g>
 
         {/* Booked message -> "Lead booked" card -> "Added to Google Calendar" card */}
-        {(bookingRevealed || reducedMotion) && (
           <g className="gn-booking">
             <g className="gn-arr" filter="url(#gn-arrow-shadow)" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-              <path pathLength="1" d="M142 374 C68 374 38 312 38 225" />
-              <g transform="translate(38 225)">
+              <path pathLength="1" d="M142 374 C78 374 24 364 24 317" />
+              <g transform="translate(24 317)">
                 <path d="M-10 12 L0 0 L10 12" />
               </g>
             </g>
-            <g transform="translate(-78 150)">
+            <g transform="translate(-79 256) scale(.8)">
               <g className="gn-booking-card">
                 <rect x="0" y="0" width="200" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
                 <circle cx="32" cy="31" r="15" fill="#22c55e" />
@@ -392,17 +386,15 @@ export default function LoginSideArt() {
               </g>
             </g>
           </g>
-        )}
-
         {(saved || reducedMotion) && (
           <g className="gn-booking">
             <g className="gn-arr" filter="url(#gn-arrow-shadow)" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-              <path pathLength="1" d="M222 225 C252 158 221 93 150 34" />
-              <g transform="translate(150 34) rotate(-50)">
+              <path pathLength="1" d="M222 225 C235 198 235 169 205 155" />
+              <g transform="translate(205 155) rotate(-65)">
                 <path d="M-10 12 L0 0 L10 12" />
               </g>
             </g>
-            <g transform="translate(-86 -41)">
+            <g transform="translate(-16 124) scale(.8)">
               <g className="gn-booking-card">
                 <rect x="0" y="0" width="262" height="62" rx="16" fill="#ffffff" filter="url(#gn-card-shadow)" />
                 {/* Calendar icon */}

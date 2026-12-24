@@ -125,7 +125,7 @@ const WorkflowLogsView = () => {
             tabIndex={0}
             onClick={() => setSelectedWorkflow(selectedWorkflow === w.id ? 'ALL' : w.id)}
             onKeyDown={(e) => e.key === 'Enter' && setSelectedWorkflow(selectedWorkflow === w.id ? 'ALL' : w.id)}
-            className={cn('cursor-pointer gap-2 px-5 py-4', selectedWorkflow === w.id && 'ring-2 ring-blue-500')}
+            className={cn('cursor-pointer gap-2 px-5 py-4', selectedWorkflow === w.id && 'ring-2 ring-brand-500')}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold">{shortName(w.name)}</span>

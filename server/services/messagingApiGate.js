@@ -16,10 +16,24 @@ const MAX_NUMBERS = 20;
 const API_PLAN_CODES = ['starter', 'growth', 'scale'];
 const cleanPlan = (value) => (API_PLAN_CODES.includes(value) ? value : null);
 
-function settingsOf(tenant) {
+// api_plan_until: set when the plan was paid online (Razorpay, 30 days a
+// payment). A plan staff set by hand has none and does not lapse.
+// A lapsed plan is never active again by itself: api_plan is null, and
+// last_api_plan / last_api_plan_until only say what ended and when, so the
+// panel can tell "expired" from "never bought".
+function settingsOf(tenant, now = new Date()) {
   const raw = tenant && tenant.messaging_api;
   const ids = raw && Array.isArray(raw.approved_phone_number_ids) ? raw.approved_phone_number_ids.map(String) : [];
-  return { enabled: Boolean(raw && raw.enabled === true), approved_phone_number_ids: ids, api_plan: cleanPlan(raw && raw.api_plan) };
+  const until = raw && raw.api_plan_until ? new Date(raw.api_plan_until) : null;
+  const lapsed = Boolean(until && !Number.isNaN(until.getTime()) && until <= now);
+  const lastPlan = lapsed ? cleanPlan(raw.api_plan) : null;
+  return {
+    enabled: Boolean(raw && raw.enabled === true),
+    approved_phone_number_ids: ids,
+    api_plan: lapsed ? null : cleanPlan(raw && raw.api_plan),
+    api_plan_until: until && !Number.isNaN(until.getTime()) ? until : null,
+    ...(lastPlan ? { last_api_plan: lastPlan, last_api_plan_until: until } : {}),
+  };
 }
 
 const isEnabled = (tenant) => settingsOf(tenant).enabled;
@@ -59,4 +73,4 @@ function requireMessagingApi(req, res, next) {
   return res.status(403).json({ error: 'The Messaging API is not enabled for this workspace.', code: 'MESSAGING_API_NOT_ENABLED' });
 }
 
-module.exports = { MAX_NUMBERS, settingsOf, isEnabled, senderApproved, assertSenderApproved, sanitizeSettings, requireMessagingApi };
+module.exports = { API_PLAN_CODES, MAX_NUMBERS, settingsOf, isEnabled, senderApproved, assertSenderApproved, sanitizeSettings, requireMessagingApi };

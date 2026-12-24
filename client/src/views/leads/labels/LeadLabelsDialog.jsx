@@ -101,7 +101,7 @@ export function LeadLabelsDialog({ open, onOpenChange, lead, canManage, onSaved 
           ) : shown.map((label) => {
             const on = chosen.includes(label.id);
             return (
-              <label key={label.id} className={cn('flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted', on && 'bg-blue-50/60')}>
+              <label key={label.id} className={cn('flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted', on && 'bg-brand-50/60')}>
                 <input type="checkbox" className="size-4 cursor-pointer accent-primary" checked={on} onChange={() => setChosen((current) => toggleLabelId(current, label.id))} disabled={saving} />
                 <LabelChip label={label} />
               </label>

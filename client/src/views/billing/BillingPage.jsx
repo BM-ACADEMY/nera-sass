@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
-  FiCreditCard, FiPackage, FiZap, FiUsers, FiSmartphone, FiFileText, FiExternalLink, FiPlus, FiRefreshCw, FiAlertTriangle, FiCheck, FiInfo,
+  FiCreditCard, FiPackage, FiZap, FiUsers, FiSmartphone, FiPlus, FiRefreshCw, FiAlertTriangle, FiCheck, FiInfo,
 } from 'react-icons/fi';
-import { C } from '../../constants/theme.js';
 import { api } from '../../services/api.js';
 import {
   formatInr, formatRupees, canManageBilling, allowanceBar, aiStatusLine, planAction, validTopup, ledgerLabel,
@@ -12,48 +11,16 @@ import {
 import { Callout, FormRow } from '../settings/SettingsKit.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import { useBillingChanged } from '../../hooks/useBillingChanged.js';
+import { InvoiceDetails, InvoicesCard } from './InvoiceCards.jsx';
+import { payOrder } from './razorpayCheckout.js';
 
-const CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
 const when = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-
-// Loads Razorpay Checkout once. Only the public key id ever reaches the browser.
-function loadCheckout() {
-  if (window.Razorpay) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src="${CHECKOUT_SRC}"]`);
-    if (existing) { existing.addEventListener('load', resolve); existing.addEventListener('error', reject); return; }
-    const script = document.createElement('script');
-    script.src = CHECKOUT_SRC;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error('Could not open the payment window. Check your connection and try again.'));
-    document.body.appendChild(script);
-  });
-}
-
-// Opens Checkout for an order the server created; resolves with Razorpay's result.
-function pay({ checkout, me }) {
-  return new Promise((resolve, reject) => {
-    const razorpay = new window.Razorpay({
-      key: checkout.key_id,
-      amount: checkout.amount,
-      currency: checkout.currency,
-      name: 'Getnera',
-      description: checkout.name,
-      order_id: checkout.order_id,
-      prefill: { name: me?.name || '', email: me?.email || '' },
-      theme: { color: C.accent },
-      handler: resolve,
-      modal: { ondismiss: () => reject(new Error('Payment cancelled')) },
-    });
-    razorpay.on('payment.failed', (event) => reject(new Error(event?.error?.description || 'The payment did not go through. No money was taken.')));
-    razorpay.open();
-  });
-}
 
 const BAR_COLORS = { error: 'bg-red-500', warn: 'bg-amber-500', ok: 'bg-green-600' };
 const Bar = ({ percent, tone }) => (
@@ -73,21 +40,6 @@ const UsageRow = ({ icon: Icon, label, value, hint }) => (
   </div>
 );
 
-// Opens the printable invoice page. The window opens first (so the browser
-// does not block it), then shows the page fetched with the login token.
-async function openInvoice(id) {
-  const win = window.open('', '_blank');
-  try {
-    const res = await fetch(`${api.baseUrl}/api/billing/invoices/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${api.token}` } });
-    if (!res.ok) throw new Error('not ok');
-    const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/html' }));
-    if (win) win.location.href = url; else window.location.href = url;
-  } catch {
-    win?.close();
-    toast.error('Could not open the invoice. Please try again.');
-  }
-}
-
 // Billing (UI only): GET /api/billing/{summary,plans,wallet/ledger,invoices,
 // invoice-details}. Orders are created and verified on the server; the wallet
 // is credited only by Razorpay's webhook, so a top-up can take a moment to show.
@@ -103,6 +55,7 @@ export default function BillingPage() {
   const [topup, setTopup] = useState('500');
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((key) => key + 1), []);
+  useBillingChanged(load);
 
   useEffect(() => {
     let active = true;
@@ -141,14 +94,7 @@ export default function BillingPage() {
     if (!open) return;
     setBusy(label);
     try {
-      await loadCheckout();
-      const { checkout: info } = await api.createBillingOrder(order);
-      const result = await pay({ checkout: info, me });
-      const verified = await api.verifyBillingPayment({
-        razorpay_order_id: result.razorpay_order_id,
-        razorpay_payment_id: result.razorpay_payment_id,
-        razorpay_signature: result.razorpay_signature,
-      });
+      const verified = await payOrder(order, me);
       toast.success(verified.message || 'Payment confirmed', { duration: 7000 });
       load();
       if (verified.wallet_credit_pending) setTimeout(load, 8000);
@@ -301,7 +247,7 @@ export default function BillingPage() {
           {plans.map((plan) => {
             const currentPlan = active && sub.plan_code === plan.code;
             return (
-              <div key={plan.code} className={cn('flex flex-col gap-2 rounded-xl border p-4', currentPlan ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500' : 'border-border')}>
+              <div key={plan.code} className={cn('flex flex-col gap-2 rounded-xl border p-4', currentPlan ? 'border-brand-500 bg-brand-50/50 ring-1 ring-brand-500' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-extrabold">{plan.name}</span>
                   {currentPlan && <Badge variant="info">{trial ? 'On free trial' : 'Current plan'}</Badge>}
@@ -327,35 +273,7 @@ export default function BillingPage() {
       </Card>
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        {/* Invoices */}
-        <Card className="gap-3">
-          <CardHeader className="block">
-            <CardTitle>Invoices</CardTitle>
-            <CardDescription className="mt-1">GST tax invoices for plan payments. Open one to print or save it as a PDF.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {invoices === null ? (
-              <p className="text-sm text-muted-foreground">Invoices could not be loaded right now.</p>
-            ) : invoices.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No invoices yet. One is issued for every plan payment.</p>
-            ) : (
-              <div className="divide-y divide-border">
-                {invoices.map((inv) => (
-                  <div key={inv.id} className="flex items-center gap-3 py-2.5">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><FiFileText className="size-4" /></span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{inv.invoice_number}</div>
-                      <div className="truncate text-xs text-muted-foreground">{new Date(inv.issued_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}{inv.description ? ` · ${inv.description}` : ''}</div>
-                    </div>
-                    <span className="text-sm font-bold tabular-nums">{formatInr(inv.total_paise)}</span>
-                    <Button size="sm" variant="ghost" onClick={() => openInvoice(inv.id)}><FiExternalLink /> Open</Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
+        <InvoicesCard invoices={invoices} />
         <InvoiceDetails key={JSON.stringify(details)} details={details} manage={manage} onSaved={load} />
       </div>
 
@@ -390,56 +308,5 @@ export default function BillingPage() {
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-// The business details printed on invoices (GET/PUT /api/billing/invoice-details).
-// Remounted (key) after each load so it shows what the server sent.
-function InvoiceDetails({ details, manage, onSaved }) {
-  const saved = details?.profile || {};
-  const start = { legal_name: saved.legal_name || details?.workspace_name || '', gstin: saved.gstin || '', address: saved.address || '', state_code: saved.state_code || '' };
-  const [values, setValues] = useState(start);
-  const [saving, setSaving] = useState(false);
-
-  const save = async (event) => {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      await api.put('/billing/invoice-details', values);
-      toast.success('Invoice details saved. They apply to new invoices.');
-      onSaved?.();
-    } catch (err) {
-      toast.error(err.message || 'Could not save the invoice details. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const field = (key, label, props = {}) => (
-    <FormRow label={label} htmlFor={`inv-${key}`}>
-      <Input id={`inv-${key}`} value={values[key]} readOnly={!manage} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} {...props} />
-    </FormRow>
-  );
-
-  return (
-    <Card className="gap-3">
-      <CardHeader className="block">
-        <CardTitle>Invoice details</CardTitle>
-        <CardDescription className="mt-1">The business name and GSTIN printed on your invoices.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!details ? (
-          <p className="text-sm text-muted-foreground">Invoice details could not be loaded right now.</p>
-        ) : (
-          <form onSubmit={save} className="flex flex-col gap-3.5">
-            {field('legal_name', 'Business name', { maxLength: 120 })}
-            {field('gstin', 'GSTIN (optional)', { maxLength: 15, placeholder: '34ABGCA7083D1ZS' })}
-            {field('address', 'Address', { maxLength: 300 })}
-            {field('state_code', 'GST state code', { maxLength: 2, inputMode: 'numeric', placeholder: '34' })}
-            {manage && <div className="flex justify-end"><Button type="submit" disabled={saving}>{saving && <Spinner />} Save details</Button></div>}
-          </form>
-        )}
-      </CardContent>
-    </Card>
   );
 }
