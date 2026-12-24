@@ -5,7 +5,7 @@
  * runAsTenant(tenantId) for the one tenant being managed.
  */
 const express = require('express');
-const { Tenants, Users, Clients, Invitations, AuditEvents, WorkflowLogs, AiDecisions, Leads, Conversations, Messages, Campaigns, MetaWhatsappPhoneNumbers } = require('../models');
+const { BillingOrders, Tenants, Users, Clients, Invitations, AuditEvents, WorkflowLogs, AiDecisions, Leads, Conversations, Messages, Campaigns, MetaWhatsappPhoneNumbers } = require('../models');
 const { runAsSystem, runAsTenant } = require('../services/tenantContext');
 const { can, describeUser } = require('../services/permissions');
 const { computeLifecycle } = require('../services/lifecycle');
@@ -13,7 +13,14 @@ const { seatUsage } = require('../services/entitlements');
 const { sanitizeClient } = require('../services/clientSecrets');
 const { escapeRegex } = require('../db/mongo');
 const provisioning = require('../services/provisioning');
+const messagingApiGate = require('../services/messagingApiGate');
+const workspaceType = require('../services/workspaceType');
+const { confirmPassword } = require('../services/stepUp');
+const messagingApiRules = require('../services/messagingApiRules');
+const messagingApiUsage = require('../services/messagingApiUsage');
+const billingSubscriptions = require('../services/billing/subscriptions');
 const alerts = require('../services/alerts');
+const otpLimits = require('../services/otpLimits');
 const invitations = require('../services/invitations');
 const userAdmin = require('../services/userAdmin');
 const teamMembers = require('../services/teamMembers');
@@ -27,7 +34,9 @@ const createMetaInventoryRouter = require('./adminMetaInventory');
 const { logScope } = require('../services/workflowLog');
 const n8nApi = require('../services/n8nApi');
 const billing = require('../services/billing');
+const launchOffers = require('../services/launchOffers');
 const workspaceWelcome = require('../services/workspaceWelcome');
+const assistant = require('../services/assistant');
 
 function fail(res, error) {
   if (error.status && error.status < 500) return res.status(error.status).json({ error: error.message, details: error.details, code: error.code });
@@ -78,10 +87,13 @@ async function tenantSummary(tenant) {
 function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   const router = express.Router();
 
-  router.get('/me', (req, res) => res.json({ user: req.user, permissions: Object.fromEntries(
-    ['platform.tenants.view', 'platform.tenants.manage', 'platform.tenants.export', 'platform.tenants.delete', 'platform.tenants.create', 'platform.users.manage', 'platform.staff.manage', 'platform.audit.view', 'platform.meta', 'platform.meta.admin', 'platform.inbox', 'platform.billing.view', 'platform.billing.manage']
+  router.get('/me', (req, res) => res.json({ user: req.user, assistant_enabled: assistant.enabled() && can(req.identity, 'platform.tenants.view'), permissions: Object.fromEntries(
+    ['platform.tenants.view', 'platform.tenants.manage', 'platform.tenants.export', 'platform.tenants.delete', 'platform.tenants.create', 'platform.users.manage', 'platform.staff.manage', 'platform.audit.view', 'platform.meta', 'platform.meta.admin', 'platform.inbox', 'platform.campaigns', 'platform.billing.view', 'platform.billing.manage', 'platform.openrouter.view', 'platform.support']
       .map((p) => [p, can(req.identity, p)]),
   ) }));
+
+  // Getnera AI, the assistant in the admin panel.
+  router.post('/assistant/ask', permit('platform.tenants.view'), assistant.handler('admin'));
 
   // Platform Meta WhatsApp inventory (founder/ops; registration and cache
   // clearing founder only). Never writes a brand's number or credentials.
@@ -90,9 +102,34 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   require('./adminWhatsappProfile')(router, { permit, fail, metaGraphVersion: metaInventory?.metaGraphVersion });
   // The platform's own WhatsApp inbox (admin panel WhatsApp Chat).
   require('./adminInbox')(router, { permit, fail });
+  // Customer support tickets.
+  require('./adminSupport')(router, { permit, fail });
+  require('./adminCampaigns')(router, { permit, fail });
   require('./adminTemplates')(router, { permit, fail, metaGraphVersion: metaInventory?.metaGraphVersion });
 
   // ── Tenants ───────────────────────────────────────────────
+  // Waitlist sign-ups from getnera.in (#515), newest first.
+  router.get('/waitlist', permit('platform.tenants.view'), async (req, res) => {
+    try {
+      const { WaitlistSignups } = require('../models');
+      const rows = await WaitlistSignups.find({}, { _id: 0 }).sort({ created_at: -1 }).limit(500).lean();
+      res.json({ signups: rows, total: await WaitlistSignups.countDocuments({}), offers: await launchOffers.summary() });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  router.post('/waitlist/:id/whatsapp-prepaid', permit('platform.billing.manage'), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1 || req.body?.confirmed !== true) return res.status(400).json({ error: 'Confirm the six-month prepayment first.' });
+    try {
+      const row = await require('../models').WaitlistSignups.findOne({ id, opt_in: true }).lean();
+      if (!row) return res.status(404).json({ error: 'Waitlist entry not found.' });
+      if (!await launchOffers.record(row, req.user.id)) return res.status(409).json({ error: 'This business is already counted or all 50 places are taken.' });
+      res.status(201).json({ ok: true });
+    } catch (error) { return fail(res, error); }
+  });
+
   router.get('/tenants', permit('platform.tenants.view'), async (req, res) => {
     try {
       const filter = { status: { $ne: 'deleted' } };
@@ -300,6 +337,182 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       if (!tenant) return res.status(409).json({ error: 'Tenant is not suspended' });
       await audit.record(audit.EVENTS.TENANT_REINSTATED, { tenantId: tenant.id, req, targetType: 'tenant', targetId: tenant.id });
       return res.json({ tenant });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // ── Messaging API switch ──────────────────────────────────
+  // Off by default. Founder only. Each workspace also needs its sending numbers
+  // listed; a number not on the list can never send through the API.
+  // What staff see on the workspace page: the switch as stored, plus this
+  // India-time month's usage against the API plan and the included OTPs.
+  // The workspace's connected WhatsApp numbers (its brands with a phone
+  // number id): offered as the sending numbers, and used when the switch is
+  // turned on with none listed.
+  const connectedNumbers = (tenantId) => runAsTenant(tenantId, async () => {
+    const rows = await Clients.find({ phone_number_id: { $nin: [null, ''] } }, { _id: 0, phone_number_id: 1, whatsapp_number: 1, name: 1 }).lean();
+    return rows.map((r) => ({ phone_number_id: String(r.phone_number_id), whatsapp_number: r.whatsapp_number || null, name: r.name || null }));
+  });
+
+  // Where the stored API plan came from: 'paid' (the latest payment for it is
+  // newer than any staff grant), 'granted' (staff, with an end date), 'staff'
+  // (picked in the settings, no end date) or null for no plan.
+  const apiPlanSource = async (tenant) => {
+    const raw = tenant.messaging_api || {};
+    if (!raw.api_plan) return null;
+    if (!raw.api_plan_until) return 'staff';
+    const order = await runAsTenant(tenant.id, () => BillingOrders.findOne({ purpose: 'api_plan', status: 'fulfilled' }, { _id: 0, plan_code: 1, fulfilled_at: 1 }).sort({ fulfilled_at: -1, id: -1 }).lean());
+    const paid = order && order.plan_code === raw.api_plan
+      && (!raw.api_plan_granted_at || new Date(order.fulfilled_at) > new Date(raw.api_plan_granted_at));
+    return paid ? 'paid' : 'granted';
+  };
+
+  router.get('/tenants/:id/messaging-api', permit('platform.messaging_api.manage'), async (req, res) => {
+    try {
+      const tenant = await loadTenant(tenantIdParam(req));
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+      const usage = await runAsTenant(tenant.id, async () => {
+        const { month, row } = await messagingApiUsage.current();
+        const live = await billingSubscriptions.active(tenant.id).catch(() => null);
+        return messagingApiRules.usageSummary({ row, month, apiPlanCode: messagingApiGate.settingsOf(tenant).api_plan, basePlanCode: live?.plan?.code || null });
+      });
+      const raw = tenant.messaging_api || {};
+      const changer = raw.changed_by != null
+        ? await runAsSystem(() => Users.findOne({ id: raw.changed_by }, { _id: 0, id: 1, name: 1, email: 1 }).lean(), 'admin')
+        : null;
+      return res.json({
+        messaging_api: { ...messagingApiGate.settingsOf(tenant), changed_at: raw.changed_at || null, changed_by: raw.changed_by ?? null, changed_by_name: changer?.name || changer?.email || null },
+        api_plan_source: await apiPlanSource(tenant),
+        usage,
+        api_plans: Object.values(messagingApiRules.API_PLANS),
+        connected_numbers: await connectedNumbers(tenant.id),
+      });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  router.put('/tenants/:id/messaging-api', permit('platform.messaging_api.manage'), async (req, res) => {
+    try {
+      const settings = messagingApiGate.sanitizeSettings(req.body);
+      if (!settings) return res.status(400).json({ error: 'Send { enabled, approved_phone_number_ids }' });
+      if (settings.enabled && settings.approved_phone_number_ids.length === 0) {
+        // None listed: use the workspace's connected WhatsApp number(s).
+        const exists = await Tenants.exists({ id: tenantIdParam(req), status: 'active' });
+        const connected = exists ? await connectedNumbers(tenantIdParam(req)) : [];
+        settings.approved_phone_number_ids = [...new Set(connected.map((n) => n.phone_number_id))].slice(0, messagingApiGate.MAX_NUMBERS);
+        if (settings.approved_phone_number_ids.length === 0) {
+          return res.status(400).json({ error: 'Connect a WhatsApp number to this workspace, or list an approved sending number, before turning the Messaging API on' });
+        }
+      }
+      // A running plan with an end date (paid or granted) keeps it while staff
+      // leave the same plan in place; choosing another plan, or one that has
+      // ended, makes it a staff plan with no end date.
+      const before = await Tenants.findOne({ id: tenantIdParam(req) }, { _id: 0, messaging_api: 1 }).lean();
+      const paidUntil = before?.messaging_api?.api_plan_until || null;
+      const keepUntil = paidUntil && new Date(paidUntil) > new Date() && settings.api_plan && settings.api_plan === before.messaging_api.api_plan;
+      const tenant = await Tenants.findOneAndUpdate(
+        { id: tenantIdParam(req), status: 'active' },
+        { $set: { messaging_api: { ...settings, ...(keepUntil ? { api_plan_until: paidUntil, api_plan_granted_at: before.messaging_api.api_plan_granted_at || null } : {}), changed_at: new Date(), changed_by: req.user.id }, updated_at: new Date() } },
+        { new: true, projection: { _id: 0 } },
+      ).lean();
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found or not active' });
+      await audit.record(audit.EVENTS.MESSAGING_API_SETTINGS_CHANGED, { tenantId: tenant.id, req, targetType: 'tenant', targetId: tenant.id, meta: { enabled: settings.enabled, numbers: settings.approved_phone_number_ids.length } });
+      return res.json({ messaging_api: tenant.messaging_api });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // Shared checks of the two API plan actions: whole days and a written note.
+  const readPlanAction = (body) => {
+    const days = Number(body?.days);
+    if (!Number.isInteger(days) || days < 1 || days > 366) return { error: 'days must be a whole number from 1 to 366' };
+    const note = String(body?.note || '').trim();
+    if (note.length < 3 || note.length > 300) return { error: 'A note of 3 to 300 characters is required' };
+    return { days, note };
+  };
+  const planAnswer = async (tenant) => {
+    const { api_plan, api_plan_until } = messagingApiGate.settingsOf(tenant);
+    return { api_plan, api_plan_until, api_plan_source: await apiPlanSource(tenant) };
+  };
+
+  // Gives an API plan for a number of days from now. No payment, no invoice.
+  // Replaces whatever plan and end date were there.
+  router.post('/tenants/:id/messaging-api/plan/grant', permit('platform.messaging_api.manage'), async (req, res) => {
+    try {
+      const planCode = req.body?.plan_code;
+      if (!messagingApiGate.API_PLAN_CODES.includes(planCode)) return res.status(400).json({ error: 'Unknown API plan' });
+      const { days, note, error } = readPlanAction(req.body);
+      if (error) return res.status(400).json({ error });
+      const before = await loadTenant(tenantIdParam(req));
+      if (!before || before.status !== 'active') return res.status(404).json({ error: 'Tenant not found or not active' });
+      const now = new Date();
+      const until = new Date(now.getTime() + days * billingSubscriptions.DAY_MS);
+      const tenant = await Tenants.findOneAndUpdate(
+        { id: before.id, status: 'active', 'messaging_api.enabled': true },
+        { $set: { 'messaging_api.api_plan': planCode, 'messaging_api.api_plan_until': until, 'messaging_api.api_plan_granted_at': now, 'messaging_api.changed_at': now, 'messaging_api.changed_by': req.user.id, updated_at: now } },
+        { new: true, projection: { _id: 0 } },
+      ).lean();
+      if (!tenant) return res.status(409).json({ error: 'Switch the Messaging API on for this workspace first', code: 'MESSAGING_API_NOT_ENABLED' });
+      await audit.record(audit.EVENTS.MESSAGING_API_PLAN_GRANTED, { tenantId: tenant.id, req, targetType: 'messaging_api_plan', targetId: tenant.id, meta: { api_plan: planCode, days, note, until, previous_plan: before.messaging_api?.api_plan || null, previous_until: before.messaging_api?.api_plan_until || null } });
+      return res.json(await planAnswer(tenant));
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // Adds days to an API plan that has an end date: to what is left, or from
+  // now when it has already ended.
+  router.post('/tenants/:id/messaging-api/plan/extend', permit('platform.messaging_api.manage'), async (req, res) => {
+    try {
+      const { days, note, error } = readPlanAction(req.body);
+      if (error) return res.status(400).json({ error });
+      const before = await loadTenant(tenantIdParam(req));
+      if (!before || before.status !== 'active') return res.status(404).json({ error: 'Tenant not found or not active' });
+      const raw = before.messaging_api || {};
+      if (!raw.api_plan) return res.status(409).json({ error: 'This workspace has no API plan to extend', code: 'NO_API_PLAN' });
+      if (!raw.api_plan_until) return res.status(409).json({ error: 'This API plan has no end date, so there is nothing to extend', code: 'API_PLAN_NO_END_DATE' });
+      const now = new Date();
+      const until = new Date(Math.max(now.getTime(), new Date(raw.api_plan_until).getTime()) + days * billingSubscriptions.DAY_MS);
+      // Only if the plan is still as read above, so a payment or a second
+      // click landing in between is never overwritten.
+      const tenant = await Tenants.findOneAndUpdate(
+        { id: before.id, status: 'active', 'messaging_api.api_plan': raw.api_plan, 'messaging_api.api_plan_until': raw.api_plan_until },
+        { $set: { 'messaging_api.api_plan_until': until, 'messaging_api.changed_at': now, 'messaging_api.changed_by': req.user.id, updated_at: now } },
+        { new: true, projection: { _id: 0 } },
+      ).lean();
+      if (!tenant) return res.status(409).json({ error: 'The API plan changed just now. Reload and try again.', code: 'API_PLAN_CHANGED' });
+      await audit.record(audit.EVENTS.MESSAGING_API_PLAN_EXTENDED, { tenantId: tenant.id, req, targetType: 'messaging_api_plan', targetId: tenant.id, meta: { api_plan: raw.api_plan, days, note, previous_until: raw.api_plan_until, until } });
+      return res.json(await planAnswer(tenant));
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // ── Workspace type ────────────────────────────────────────
+  // 'full' or 'api_only' (Messaging API customers). Same permission as the
+  // Messaging API switch.
+  router.put('/tenants/:id/workspace-type', permit('platform.messaging_api.manage'), async (req, res) => {
+    try {
+      const type = workspaceType.cleanType(req.body && req.body.workspace_type);
+      if (!type) return res.status(400).json({ error: "Send { workspace_type: 'full' | 'api_only' }" });
+      // Changing the type hides or brings back whole parts of a customer's
+      // app, so the staff member confirms with their own password (counted
+      // toward their sign-in lockout).
+      const staffUser = await runAsSystem(() => Users.findOne({ id: req.user.id }, { _id: 0 }).lean());
+      const refused = staffUser ? await confirmPassword(staffUser, req.body || {}, req) : { status: 403, body: { error: 'Enter your password to continue.', code: 'PASSWORD_REQUIRED' } };
+      if (refused) return res.status(refused.status).json(refused.body);
+      const before = await Tenants.findOne({ id: tenantIdParam(req), status: 'active' }, { _id: 0, id: 1, workspace_type: 1 }).lean();
+      if (!before) return res.status(404).json({ error: 'Tenant not found or not active' });
+      const tenant = await Tenants.findOneAndUpdate(
+        { id: before.id },
+        { $set: { workspace_type: type, updated_at: new Date() } },
+        { new: true, projection: { _id: 0, id: 1, workspace_type: 1 } },
+      ).lean();
+      await audit.record(audit.EVENTS.WORKSPACE_TYPE_CHANGED, { tenantId: tenant.id, req, targetType: 'tenant', targetId: tenant.id, summary: `Workspace type set to ${type}`, meta: { from: workspaceType.typeOf(before), to: type } });
+      return res.json({ workspace_type: workspaceType.typeOf(tenant) });
     } catch (error) {
       return fail(res, error);
     }
@@ -806,6 +1019,17 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   });
 
   // ── Founder Reports ───────────────────────────────────────
+  router.get('/usages/openrouter', permit('platform.openrouter.view'), async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const days = Number(req.query.days ?? 30);
+    if (![1, 7, 30, 90].includes(days)) return res.status(400).json({ error: 'Invalid reporting period' });
+    try {
+      return res.json(await require('../services/openRouterUsage').snapshot(days));
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
   router.get('/reports/founder-dashboard', permit('platform.tenants.view'), async (req, res) => {
     try {
       const [totalWorkspaces, totalUsers, totalLeads, wf06Logs] = await Promise.all([
@@ -843,6 +1067,26 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
     }
   });
 
+  // ── OTP limits (#651): staff change them here, no release needed ──────
+  router.get('/otp-limits', permit('platform.staff.manage'), async (req, res) => {
+    try {
+      return res.json({ limits: await otpLimits.describeSettings() });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  router.put('/otp-limits', permit('platform.staff.manage'), async (req, res) => {
+    try {
+      await otpLimits.updateSettings(req.body, { by: req.user.id });
+      await audit.record(audit.EVENTS.OTP_LIMITS_CHANGED, { req, targetType: 'otp_limits', summary: `OTP limits changed: ${Object.keys(req.body).join(', ')}`, meta: { changes: req.body } });
+      return res.json({ limits: await otpLimits.describeSettings() });
+    } catch (error) {
+      if (error instanceof otpLimits.OtpLimitError) return res.status(error.status).json({ error: error.message, code: error.code });
+      return fail(res, error);
+    }
+  });
+
   // ── Billing: price list and per-workspace plan / wallet ───────────────
   router.get('/billing/plans', permit('platform.billing.view'), async (req, res) => {
     try {
@@ -865,6 +1109,26 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
     }
   });
 
+  // Razorpay payments of every workspace, filtered and paged. Read only.
+  router.get('/billing/payments', permit('platform.billing.view'), async (req, res) => {
+    try {
+      return res.json(await billing.paymentsList.listPayments(req.query));
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // One invoice of any workspace as a printable page (open it, Save as PDF).
+  router.get('/billing/invoices/:invoiceId', permit('platform.billing.view'), async (req, res) => {
+    try {
+      if (!/^\d{1,15}$/.test(req.params.invoiceId)) return res.status(404).json({ error: 'Invoice not found' });
+      const invoice = await billing.invoices.getInvoiceForStaff(req.params.invoiceId);
+      return res.set(billing.invoices.PAGE_HEADERS).send(billing.invoices.renderHtml(invoice));
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
   router.get('/tenants/:id/billing', permit('platform.billing.view'), async (req, res) => {
     try {
       const tenant = await loadTenant(tenantIdParam(req));
@@ -874,7 +1138,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
           billing.subscriptions.current(),
           billing.wallet.balancePaise(),
           billing.wallet.ledger({ limit: 50 }),
-          billing.orders.listOrders(20),
+          billing.orders.listOrdersForStaff(req.query.orders_limit),
           billing.alerts.recent(20),
           billing.aiAllowance.check(tenant),
         ]);
@@ -887,7 +1151,20 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
           ai: { allowed: gate.allowed, reason: gate.reason, allowance: gate.allowance, used: gate.used, left: gate.left, source: gate.source },
         };
       });
-      return res.json({ tenant_id: tenant.id, ...data });
+      return res.json({ tenant_id: tenant.id, trial_used_at: tenant.trial_used_at || null, ...data });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // One invoice of this workspace as a printable page (open it, Save as PDF).
+  router.get('/tenants/:id/billing/invoices/:invoiceId', permit('platform.billing.view'), async (req, res) => {
+    try {
+      const tenant = await loadTenant(tenantIdParam(req));
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+      if (!/^\d{1,15}$/.test(req.params.invoiceId)) return res.status(404).json({ error: 'Invoice not found' });
+      const invoice = await runAsTenant(tenant.id, () => billing.invoices.getInvoice(req.params.invoiceId));
+      return res.set(billing.invoices.PAGE_HEADERS).send(billing.invoices.renderHtml(invoice));
     } catch (error) {
       return fail(res, error);
     }
@@ -928,6 +1205,33 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       const { subscription, renewal } = await runAsTenant(tenant.id, () => billing.subscriptions.activate({ plan, source: `staff:${req.user.id}` }));
       await audit.record(audit.EVENTS.SUBSCRIPTION_GRANTED, { tenantId: tenant.id, req, targetType: 'subscription', targetId: subscription.id, meta: { plan_code: plan.code, note, renewal } });
       return res.json({ subscription: billing.subscriptions.publicSubscription(subscription) });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // Starts the one free trial (#526): the Complete plan for 7 days, AI replies capped
+  // for the trial, no payment. Once per workspace (tenants.trial_used_at), never over a live paid plan.
+  router.post('/tenants/:id/billing/trial', permit('platform.billing.manage'), async (req, res) => {
+    try {
+      const tenant = await loadTenant(tenantIdParam(req));
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+      const note = String(req.body?.note || '').trim();
+      if (note.length < 3 || note.length > 300) return res.status(400).json({ error: 'A note of 3 to 300 characters is required' });
+      if (tenant.trial_used_at) return res.status(409).json({ error: 'This workspace has already had its free trial', code: 'TRIAL_ALREADY_USED' });
+      const now = new Date();
+      const existing = await runAsTenant(tenant.id, () => billing.subscriptions.current());
+      if (billing.subscriptions.isLive(existing, now) && !existing.trial) {
+        return res.status(409).json({ error: 'This workspace already has a paid plan running', code: 'PLAN_ALREADY_ACTIVE' });
+      }
+      const plan = await billing.plans.planByCode(billing.subscriptions.TRIAL_PLAN_CODE);
+      if (!plan) return res.status(500).json({ error: 'The trial plan is missing' });
+      // Claim the marker first, so two clicks cannot start two trials.
+      const claimed = await runAsSystem(() => Tenants.updateOne({ id: tenant.id, trial_used_at: null }, { $set: { trial_used_at: now } }), 'admin:trial');
+      if (!claimed.modifiedCount) return res.status(409).json({ error: 'This workspace has already had its free trial', code: 'TRIAL_ALREADY_USED' });
+      const subscription = await runAsTenant(tenant.id, () => billing.subscriptions.startTrial({ plan, now, source: `staff:${req.user.id}:trial` }));
+      await audit.record(audit.EVENTS.SUBSCRIPTION_TRIAL_STARTED, { tenantId: tenant.id, req, targetType: 'subscription', targetId: subscription.id, meta: { plan_code: plan.code, note, days: billing.subscriptions.TRIAL_DAYS, ai_reply_cap: subscription.ai_reply_cap, period_end: subscription.current_period_end } });
+      return res.json({ subscription: billing.subscriptions.publicSubscription(subscription, now), trial_used_at: now });
     } catch (error) {
       return fail(res, error);
     }

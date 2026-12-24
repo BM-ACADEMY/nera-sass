@@ -718,6 +718,80 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     assert.strictEqual(new Date(sub.current_period_end).getTime(), end, 'the paid period did not move');
   });
 
+  await t.test('AP1. A Messaging API plan is paid with Razorpay: refused while the API is off, 18% GST, 30 days, renewal adds days, invoiced, lapses', async () => {
+    const { owner, agent } = await workspace(51);
+    const usage = () => request(app).get('/api/api-keys/usage').set(bearer(owner));
+
+    const off = await request(app).post('/api/billing/orders').set(bearer(owner)).send({ purpose: 'api_plan', plan_code: 'growth' });
+    assert.strictEqual(off.status, 409);
+    assert.strictEqual(off.body.code, 'MESSAGING_API_NOT_ENABLED');
+    assert.strictEqual(gatewayCalls.length, 0);
+
+    await sys(() => Tenants.updateOne({ id: 51 }, { $set: { messaging_api: { enabled: true, approved_phone_number_ids: ['111111111111111'], api_plan: null } } }));
+    assert.strictEqual((await request(app).post('/api/billing/orders').set(bearer(owner)).send({ purpose: 'api_plan', plan_code: 'huge' })).status, 400);
+    assert.strictEqual((await request(app).post('/api/billing/orders').set(bearer(agent)).send({ purpose: 'api_plan', plan_code: 'growth' })).status, 403);
+    const before = await usage();
+    assert.strictEqual(before.body.payments.can_pay, true);
+    assert.strictEqual(before.body.plan, null);
+
+    const pay = async (code) => {
+      const created = await request(app).post('/api/billing/orders').set(bearer(owner)).send({ purpose: 'api_plan', plan_code: code });
+      assert.strictEqual(created.status, 201, JSON.stringify(created.body));
+      const orderId = created.body.checkout.order_id;
+      const paymentId = `pay_api_${code}_${Math.random().toString(36).slice(2, 8)}`;
+      const verified = await request(app).post('/api/billing/orders/verify').set(bearer(owner))
+        .send({ razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: checkoutSignature(orderId, paymentId) });
+      assert.strictEqual(verified.status, 200, JSON.stringify(verified.body));
+      return { created: created.body, verified: verified.body, orderId, paymentId };
+    };
+
+    const first = await pay('growth');
+    assert.strictEqual(first.created.order.amount_paise, 94282); // 799 + 18% GST
+    assert.strictEqual(first.created.order.gst_paise, 14382);
+    assert.strictEqual(first.verified.api_plan.api_plan, 'growth');
+    assert.match(first.verified.message, /API plan is active until/);
+    const until1 = new Date(first.verified.api_plan.api_plan_until).getTime();
+    assert.ok(Math.abs(until1 - (Date.now() + 30 * 86400000)) < 60000);
+    const after = await usage();
+    assert.strictEqual(after.body.plan.code, 'growth');
+    assert.ok(after.body.plan_until);
+
+    // The webhook for the same payment changes nothing more.
+    assert.strictEqual((await signedWebhook(webhookBody(first.orderId, first.paymentId, 94282))).status, 200);
+    const again = await pay('growth');
+    assert.strictEqual(new Date(again.verified.api_plan.api_plan_until).getTime(), until1 + 30 * 86400000);
+
+    const invoices = await request(app).get('/api/billing/invoices').set(bearer(owner));
+    assert.strictEqual(invoices.body.invoices.length, 2); // before the upgrade below
+    const inv = await runAsTenant(51, () => models.Invoices.findOne({}).lean());
+    assert.match(inv.lines[0].description, /Growth API plan: Getnera Messaging API \(30 days\)/);
+
+    // Upgrade while Growth runs (about 60 days left): pays the Scale-Growth difference for that time, end date kept.
+    const untilBefore = new Date((await usage()).body.plan_until).getTime();
+    const up = await pay('scale');
+    const expected = Math.round((199900 - 79900) * ((untilBefore - Date.now()) / (30 * 86400000)));
+    assert.ok(Math.abs(up.created.order.base_paise - expected) < 50, `${up.created.order.base_paise} vs ${expected}`);
+    assert.strictEqual(up.created.order.upgrade, true);
+    assert.strictEqual(new Date(up.verified.api_plan.api_plan_until).getTime(), untilBefore);
+    assert.strictEqual((await usage()).body.plan.code, 'scale');
+    // Downgrade waits for the end of the paid plan.
+    const down = await request(app).post('/api/billing/orders').set(bearer(owner)).send({ purpose: 'api_plan', plan_code: 'starter' });
+    assert.strictEqual(down.status, 409);
+    assert.strictEqual(down.body.code, 'DOWNGRADE_AT_RENEWAL');
+    const upInvoice = await runAsTenant(51, () => models.Invoices.findOne({ billing_order_id: up.created.order.id }).lean());
+    assert.match(upInvoice.lines[0].description, /^Upgrade to Scale API plan: Getnera Messaging API \(pro rata/);
+
+    // Pure quote: 15 days left on Growth -> Scale costs half the difference; staff plans (no end) pay full price.
+    const quote = billing.orders.apiPlanQuote({ settings: { api_plan: 'growth', api_plan_until: new Date(Date.now() + 15 * 86400000) }, next: { code: 'scale', price_inr: 1999 } });
+    assert.ok(Math.abs(quote.base_paise - 60000) < 5);
+    const staff = billing.orders.apiPlanQuote({ settings: { api_plan: 'growth', api_plan_until: null }, next: { code: 'starter', price_inr: 299 } });
+    assert.deepStrictEqual([staff.downgrade, staff.upgrade, staff.base_paise], [false, false, 29900]);
+
+    // A paid plan lapses at its end date.
+    await sys(() => Tenants.updateOne({ id: 51 }, { $set: { 'messaging_api.api_plan_until': new Date(Date.now() - 1000) } }));
+    assert.strictEqual((await usage()).body.plan, null);
+  });
+
   await t.test('R1. A refund or dispute on a plan payment is recorded for staff and changes nothing; staff make good with extra days', async () => {
     const ws = await workspace(1);
     const paid = await subscribe(ws.owner, 'desk');
@@ -967,5 +1041,135 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     // Without a context, billing collections fail closed.
     await assert.rejects(() => WalletLedger.find({}), (err) => err.name === 'TenantContextError');
     await assert.rejects(() => Subscriptions.find({}), (err) => err.name === 'TenantContextError');
+  });
+  // ── Free trial (#526) ────────────────────────────────────
+  const DAY = 24 * 60 * 60 * 1000;
+  const startTrial = (staff, id, body = { note: 'Demo call trial' }) => request(app).post(`/api/admin/tenants/${id}/billing/trial`).set(bearer(staff)).send(body);
+  const fakeAiReplies = (tenantId, ws, n) => runAsTenant(tenantId, () => Messages.insertMany(Array.from({ length: n }, () => ({ conversation_id: ws.conversation.id, direction: 'outbound', is_ai: true, content: 'ai', msg_type: 'text', sent_at: new Date() }))));
+
+  await t.test('T1. Staff starts a 7-day Complete trial once: note required, audited, second time refused, permission needed', async () => {
+    const ws = await workspace(1);
+    const staff = await founder();
+    assert.strictEqual((await startTrial(staff, 1, {})).status, 400, 'a note is required');
+    const ops = await createUser({ tenant_id: null, is_platform_staff: true, staff_role: 'ops', email: 'ops@nera.test', name: 'Ops' });
+    assert.strictEqual((await startTrial(ops, 1)).status, 403);
+    assert.strictEqual((await startTrial(ws.owner, 1)).status, 403);
+    const before = Date.now();
+    const res = await startTrial(staff, 1);
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    const sub = res.body.subscription;
+    assert.strictEqual(sub.plan_code, 'complete');
+    assert.strictEqual(sub.trial, true);
+    assert.strictEqual(sub.ai_reply_cap, 50);
+    assert.strictEqual(sub.days_left, 7);
+    await runAsTenant(1, async () => {
+      assert.equal(await billing.subscriptions.extendDays({ days: 1 }), null);
+      await assert.rejects(billing.orders.buyExtra({ kind: 'seat' }), { code: 'TRIAL_EXTRAS_DISABLED' });
+    });
+    const length = new Date(sub.current_period_end) - new Date(sub.current_period_start);
+    assert.strictEqual(length, 7 * DAY, 'exactly 7 days');
+    assert.ok(new Date(sub.current_period_start).getTime() >= before);
+    assert.ok((await tenantOf(1)).trial_used_at, 'durable marker on the tenant');
+    assert.ok(await sys(() => AuditEvents.exists({ event: 'SUBSCRIPTION_TRIAL_STARTED', tenant_id: 1 })));
+    const again = await startTrial(staff, 1);
+    assert.strictEqual(again.status, 409);
+    assert.strictEqual(again.body.code, 'TRIAL_ALREADY_USED');
+    // Still refused after the trial row is gone (marker lives on the tenant).
+    await runAsTenant(1, () => Subscriptions.deleteMany({}));
+    assert.strictEqual((await startTrial(staff, 1)).body.code, 'TRIAL_ALREADY_USED');
+    const summary = await request(app).get('/api/billing/summary').set(bearer(ws.owner));
+    assert.strictEqual(summary.body.subscription, null);
+    const view = await request(app).get('/api/admin/tenants/1/billing').set(bearer(staff));
+    assert.ok(view.body.trial_used_at);
+  });
+
+  await t.test('T2. A workspace with a live paid plan cannot start a trial', async () => {
+    const { owner } = await workspace(1);
+    await subscribe(owner, 'desk');
+    const staff = await founder();
+    const res = await startTrial(staff, 1);
+    assert.strictEqual(res.status, 409);
+    assert.strictEqual(res.body.code, 'PLAN_ALREADY_ACTIVE');
+    assert.strictEqual((await tenantOf(1)).trial_used_at ?? null, null, 'a refused trial does not use up the trial');
+  });
+
+  await t.test('T3. Trial AI replies stop at 50 with a clear reason and the wallet is never charged', async () => {
+    const ws = await aiWorkspace(1);
+    await topUp(ws.owner, 1, 500);
+    const staff = await founder();
+    assert.strictEqual((await startTrial(staff, 1)).status, 200);
+    await fakeAiReplies(1, ws, 49);
+    const fiftieth = await aiReply(1, ws, 'hi');
+    assert.strictEqual(fiftieth.body.sent, true, JSON.stringify(fiftieth.body));
+    const summary = await request(app).get('/api/billing/summary').set(bearer(ws.owner));
+    assert.strictEqual(summary.body.ai.trial, true);
+    assert.strictEqual(summary.body.ai.allowance, 50);
+    assert.strictEqual(summary.body.ai.used, 50);
+    assert.strictEqual(summary.body.ai.allowed, false);
+    assert.match(summary.body.ai.reason, /free trial includes 50 AI replies/);
+    const fiftyFirst = await aiReply(1, ws, 'hello again');
+    assert.strictEqual(fiftyFirst.body.sent, false, '51st reply refused');
+    // The AI Brain path uses the same gate.
+    const gate = await runAsTenant(1, () => billing.aiAllowance.check({ id: 1 }));
+    assert.strictEqual(gate.allowed, false);
+    assert.strictEqual(gate.code, 'TRIAL_CAP_REACHED');
+    assert.strictEqual(gate.charge_paise, 0);
+    assert.strictEqual(await balance(1), 50000, 'the wallet was never charged');
+    assert.ok(!(await ledgerRows(1)).some((r) => r.reason === 'ai_overage'));
+  });
+
+  await t.test('Concurrent trial replies share the final slot and failed sends release it', async () => {
+    const ws = await aiWorkspace(1);
+    assert.strictEqual((await startTrial(await founder(), 1)).status, 200);
+    await fakeAiReplies(1, ws, 49);
+    await runAsTenant(1, async () => {
+      const gate = await billing.aiAllowance.check({ id: 1 });
+      const send = billing.aiAllowance.sendWithTrialLimit;
+      await assert.rejects(send(gate, async () => { throw new Error('offline'); }), /offline/);
+      const results = await Promise.allSettled([send(gate, async () => 1), send(gate, async () => 2)]);
+      assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+      assert.equal(results.find(r => r.status === 'rejected').reason.code, 'TRIAL_CAP_REACHED');
+    });
+  });
+
+  await t.test('T4. The trial ends by itself after 7 days and the workspace is back to no plan', async () => {
+    const ws = await aiWorkspace(1);
+    const staff = await founder();
+    assert.strictEqual((await startTrial(staff, 1)).status, 200);
+    const sub = await runAsTenant(1, () => Subscriptions.findOne({}).lean());
+    assert.strictEqual((await billing.orders.expireLapsed(new Date(sub.current_period_end.getTime() - 1000))).expired, 0, 'still running on day 7');
+    const result = await billing.orders.expireLapsed(new Date(sub.current_period_start.getTime() + 7 * DAY));
+    assert.strictEqual(result.expired, 1);
+    assert.strictEqual((await runAsTenant(1, () => Subscriptions.findOne({}).lean())).status, 'expired');
+    delete process.env.BILLING_REQUIRE_PLAN;
+    assert.equal((await runAsTenant(1, () => billing.aiAllowance.check({ ai_reply_quota_month: 500 }))).code, 'TRIAL_ENDED');
+    assert.strictEqual((await aiReply(1, ws, 'hi')).body.sent, false, 'an ended trial is no plan');
+    delete process.env.BILLING_REQUIRE_PLAN;
+  });
+
+  await t.test('T5. Paying for a plan during the trial replaces it: trial off, normal allowance, period from payment', async () => {
+    const ws = await aiWorkspace(1);
+    const staff = await founder();
+    assert.strictEqual((await startTrial(staff, 1)).status, 200);
+    await fakeAiReplies(1, ws, 50);
+    // A cheaper plan is not a downgrade from a trial, and nothing is credited.
+    const order = await request(app).post('/api/billing/orders').set(bearer(ws.owner)).send({ purpose: 'subscription', plan_code: 'desk' });
+    assert.strictEqual(order.status, 201, JSON.stringify(order.body));
+    assert.ok(!order.body.order.upgrade);
+    const before = Date.now();
+    const paid = await subscribe(ws.owner, 'complete');
+    const sub = paid.body.subscription;
+    assert.strictEqual(sub.trial, false);
+    assert.strictEqual(sub.ai_reply_cap, null);
+    assert.ok(new Date(sub.current_period_start).getTime() >= before, 'period starts from the payment');
+    assert.ok(new Date(sub.current_period_end) > new Date(Date.now() + 27 * DAY), 'a full month, not trial end + a month or less');
+    assert.ok(new Date(sub.current_period_end) < new Date(Date.now() + 32 * DAY));
+    const summary = await request(app).get('/api/billing/summary').set(bearer(ws.owner));
+    assert.strictEqual(summary.body.ai.trial, false);
+    assert.notStrictEqual(summary.body.ai.allowance, 50);
+    assert.strictEqual(summary.body.ai.allowed, true);
+    assert.strictEqual((await aiReply(1, ws, 'hi')).body.sent, true);
+    // A trial cannot be started again after paying.
+    assert.strictEqual((await startTrial(staff, 1)).body.code, 'TRIAL_ALREADY_USED');
   });
 });

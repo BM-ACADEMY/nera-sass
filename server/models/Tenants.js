@@ -20,9 +20,22 @@ module.exports = defineModel('tenants', {
   timezone: { type: String, default: 'Asia/Kolkata' },
   // AI Brain replies allowed per calendar month; empty means no limit yet.
   ai_reply_quota_month: { type: Number, default: null },
+  // When the workspace's one free trial started (#526); never cleared, so a second trial is refused.
+  trial_used_at: { type: Date, default: null },
   // WhatsApp copies of customer notices (plan N4). Set only at signup:
   // { opted_in, number, opted_in_at, source, text, opted_out_at }.
   alerts_whatsapp: { type: Mixed, default: null },
+  // "Support updates on WhatsApp" (services/supportNotify.js); missing means on.
+  support_whatsapp: { type: Boolean, default: true },
+  // Messaging API switch (services/messagingApiGate.js): off unless staff turn it on.
+  messaging_api: { type: Mixed, default: null },
+  // 'full' or 'api_only' (services/workspaceType.js); missing means full.
+  workspace_type: { type: String, enum: ['full', 'api_only'], default: 'full' },
+  // Messaging API usage alerts (services/messagingApiAlerts.js): settings, and
+  // the India-time month (YYYY-MM) each threshold was last alerted in.
+  messaging_api_alerts: { type: Mixed, default: null },
+  messaging_api_alert_80_month: { type: String, default: null },
+  messaging_api_alert_100_month: { type: String, default: null },
   // Staff send pause: the workspace still signs in and reads its data, but no
   // WhatsApp message of any kind is sent until staff resume it.
   sending_paused: { type: Boolean, default: false },

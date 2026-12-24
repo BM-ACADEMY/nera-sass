@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { message } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
-import { Mail, Lock, Eye, EyeOff, ShieldCheck, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info, Loader2 } from 'lucide-react';
-import leadosLogo from '../../assets/getnera-logo.png';
+import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info, X, CheckCircle2, CircleHelp } from 'lucide-react';
+import gnLogoMark from '../../assets/gn-logo-mark.png';
+import LoginSideArt from '../../components/auth/LoginSideArt.jsx';
+import LoginNetworkBg from '../../components/auth/LoginNetworkBg.jsx';
 import { api } from '../../services/api.js';
 import { mfaErrorKind, NOTICES } from '../../services/session.js';
 import OtpInput from '../../components/auth/OtpInput.jsx';
@@ -11,6 +13,9 @@ import { AuthenticatorArt, EmailCodeArt, ShieldArt } from '../../components/auth
 import { MethodTile } from '../../components/auth/MfaBrandIcons.jsx';
 import { useSecondsUntil } from '../../hooks/useSecondsUntil.js';
 import { codeDeadline, formatClock, sendsLeftText, sendsUsedUp } from '../../utils/otpTimer.js';
+
+// The support form is a page of the landing site.
+const LANDING_URL = import.meta.env.VITE_LANDING_URL || (import.meta.env.DEV ? 'http://localhost:5173' : 'https://getnera.in');
 
 const YEAR = new Date().getFullYear();
 const cn = (...parts) => parts.filter(Boolean).join(' ');
@@ -26,16 +31,36 @@ const useCountdown = () => {
   return [left, setLeft];
 };
 
-const Spinner = () => <Loader2 size={16} className="animate-spin" />;
+// Three white dots that hop one after another, like a chat typing indicator.
+const Spinner = () => (
+  <span role="status" aria-label="Loading" className="inline-flex items-center gap-[5px]">
+    <style>{'@keyframes gn-btn-dot{0%,80%,100%{transform:translateY(0);opacity:.55}40%{transform:translateY(-5px);opacity:1}}'}</style>
+    {[0, 150, 300].map((d) => (
+      <span key={d} className="h-[7px] w-[7px] rounded-full bg-white" style={{ animation: `gn-btn-dot 900ms ease-in-out ${d}ms infinite` }} />
+    ))}
+  </span>
+);
 
 const PrimaryButton = ({ children, className, ...props }) => (
   <button
     {...props}
-    className={cn('flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50', className)}
+    className={cn('flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#15803d] text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-wait aria-busy:opacity-100', className)}
   >
     {children}
   </button>
 );
+
+// "Forgot password" progress lives in sessionStorage: a refresh stays on the
+// same step, closing the tab (or the X) clears it.
+const FORGOT_KEY = 'gnForgot';
+const readForgot = () => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(FORGOT_KEY) || 'null');
+    if (!saved?.step) return null;
+    if (saved.step === 'forgot-new' && !(saved.tokenExp > Date.now())) return { step: 'forgot-email', email: saved.email || '' };
+    return saved;
+  } catch { return null; }
+};
 
 const LinkButton = ({ children, className, ...props }) => (
   <button type="button" {...props} className={cn('inline-flex cursor-pointer items-center gap-1.5 text-[13px] hover:underline disabled:cursor-default disabled:text-slate-400 disabled:no-underline', className)}>
@@ -48,14 +73,14 @@ const MethodCard = ({ icon: Icon, tone, tile, title, text, onClick, disabled }) 
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md disabled:pointer-events-none disabled:opacity-60"
+    className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#25b463]/60 hover:shadow-md disabled:pointer-events-none disabled:opacity-60"
   >
     {tile ? <MethodTile method={tile} size={44} /> : <span className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl', tone)}><Icon size={22} /></span>}
     <span className="min-w-0 flex-1">
       <span className="block font-semibold leading-snug text-slate-900">{title}</span>
       <span className="mt-0.5 block text-[13px] leading-snug text-slate-500">{text}</span>
     </span>
-    <ChevronRight size={18} className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600" />
+    <ChevronRight size={18} className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#15803d]" />
   </button>
 );
 
@@ -69,24 +94,28 @@ const CodeTimer = ({ left, sent }) => {
   );
 };
 
-const Field = ({ label, htmlFor, children }) => (
+const Field = ({ label, htmlFor, extra, children }) => (
   <div className="flex flex-col gap-2">
-    <label htmlFor={htmlFor} className="text-[13px] font-semibold text-slate-700">{label}</label>
+    <div className="flex items-center justify-between">
+      <label htmlFor={htmlFor} className="text-[13px] font-semibold text-slate-700">{label}</label>
+      {extra}
+    </div>
     {children}
   </div>
 );
 
-const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-[15px] text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10';
+const inputClass = 'h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-[15px] text-[#0d1b14] outline-none transition focus:border-[#25b463] focus:ring-4 focus:ring-[#25b463]/15';
 
 // Customer sign-in: password, then the second step: the default method's
 // code (app, email or WhatsApp), with a switch to any other method that is on,
 // or a recovery code. Accounts that must use two-step verification set a
 // method up here first.
 export function LoginScreen({ login, completeSession, authLoading, initialNotice }) {
+  const [savedForgot] = useState(readForgot);
   const [values, setValues] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState(initialNotice || '');
-  const [step, setStep] = useState('password'); // password | choose | verify | setup-choose | setup-email | setup-whatsapp-number | setup-whatsapp | setup-totp | codes
+  const [step, setStep] = useState(savedForgot?.step || 'password'); // password | choose | verify | setup-choose | setup-email | setup-whatsapp-number | setup-whatsapp | setup-totp | codes
   const [busy, setBusy] = useState(false);
   const [mfaToken, setMfaToken] = useState('');
   const [methods, setMethods] = useState([]);
@@ -104,6 +133,82 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
   const [recoveryCodes, setRecoveryCodes] = useState([]);
   const [pending, setPending] = useState(null);
   const [resendIn, setResendIn] = useCountdown();
+  const [forgot, setForgot] = useState({ email: savedForgot?.email || '', token: savedForgot?.token || '', tokenExp: savedForgot?.tokenExp || 0 });
+  const [newPass, setNewPass] = useState({ password: '', confirm: '' });
+  const [showNew, setShowNew] = useState(false);
+
+  useEffect(() => {
+    if (step.startsWith('forgot') && step !== 'forgot-done') sessionStorage.setItem(FORGOT_KEY, JSON.stringify({ step, ...forgot, resendUntil: Date.now() + resendIn * 1000 }));
+    else sessionStorage.removeItem(FORGOT_KEY);
+  }, [step, forgot]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const left = Math.ceil(((savedForgot?.resendUntil || 0) - Date.now()) / 1000);
+    if (left > 0) setResendIn(left);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openForgot = () => { setForgot({ email: values.email, token: '', tokenExp: 0 }); setCode(''); setNotice(''); setStep('forgot-email'); };
+  const closeForgot = () => {
+    sessionStorage.removeItem(FORGOT_KEY);
+    setForgot({ email: '', token: '', tokenExp: 0 });
+    setNewPass({ password: '', confirm: '' });
+    setCode('');
+    setStep('password');
+  };
+  const sendResetCode = async (e) => {
+    e?.preventDefault();
+    setBusy(true);
+    try {
+      const res = await api.post('/auth/password/forgot-code', { email: forgot.email.trim(), audience: 'app' });
+      setResendIn(res.resend_after || 60);
+      setCode('');
+      setStep('forgot-code');
+      message.success('If this email has a Getnera account, a code is on its way.');
+    } catch (err) {
+      message.error(err.userMessage || 'The code could not be sent. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const verifyResetCode = async (value = code) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await api.post('/auth/password/verify-code', { email: forgot.email.trim(), code: value });
+      setForgot((f) => ({ ...f, token: res.token, tokenExp: Date.now() + (res.expires_in || 600) * 1000 }));
+      setCode('');
+      setStep('forgot-new');
+    } catch (err) {
+      setInvalid(true);
+      setCode('');
+      setTimeout(() => setInvalid(false), 400);
+      const left = err.response?.data?.attempts_left;
+      message.error(left > 0 ? `Wrong code. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'The code is wrong or has expired. Ask for a new one.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveNewPassword = async (e) => {
+    e.preventDefault();
+    if (newPass.password !== newPass.confirm) { message.error('The two passwords do not match'); return; }
+    setBusy(true);
+    try {
+      await api.post('/auth/password/reset', { token: forgot.token, password: newPass.password });
+      setValues((v) => ({ ...v, email: forgot.email.trim(), password: '' }));
+      setNewPass({ password: '', confirm: '' });
+      setForgot({ email: '', token: '', tokenExp: 0 });
+      setStep('forgot-done');
+    } catch (err) {
+      if (err.status === 410) {
+        message.error('This reset expired. Ask for a new code.');
+        setForgot((f) => ({ ...f, token: '', tokenExp: 0 }));
+        setStep('forgot-email');
+      } else {
+        message.error(err.detail || err.userMessage || 'The password could not be changed');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
   // WhatsApp codes: when the code on screen ends (0: none sent) and what is
   // left of today's sign-in codes.
   const [waDeadline, setWaDeadline] = useState(0);
@@ -118,7 +223,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
     setWaDeadline(codeDeadline(status));
   };
 
-  useEffect(() => { document.title = 'Sign in · Getnera'; }, []);
+  useEffect(() => { document.title = 'Getnera | AI WhatsApp CRM for Businesses'; }, []);
 
   const restart = (text = '') => {
     setStep('password');
@@ -301,6 +406,10 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
     'setup-whatsapp-number': <MethodTile method="whatsapp" size={72} />,
     'setup-whatsapp': <MethodTile method="whatsapp" size={72} />,
     codes: <ShieldArt className="h-24 w-auto" />,
+    'forgot-email': <EmailCodeArt className="h-24 w-auto" />,
+    'forgot-code': <EmailCodeArt className="h-24 w-auto" />,
+    'forgot-new': <ShieldArt className="h-24 w-auto" />,
+    'forgot-done': <ShieldArt className="h-24 w-auto" />,
   }[step];
 
   const heading = {
@@ -319,39 +428,74 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
     'setup-whatsapp': ['Check WhatsApp', `Enter the 6-digit code we sent to ${whatsappHint || 'your WhatsApp'} to turn on WhatsApp verification.`],
     'setup-totp': ['Set up the authenticator app', 'Scan the QR code with Google Authenticator, Microsoft Authenticator or Authy.'],
     codes: ['Save your recovery codes', 'If you lose your phone or email access, each code lets you sign in once.'],
+    'forgot-email': ['Forgot your password?', 'Enter your workspace email. We will email you a 6-digit code.'],
+    'forgot-code': ['Check your email', `If ${forgot.email || 'that email'} has a Getnera account, we sent a 6-digit code to it. Paste it below.`],
+    'forgot-new': ['Choose a new password', 'Use at least 10 characters. You will be signed out on other devices.'],
+    'forgot-done': ['Password changed', 'Sign in with your new password.'],
   }[step];
 
   const back = <LinkButton onClick={() => restart()} className="text-slate-500"><ArrowLeft size={14} /> Back to sign in</LinkButton>;
   const waVerify = step === 'verify' && method === 'whatsapp' && !useRecovery;
   const waUsedUp = sendsUsedUp(waStatus);
   const resend = (channel, purpose) => (
-    <LinkButton disabled={resendIn > 0 || busy || (channel === 'whatsapp' && purpose === 'login' && waUsedUp)} onClick={() => sendCode(channel, purpose)} className="text-blue-600">
+    <LinkButton disabled={resendIn > 0 || busy || (channel === 'whatsapp' && purpose === 'login' && waUsedUp)} onClick={() => sendCode(channel, purpose)} className="text-[#15803d]">
       {resendIn > 0 && !(channel === 'whatsapp' && purpose === 'login' && waUsedUp) ? `Resend code in ${resendIn}s` : 'Didn’t get it? Resend code'}
     </LinkButton>
   );
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[#f5f8fc] px-4 py-6" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
-      {/* Form */}
-      <main className="flex w-full flex-col items-center">
-        <div className="mb-5 flex items-center gap-2.5">
-          <img src={leadosLogo} alt="" className="h-9 w-9 rounded-lg object-cover" />
-          <span className="text-lg font-extrabold text-slate-900">Getnera</span>
+    <div className="relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
+      <LoginNetworkBg />
+      <LoginSideArt />
+
+      {/* Top-left Getnera brand mark, top-right help */}
+      <header className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16 lg:pt-[clamp(8px,calc(12svh-66px),28px)]">
+        <div className="inline-flex items-center gap-2.5">
+          <img src={gnLogoMark} alt="" className="h-7 w-auto sm:h-8" />
+          <span className="text-xl font-extrabold tracking-tight text-[#0d1b14]">Getnera</span>
         </div>
+        <a href={`${LANDING_URL}/customer-support`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-[#0d1b14]/15 bg-white px-3 text-[13px] font-semibold text-[#0d1b14] no-underline shadow-sm transition-colors hover:border-[#15803d] hover:text-[#15803d]">
+          <CircleHelp size={16} aria-hidden="true" /> Need help?
+        </a>
+      </header>
 
-        <div className="w-full max-w-[420px] rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-8">
-          {art && <div className="mb-2 flex justify-center">{art}</div>}
+      {/* Left-aligned login column */}
+      <main className="relative z-10 flex flex-1 items-center px-5 py-5 sm:px-10 sm:py-8 lg:w-[58%] lg:px-16 lg:py-[clamp(8px,calc(15svh-88px),32px)]">
+        <div className="mx-auto w-full max-w-[440px]">
           {step === 'password' && (
-            <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><ShieldCheck size={22} /></span>
-          )}
-          <h1 className={cn('m-0 font-sans text-2xl font-extrabold tracking-tight text-slate-900', art && 'text-center')}>{heading[0]}</h1>
-          <p className={cn('mt-1.5 text-sm text-slate-500', art && 'text-center')}>{heading[1]}</p>
-
-          {notice && (
-            <div className="mt-5 flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2.5 text-[13px] text-blue-800">
-              <Info size={16} className="mt-0.5 shrink-0" /> {notice}
+            <div className="mb-5 sm:mb-6 lg:mb-[clamp(10px,calc(10svh-54px),24px)]">
+              <h1 className="m-0 text-[32px] font-extrabold leading-tight tracking-tight text-[#0d1b14] sm:text-[44px]">
+                Welcome back! <span className="gn-wave inline-block">👋</span>
+              </h1>
+              <p className="mt-2 hidden max-w-[400px] text-[15px] leading-relaxed text-slate-500 sm:block">Sign in to your Getnera workspace and manage your leads, conversations, and automations.</p>
+              <style>{'@keyframes gn-wave{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(16deg)}20%,40%{transform:rotate(-8deg)}} .gn-wave{transform-origin:70% 70%;animation:gn-wave 2.4s ease-in-out .6s infinite} @media (prefers-reduced-motion: reduce){.gn-wave{animation:none}}'}</style>
             </div>
           )}
+
+          <div className="relative w-full rounded-2xl border border-[#0d1b14]/10 bg-white p-5 shadow-[0_20px_50px_-24px_rgba(13,27,20,0.16)] sm:p-8 lg:py-[clamp(16px,calc(12svh-60px),32px)]">
+            {step.startsWith('forgot') && (
+              <button type="button" onClick={closeForgot} aria-label="Close and go back to sign in" className="absolute right-3 top-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700">
+                <X size={16} />
+              </button>
+            )}
+            {art && <div className="mb-3 flex justify-center">{art}</div>}
+            {step === 'password' ? (
+              <>
+                <h2 className="m-0 text-xl font-bold tracking-tight text-[#0d1b14]">Sign in to Getnera</h2>
+                <p className="mt-1 text-sm text-slate-500">Enter your workspace email and password.</p>
+              </>
+            ) : (
+              <>
+                <h1 className={cn('m-0 font-sans text-2xl font-extrabold tracking-tight text-[#0d1b14]', art && 'text-center')}>{heading[0]}</h1>
+                <p className={cn('mt-1.5 text-sm text-slate-500', art && 'text-center')}>{heading[1]}</p>
+              </>
+            )}
+
+            {notice && (
+              <div className="mt-5 flex items-start gap-2 rounded-xl border border-[#25b463]/25 bg-[#ecfdf5] px-3 py-2.5 text-[13px] text-[#0d1b14]">
+                <Info size={16} className="mt-0.5 shrink-0 text-[#15803d]" /> {notice}
+              </div>
+            )}
 
           <div className="mt-6">
             {step === 'password' && (
@@ -362,7 +506,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                     <input id="email" type="email" autoComplete="email" required placeholder="you@company.com" value={values.email} onChange={(e) => setValues((v) => ({ ...v, email: e.target.value }))} className={inputClass} />
                   </div>
                 </Field>
-                <Field label="Password" htmlFor="password">
+                <Field label="Password" htmlFor="password" extra={<button type="button" onClick={openForgot} className="cursor-pointer text-[13px] font-medium text-[#15803d] hover:underline">Forgot password?</button>}>
                   <div className="relative">
                     <Lock size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required placeholder="Enter your password" value={values.password} onChange={(e) => setValues((v) => ({ ...v, password: e.target.value }))} className={cn(inputClass, 'pr-11')} />
@@ -371,8 +515,8 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                     </button>
                   </div>
                 </Field>
-                <PrimaryButton type="submit" disabled={authLoading} className="mt-2">
-                  {authLoading ? <><Spinner /> Signing in…</> : 'Sign in'}
+                <PrimaryButton type="submit" disabled={authLoading} aria-busy={authLoading} className="mt-2">
+                  {authLoading ? <Spinner /> : 'Sign in'}
                 </PrimaryButton>
               </form>
             )}
@@ -389,7 +533,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
             {step === 'verify' && (
               <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="flex flex-col gap-5">
                 {useRecovery ? (
-                  <input autoFocus placeholder="XXXXX-XXXXX" value={code} onChange={(e) => setCode(e.target.value)} className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 text-center font-mono text-lg tracking-widest outline-none focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10" />
+                  <input autoFocus placeholder="XXXXX-XXXXX" value={code} onChange={(e) => setCode(e.target.value)} className="h-12 w-full rounded-xl border border-slate-200 bg-white text-center font-mono text-lg tracking-widest outline-none focus:border-[#25b463] focus:ring-4 focus:ring-[#25b463]/15" />
                 ) : (
                   <OtpInput value={code} onChange={setCode} onComplete={verify} invalid={invalid} disabled={busy} />
                 )}
@@ -408,7 +552,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                   </div>
                 )}
                 <PrimaryButton type="submit" disabled={busy || (useRecovery ? !code.trim() : code.length !== 6)}>
-                  {busy ? <><Spinner /> Checking…</> : 'Verify and sign in'}
+                  {busy ? <Spinner /> : 'Verify and sign in'}
                 </PrimaryButton>
                 <div className="flex flex-col items-center gap-2">
                   {(method === 'email' || method === 'whatsapp') && !useRecovery && resend(method, 'login')}
@@ -441,7 +585,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
               <form onSubmit={(e) => { e.preventDefault(); confirmSetup(); }} className="flex flex-col gap-5">
                 <OtpInput value={code} onChange={setCode} onComplete={confirmSetup} invalid={invalid} disabled={busy} />
                 <PrimaryButton type="submit" disabled={busy || code.length !== 6}>
-                  {busy ? <><Spinner /> Checking…</> : 'Turn on and sign in'}
+                  {busy ? <Spinner /> : 'Turn on and sign in'}
                 </PrimaryButton>
                 <div className="flex flex-col items-center gap-2">
                   {resend('email', 'setup')}
@@ -456,7 +600,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                   <input id="wa-phone" type="tel" autoComplete="tel" autoFocus placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} className={cn(inputClass, 'pl-3')} />
                 </Field>
                 <PrimaryButton type="submit" disabled={busy || phone.replace(/\D/g, '').length < 10}>
-                  {busy ? <><Spinner /> Sending…</> : 'Send code'}
+                  {busy ? <Spinner /> : 'Send code'}
                 </PrimaryButton>
                 <div className="flex justify-center">
                   <LinkButton onClick={() => { setStep('setup-choose'); setCode(''); }} className="text-slate-600">Choose another method</LinkButton>
@@ -469,7 +613,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 <OtpInput value={code} onChange={setCode} onComplete={confirmSetup} invalid={invalid} disabled={busy} />
                 <CodeTimer left={waSetupLeft} sent={Boolean(waSetupDeadline)} />
                 <PrimaryButton type="submit" disabled={busy || code.length !== 6}>
-                  {busy ? <><Spinner /> Checking…</> : 'Turn on and sign in'}
+                  {busy ? <Spinner /> : 'Turn on and sign in'}
                 </PrimaryButton>
                 <div className="flex flex-col items-center gap-2">
                   {resend('whatsapp', 'setup')}
@@ -483,7 +627,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 <ol className="flex flex-col gap-2 text-[13px] text-slate-600">
                   {['Open the app and tap + (add an account).', 'Scan this QR code, or type the key below.', 'Enter the 6-digit code the app shows.'].map((t, i) => (
                     <li key={t} className="flex items-start gap-2.5">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-bold text-blue-600">{i + 1}</span>{t}
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ecfdf5] text-[11px] font-bold text-[#15803d]">{i + 1}</span>{t}
                     </li>
                   ))}
                 </ol>
@@ -496,12 +640,64 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 </div>
                 <OtpInput value={code} onChange={setCode} onComplete={confirmSetup} invalid={invalid} disabled={busy} autoFocus={false} />
                 <PrimaryButton type="submit" disabled={busy || code.length !== 6}>
-                  {busy ? <><Spinner /> Checking…</> : 'Turn on and sign in'}
+                  {busy ? <Spinner /> : 'Turn on and sign in'}
                 </PrimaryButton>
                 <div className="flex justify-center">
                   <LinkButton onClick={() => { setStep('setup-choose'); setCode(''); }} className="text-slate-600">Choose another method</LinkButton>
                 </div>
               </form>
+            )}
+
+            {step === 'forgot-email' && (
+              <form onSubmit={sendResetCode} className="flex flex-col gap-5">
+                <Field label="Email" htmlFor="forgot-email">
+                  <div className="relative">
+                    <Mail size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input id="forgot-email" type="email" autoComplete="email" autoFocus required placeholder="you@company.com" value={forgot.email} onChange={(e) => setForgot((f) => ({ ...f, email: e.target.value }))} className={inputClass} />
+                  </div>
+                </Field>
+                <PrimaryButton type="submit" disabled={busy || !forgot.email.trim()} aria-busy={busy}>{busy ? <Spinner /> : 'Send code'}</PrimaryButton>
+              </form>
+            )}
+
+            {step === 'forgot-code' && (
+              <form onSubmit={(e) => { e.preventDefault(); verifyResetCode(); }} className="flex flex-col gap-5">
+                <OtpInput value={code} onChange={setCode} onComplete={verifyResetCode} invalid={invalid} disabled={busy} />
+                <PrimaryButton type="submit" disabled={busy || code.length !== 6} aria-busy={busy}>{busy ? <Spinner /> : 'Verify code'}</PrimaryButton>
+                <div className="flex flex-col items-center gap-2">
+                  <LinkButton disabled={resendIn > 0 || busy} onClick={() => sendResetCode()} className="text-[#15803d]">
+                    {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Didn’t get it? Resend code'}
+                  </LinkButton>
+                  <LinkButton onClick={() => { setCode(''); setStep('forgot-email'); }} className="text-slate-600">Use a different email</LinkButton>
+                </div>
+              </form>
+            )}
+
+            {step === 'forgot-new' && (
+              <form onSubmit={saveNewPassword} className="flex flex-col gap-5">
+                {[['new-password', 'New password', 'password', 'At least 10 characters'], ['confirm-password', 'Confirm new password', 'confirm', 'Type it again']].map(([id, label, key, ph], i) => (
+                  <Field key={id} label={label} htmlFor={id}>
+                    <div className="relative">
+                      <Lock size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input id={id} type={showNew ? 'text' : 'password'} autoComplete="new-password" autoFocus={i === 0} required placeholder={ph} value={newPass[key]} onChange={(e) => setNewPass((p) => ({ ...p, [key]: e.target.value }))} className={cn(inputClass, 'pr-11')} />
+                      {i === 0 && (
+                        <button type="button" tabIndex={-1} onClick={() => setShowNew((v) => !v)} aria-label={showNew ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                          {showNew ? <EyeOff size={17} /> : <Eye size={17} />}
+                        </button>
+                      )}
+                    </div>
+                  </Field>
+                ))}
+                {newPass.confirm && newPass.confirm !== newPass.password && <p className="-mt-3 text-xs text-red-600">The two passwords do not match.</p>}
+                <PrimaryButton type="submit" disabled={busy || !newPass.password || newPass.password !== newPass.confirm} aria-busy={busy}>{busy ? <Spinner /> : 'Save new password'}</PrimaryButton>
+              </form>
+            )}
+
+            {step === 'forgot-done' && (
+              <div className="flex flex-col items-center gap-4">
+                <CheckCircle2 size={40} className="text-[#15803d]" />
+                <PrimaryButton type="button" onClick={closeForgot}>Back to sign in</PrimaryButton>
+              </div>
             )}
 
             {step === 'codes' && (
@@ -516,12 +712,28 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
                 <PrimaryButton type="button" onClick={() => finish(pending)}>I have saved them, continue</PrimaryButton>
               </div>
             )}
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center justify-center gap-2.5 text-[12.5px] font-medium text-slate-500">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg>
+            <span>Secure</span>
+            <span className="text-slate-300">|</span>
+            <span>Encrypted</span>
+            <span className="text-slate-300">|</span>
+            <span>2-step verification</span>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 whitespace-nowrap text-xs text-slate-500 sm:mt-5 sm:justify-start">
+            <span>© {YEAR} Afra Ventures Private Limited</span>
+            <span className="text-slate-300">|</span>
+            <Link to="/privacy-policy" className="hover:text-[#0d1b14]">Privacy</Link>
+            <span className="text-slate-300">|</span>
+            <Link to="/terms-and-conditions" className="hover:text-[#0d1b14]">Terms</Link>
+            <span className="text-slate-300">|</span>
+            <Link to="/data-deletion" className="hover:text-[#0d1b14]">Data deletion</Link>
           </div>
         </div>
-
-        <p className="mt-5 text-center text-xs text-slate-500">
-          © {YEAR} Afra Ventures Private Limited · <Link to="/privacy-policy" className="hover:text-slate-600">Privacy</Link> · <Link to="/terms-and-conditions" className="hover:text-slate-600">Terms</Link>
-        </p>
       </main>
     </div>
   );

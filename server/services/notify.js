@@ -22,6 +22,8 @@ const productName = () => process.env.NERA_PRODUCT_NAME || 'Nera';
 const appUrl = () => (process.env.NERA_APP_URL || process.env.PORTAL_URL || 'http://localhost:5173').replace(/\/+$/, '');
 const adminUrl = () => (process.env.NERA_ADMIN_URL || process.env.ADMIN_PANEL_URL || 'http://localhost:5174').replace(/\/+$/, '');
 
+const siteUrl = () => (process.env.NERA_SITE_URL || 'https://getnera.in').replace(/\/+$/, '');
+
 // NERA_SMTP_* wins; otherwise the EMAIL_* settings the rest of the server
 // already uses (bookings, Mafiya) are reused.
 function smtpSettings() {
@@ -53,11 +55,14 @@ function deliveryMode() {
 
 const maskEmail = (email) => String(email || '').replace(/^(.{2})[^@]*(@.*)$/, '$1***$2');
 
-async function send({ to, subject, text, html }) {
+async function send({ to, subject, text, html, from, attachments }) {
   const mode = deliveryMode();
   if (mode === 'off') return { delivered: false, mode };
   if (mode === 'unconfigured') throw new Error('Email delivery is not configured (set NERA_SMTP_* and NERA_MAIL_FROM)');
-  const message = { from: smtpSettings().from || `${productName()} <no-reply@localhost>`, to, subject, text, html };
+  // Replies go to the support inbox, not the noreply sender (NERA_MAIL_REPLY_TO / EMAIL_REPLY_TO).
+  const replyTo = process.env.NERA_MAIL_REPLY_TO || process.env.EMAIL_REPLY_TO || undefined;
+  const message = { from: from || smtpSettings().from || `${productName()} <no-reply@localhost>`, to, subject, text, html, ...(replyTo && { replyTo }), ...(attachments?.length && { attachments }) };
+  let messageId = null;
 
   if (mode === 'memory') {
     memoryOutbox.push({ ...message, at: new Date() });
@@ -74,7 +79,8 @@ async function send({ to, subject, text, html }) {
       transport._key = key;
     }
     try {
-      await transport.sendMail(message);
+      const info = await transport.sendMail(message);
+      messageId = info.messageId || null;
     } catch (err) {
       if (process.env.NODE_ENV !== 'production') {
         console.warn(`[notify] SMTP delivery failed (${err.message}). Falling back to .dev-outbox.`);
@@ -89,7 +95,7 @@ async function send({ to, subject, text, html }) {
     }
   }
   console.log(`[notify] "${subject}" to ${maskEmail(to)} via ${mode}`);
-  return { delivered: true, mode };
+  return { delivered: true, mode, messageId };
 }
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -164,6 +170,45 @@ function passwordResetEmail({ to, name, url, expiresMinutes }) {
     'If this wasn\'t you, ignore this email; your password stays the same.',
   ];
   return send({ to, subject: title, text: `${lines.join('\n\n')}\n\n${url}\n`, html: layout(title, lines, { url, label: 'Choose a new password' }) });
+}
+
+// Admin panel "Forgot password" code, in a branded layout: logo header, code
+// box, footer. Logo and support address can be changed by env.
+function passwordResetCodeEmail({ to, name, code, minutes, staff = true }) {
+  const product = productName();
+  const logo = process.env.NERA_EMAIL_LOGO_URL || 'https://getnera.in/email-logo.png';
+  const support = process.env.NERA_SUPPORT_EMAIL || 'support@getnera.in';
+  const year = new Date().getFullYear();
+  const title = `Reset your ${product} password`;
+  const lines = [
+    `Hi ${name || 'there'},`,
+    `Use this code to reset your ${product}${staff ? ' admin' : ''} password: ${code}`,
+    `It expires in ${minutes} minutes and works once. Do not share it with anyone; ${product} staff will never ask for it.`,
+    'If you did not ask for this, ignore this email. Your password stays the same.',
+    `Need help? ${support}`,
+  ];
+  const e = escapeHtml;
+  const html = `<!DOCTYPE html><html><body style="margin:0;background:#f1f5f9">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:32px 12px;font-family:Arial,Helvetica,sans-serif">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;overflow:hidden">
+<tr><td align="center" style="background:#0f172a;padding:24px"><img src="${e(logo)}" alt="${e(product)}" width="96" style="display:block;border:0;height:auto"></td></tr>
+<tr><td style="padding:32px 32px 8px;color:#1e293b;font-size:15px;line-height:1.6">
+<h1 style="margin:0 0 16px;font-size:20px;color:#0f172a">Reset your password</h1>
+<p style="margin:0 0 14px">Hi ${e(name || 'there')},</p>
+<p style="margin:0 0 20px">Use this code to reset your ${e(product)}${staff ? ' admin' : ''} password. It expires in <b>${e(minutes)} minutes</b> and works once.</p>
+<div style="text-align:center;margin:0 0 20px"><span style="display:inline-block;background:#eef2ff;color:#3730a3;font-size:32px;font-weight:700;letter-spacing:10px;padding:14px 24px;border-radius:10px;font-family:'Courier New',monospace">${e(code)}</span></div>
+<p style="margin:0 0 14px;color:#475569;font-size:14px">Do not share this code with anyone. ${e(product)} staff will never ask for it.</p>
+<p style="margin:0 0 24px;color:#475569;font-size:14px">If you did not ask for this, ignore this email. Your password stays the same.</p>
+</td></tr>
+<tr><td style="border-top:1px solid #e2e8f0;padding:20px 32px;color:#94a3b8;font-size:12px;line-height:1.6;text-align:center">
+Need help? Write to <a href="mailto:${e(support)}" style="color:#2563eb;text-decoration:none">${e(support)}</a><br>
+&copy; ${year} ${e(product)} &middot; Afra Ventures Pvt Ltd<br>
+You got this email because a password reset was asked for on your account.
+</td></tr>
+</table></td></tr></table></body></html>`;
+  // The subject is logged by send(), so it never carries the code.
+  return send({ to, subject: title, text: `${lines.join('\n\n')}\n`, html });
 }
 
 // Security notice: a two-step method was turned on or off (by the user, or
@@ -296,12 +341,122 @@ function customerAlertEmail({ to, ownerName, workspaceName, title, lines, path: 
   return send({ to, subject: title, text: `${body.join('\n\n')}\n\n${url}\n`, html: layout(title, body, { url, label: 'Open your panel' }) });
 }
 
+/**
+ * Messaging API usage notice to a workspace owner: this India-time month's
+ * messages reached 80 or 100 percent of the API plan. Plain numbers and a link
+ * to Developer > Usage & Plan.
+ */
+function apiUsageAlertEmail({ to, name, workspaceName, threshold, used, limit, planName }) {
+  const where = workspaceName || productName();
+  const title = threshold >= 100
+    ? `${where}: Messaging API plan used up this month`
+    : `${where}: Messaging API at ${threshold}% of this month's plan`;
+  const lines = [
+    `Hi ${name || 'there'},`,
+    `Your workspace has sent ${used} of the ${limit} messages in the ${planName || 'Messaging API'} plan this month (India time).`,
+    threshold >= 100
+      ? 'The plan for this month is used up. Check Usage & Plan and contact us if you need a bigger plan.'
+      : 'Check Usage & Plan to see what is sending, or contact us if you need a bigger plan.',
+  ];
+  const url = `${appUrl()}/developer/usage`;
+  return send({ to, subject: title, text: `${lines.join('\n\n')}\n\n${url}\n`, html: layout(title, lines, { url, label: 'Open Usage & Plan' }) });
+}
+
+/**
+ * Support ticket mails to the customer: `kind` is created,
+ * in_progress, reply or resolved.
+ * The subject always carries [#GN-1001] so a later phase can thread inbound
+ * mail, and never the ticket's own text: send() logs subjects.
+ */
+function supportTicketEmail({ to, name, kind, ticketNo, body = '', fileCount = 0 }) {
+  const product = productName();
+  const address = process.env.SUPPORT_EMAIL;
+  const url = `${appUrl()}/support/tickets/${ticketNo}`;
+  const files = fileCount === 1 ? '1 file is' : `${fileCount} files are`;
+  const mail = {
+    created: {
+      title: 'We received your ticket',
+      lines: [`We received your ticket #${ticketNo}, we will reply within 24 hours.`],
+    },
+    in_progress: {
+      title: 'We are working on your ticket',
+      lines: [`Our team is working on your ticket #${ticketNo}.`, 'You will get an email when we reply.'],
+    },
+    reply: {
+      title: `New reply from ${product} support`,
+      lines: [
+        `We replied to your ticket #${ticketNo}:`,
+        ...body.split(/\n+/).filter((line) => line.trim()),
+        ...(fileCount ? [`${files} attached to this reply. Open the ticket to download.`] : []),
+        'To answer, open the ticket in your panel.',
+      ],
+    },
+    resolved: {
+      title: 'Is your issue solved?',
+      lines: [`We marked your ticket #${ticketNo} as resolved.`, 'Is your issue solved? Reply in the panel to reopen.'],
+    },
+  }[kind];
+  const lines = [`Hi ${name || 'there'},`, ...mail.lines];
+  return send({
+    to,
+    from: address ? `"${product} Support" <${address}>` : undefined,
+    subject: `[#${ticketNo}] ${mail.title}`,
+    text: `${lines.join('\n\n')}\n\n${url}\n`,
+    html: layout(mail.title, lines, { url, label: 'Open ticket' }),
+  });
+}
+
+/**
+ * Mails about a ticket from the website form. The visitor may have no login, so
+ * they carry everything (files are attached) and link to the form, not the panel.
+ * `kind` as above; `topic` and `body` are what the visitor sent (created),
+ * or `body` is the staff reply (reply).
+ */
+function websiteTicketEmail({ to, name, kind, ticketNo, topic = '', body = '', attachments = [] }) {
+  const product = productName();
+  const address = process.env.SUPPORT_EMAIL;
+  const no = `#${ticketNo}`;
+  const paragraphs = body.split(/\n+/).filter((line) => line.trim());
+  const mail = {
+    created: {
+      title: `We received your request ${no}`,
+      lines: ['We reply to this email address, usually within 24 hours. This is what you sent us:', `Help with: ${topic}`, ...paragraphs],
+    },
+    in_progress: {
+      title: `Our team is working on ${no}`,
+      lines: ['You will get an email when we reply.'],
+    },
+    reply: {
+      title: `New reply from ${product} support on ${no}`,
+      lines: [...paragraphs, `Need to add something? Write to us on the support page with your ticket number ${no}.`],
+    },
+    resolved: {
+      title: `${no} is resolved`,
+      lines: ['Not fixed? Reply on the support page with your ticket number.'],
+    },
+  }[kind];
+  const lines = [`Hi ${name || 'there'},`, ...mail.lines];
+  const url = `${siteUrl()}/customer-support`;
+  return send({
+    to,
+    from: address ? `"${product} Support" <${address}>` : undefined,
+    subject: `[${no}] ${mail.title}`,
+    text: `${lines.join('\n\n')}\n\n${url}\n`,
+    html: layout(mail.title, lines, { url, label: 'Open the support page' }),
+    attachments,
+  });
+}
+
 module.exports = {
   send,
+  supportTicketEmail,
+  websiteTicketEmail,
+  apiUsageAlertEmail,
   customerAlertEmail,
   qualityAlertEmail,
   billingAlertEmail,
   signInCodeEmail,
+  passwordResetCodeEmail,
   twoStepChangedEmail,
   deliveryMode,
   invitationEmail,

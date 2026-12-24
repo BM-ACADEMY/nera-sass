@@ -182,6 +182,39 @@ test('P0 Webhook Tenant Context & Isolation Suite', async (t) => {
     const tenant2Msg = await runAsTenant(tenant2Id, () => Messages.findOne({ wa_msg_id: 'wamid.HBgLMTIzNDU2Nzg5MA==' }).lean());
     assert.strictEqual(tenant2Msg, null, 'Tenant 2 must NOT see Tenant 1 message');
 
+    // A ticket update from Getnera's own number is shown, and the AI stays off for that chat.
+    process.env.PLATFORM_WA_PHONE_NUMBER_ID = 'PHONE_PLATFORM';
+    try {
+      await runAsSystem(() => models.MetaWhatsappPhoneNumbers.create({ phone_number_id: 'PHONE_PLATFORM', waba_id: 'W', display_phone_number: '+91 80000 11111' }));
+      const update = structuredClone(incomingPayload);
+      const value = update.entry[0].changes[0].value;
+      value.contacts = [];
+      Object.assign(value.messages[0], { from: '918000011111', id: 'wamid.ticket', text: { body: 'Your support ticket #GN-1 has been received.' } });
+      assert.strictEqual((await signedWebhook(update)).status, 200);
+      const chat = await runAsTenant(tenant1Id, () => Leads.findOne({ phone: '918000011111' }).lean());
+      assert.deepStrictEqual([chat.name, chat.ai_paused], ['Getnera Support', true]);
+      assert.ok(await runAsTenant(tenant1Id, () => Messages.exists({ wa_msg_id: 'wamid.ticket' })));
+      assert.ok(!tenant1Lead.ai_paused, 'a customer chat is untouched');
+      assert.strictEqual(await require('../services/platformInbox').platformNumber(), '918000011111');
+
+      // Meta sends such a template as "unsupported": the chat shows the text we sent.
+      process.env.NERA_APP_URL = 'https://app.nera.test';
+      const sentAt = 1700000000 * 1000;
+      const contact = await runAsSystem(() => models.PlatformWaContacts.create({ wa_id: '919876543210' }));
+      await runAsSystem(() => models.PlatformWaMessages.create([['#GN-1 has been received', 0], ['#GN-1 has been resolved', 120]].map(([text, after]) => (
+        { contact_id: contact.id, direction: 'outbound', type: 'template', template_name: 'support_ticket_raised', status: 'sent', text, created_at: new Date(sentAt + after * 1000) }))));
+      const contentOf = async (id, timestamp) => {
+        value.messages[0] = { from: '918000011111', id, timestamp: String(timestamp), type: 'unsupported', errors: [{ code: 131051 }] };
+        await signedWebhook(update);
+        return (await runAsTenant(tenant1Id, () => Messages.findOne({ wa_msg_id: id }).lean())).content;
+      };
+      assert.strictEqual(await contentOf('wamid.u1', 1700000002), '#GN-1 has been received\n\nView ticket: https://app.nera.test/support/tickets/GN-1');
+      assert.match(await contentOf('wamid.u2', 1700000121), /^#GN-1 has been resolved/);
+      assert.match(await contentOf('wamid.u3', 1700090000), /^WhatsApp does not pass/);
+    } finally {
+      delete process.env.PLATFORM_WA_PHONE_NUMBER_ID;
+    }
+
     // Verify Socket.io event was emitted with Tenant 1 scope
     const socketEvent = emittedSocketEvents.find((e) => e.event === 'incoming_message');
     assert.ok(socketEvent, 'Must emit incoming_message socket event');
@@ -416,5 +449,24 @@ test('P0 Webhook Tenant Context & Isolation Suite', async (t) => {
     assert.ok(failedLog);
     assert.strictEqual(failedLog.leadgen_id, 'LEADGEN_999');
   });
-});
 
+  await t.test('9. Late, duplicate or out-of-order receipts never move a chat message backwards', async () => {
+    const tenantId = 501;
+    await runAsSystem(() => Tenants.create({ id: tenantId, name: 'Tenant 501', status: 'active' }));
+    await runAsTenant(tenantId, () => Clients.create({ name: 'Brand 501', phone_number_id: 'PHONE_501', whatsapp_number: '+919000000501' }));
+    await runAsTenant(tenantId, () => Messages.create({ conversation_id: 1, direction: 'outbound', content: 'hi', msg_type: 'text', sent_at: new Date(), wa_msg_id: 'wamid.ORDER1', status: 'sent' }));
+    const receipt = (status) => signedWebhook({
+      object: 'whatsapp_business_account',
+      entry: [{ id: 'WABA_501', changes: [{ field: 'messages', value: { metadata: { phone_number_id: 'PHONE_501' }, statuses: [{ id: 'wamid.ORDER1', status }] } }] }],
+    });
+    const now = () => runAsTenant(tenantId, async () => (await Messages.findOne({ wa_msg_id: 'wamid.ORDER1' }).lean()).status);
+
+    assert.strictEqual((await receipt('read')).status, 200);
+    assert.strictEqual(await now(), 'read');
+    await receipt('delivered'); // arrives late
+    await receipt('sent');      // arrives late
+    assert.strictEqual(await now(), 'read');
+    await receipt('read');      // duplicate
+    assert.strictEqual(await now(), 'read');
+  });
+});

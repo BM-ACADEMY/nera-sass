@@ -170,7 +170,7 @@ test('Brand brains', async (t) => {
     assert.ok(noTechx(prompts[0].user));
   });
 
-  await t.test('Unclear with both brands on: one fixed brand question, no model call, asked only once', async () => {
+  await t.test('Unclear with both brands on: one fixed brand question, no model call, asked again once, then the team', async () => {
     const { lead, conversation } = await seed();
     llmReturns({ reply: 'should not be called' });
     const hi = await inbound(1, conversation, 'Hi');
@@ -186,8 +186,15 @@ test('Brand brains', async (t) => {
 
     const again = await inbound(1, conversation, 'Hello?');
     const second = await reply(1, lead.id, again.id);
-    assert.strictEqual(second.body.sent, false);
-    assert.strictEqual(sends.length, 1, 'the question is not repeated');
+    assert.strictEqual(second.body.brand_question, true);
+    assert.strictEqual(sends.length, 2, 'asked again once');
+    assert.ok(!(await leadOf(1, lead.id)).needs_human);
+    const no = await inbound(1, conversation, 'No');
+    assert.strictEqual((await reply(1, lead.id, no.id)).body.sent, false);
+    assert.strictEqual(sends.length, 2, 'never a third time');
+    const handed = await leadOf(1, lead.id);
+    assert.strictEqual(handed.needs_human, true);
+    assert.ok(!handed.opted_out);
     assert.strictEqual(prompts.length, 0);
 
     // The answer settles it.

@@ -43,10 +43,10 @@ const sendBookingNotification = async ({ eventId, brand, name, email, phone, sta
     timeZone, dateStyle: 'full', timeStyle: 'short',
   });
   const action = rescheduled ? 'rescheduled' : 'booked';
-  const subject = `[LeadOS] Meeting ${action}: ${name || phone || 'New lead'} — ${meetingTime}`;
+  const subject = `[Getnera] Meeting ${action}: ${name || phone || 'New lead'} — ${meetingTime}`;
   const html = `
     <h2>Meeting ${escapeHtml(action)}</h2>
-    <p>A customer meeting has been ${escapeHtml(action)} through LeadOS.</p>
+    <p>A customer meeting has been ${escapeHtml(action)} through Getnera.</p>
     <table cellpadding="6" cellspacing="0" border="0">
       <tr><td><strong>Brand</strong></td><td>${escapeHtml(brand || 'Your business')}</td></tr>
       <tr><td><strong>Customer</strong></td><td>${escapeHtml(name || 'Not provided')}</td></tr>
@@ -58,7 +58,7 @@ const sendBookingNotification = async ({ eventId, brand, name, email, phone, sta
     ${eventUrl ? `<p><a href="${escapeHtml(eventUrl)}">Open Google Calendar event</a></p>` : ''}
   `;
   const result = await transporter.sendMail({
-    from: `LeadOS Booking <${from}>`,
+    from: `Getnera Booking <${from}>`,
     to: recipient,
     subject,
     html,

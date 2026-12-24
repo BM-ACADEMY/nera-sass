@@ -56,6 +56,9 @@ function brandQuestion(brands) {
   return `Are you asking about ${list}?`;
 }
 
+/** True for the fixed question above, whatever the brands are called. */
+const isBrandQuestion = (content) => /^Are you asking about .+\?$/.test(String(content || '').trim());
+
 const matching = (brands, field, textValue) => (textValue
   ? brands.filter((b) => (b.brain.profile?.[field] || []).length && mentions(textValue, b.brain.profile[field]))
   : []);
@@ -109,4 +112,4 @@ async function routeLead({ lead, message, earlierInbound = [] }) {
 /** Keeps later messages of this chat on the brand. */
 const fixBrand = (leadId, clientId) => Leads.updateOne({ id: leadId }, { $set: { brand_client_id: clientId } });
 
-module.exports = { MAX_BRANDS, REASONS, loadBrains, loadBrands, workspaceClient, brandsOf, brandQuestion, decide, routeLead, fixBrand };
+module.exports = { MAX_BRANDS, REASONS, loadBrains, loadBrands, workspaceClient, brandsOf, brandQuestion, isBrandQuestion, decide, routeLead, fixBrand };

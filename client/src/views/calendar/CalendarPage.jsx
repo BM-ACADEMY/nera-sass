@@ -162,7 +162,7 @@ const CalendarPage = () => {
   const dirty = JSON.stringify(form) !== JSON.stringify(status.settings);
 
   return (
-    <div className="space-y-5 p-4 md:p-8">
+    <div className="space-y-5 mx-auto w-full max-w-[86rem] p-4 sm:p-6 xl:p-8">
       {/* Connection */}
       <Card className="gap-4 px-5 py-5 md:px-6">
         <div className="flex flex-wrap items-start justify-between gap-4">

@@ -2,13 +2,14 @@ import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Virtuoso } from 'react-virtuoso';
 import { useFloating, autoUpdate, offset, flip, shift, FloatingPortal, useDismiss, useInteractions } from '@floating-ui/react';
-import { MessageCircle, Search, Send, ChevronLeft, ChevronRight, ChevronDown, Check, Clock, Paperclip, Copy, Edit2, Trash2, X, MoreVertical, Image, Film, Music, FileText, Smile, Mic, Square, CornerUpLeft, CornerUpRight, Pin, Star, CheckSquare, Forward, Download, ZoomIn, ZoomOut, Phone, Video, User, Sparkles, ExternalLink, Plus, Tag, Camera } from 'lucide-react';
+import { MessageCircle, Search, Send, ChevronLeft, ChevronRight, ChevronDown, Check, Clock, Paperclip, Copy, Edit2, Trash2, X, MoreVertical, Image, Film, Music, FileText, Smile, Mic, Square, CornerUpLeft, CornerUpRight, Pin, Star, CheckSquare, Forward, Download, ZoomIn, ZoomOut, Phone, Video, Sparkles, ExternalLink, Plus, Tag, Camera } from 'lucide-react';
 import { io as socketIO } from 'socket.io-client';
 import { C } from '../constants/theme.js';
 import { useLeads, useLead, useAllianceInbox, useAllianceLead } from '../hooks/useLeads.js';
 import { api, allianceInboxApi } from '../services/api.js';
 import { labelsAsInboxTags } from './leads/labels/labelsApi.js';
 import { toast } from 'react-hot-toast';
+import getneraLogo from '../assets/gn-logo-mark.png';
 import { VoiceRecorder, voiceFileName } from '../components/chat/VoiceRecorder.jsx';
 import { CameraDialog } from '../components/chat/CameraDialog.jsx';
 import { SendPreview, toPending, MAX_FILE, MAX_FILES } from '../components/chat/SendPreview.jsx';
@@ -91,6 +92,13 @@ const replyWindowHoursLeft = (lastInboundAt) => {
 };
 
 const initialsOf = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+
+// Getnera's own chat shows its logo. WhatsApp does not give customers' photos to business apps, so they get initials.
+const GetneraAvatar = ({ size }) => (
+  <span aria-hidden="true" style={{ width: size, height: size, flexShrink: 0, borderRadius: '50%', background: '#fff', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <img src={getneraLogo} alt="" style={{ width: '62%', height: 'auto' }} />
+  </span>
+);
 
 const InitialsAvatar = ({ name, size = 44 }) => (
   <span aria-hidden="true" style={{ width: size, height: size, flexShrink: 0, borderRadius: '50%', background: '#dcfce7', color: '#15803d', fontWeight: 700, fontSize: size * 0.36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -204,7 +212,8 @@ const mergeMessages = (current, incoming) => {
   return merged;
 };
 
-export const InboxWorkspace = ({ mode = 'leados' }) => {
+export const InboxWorkspace = ({ mode = 'leados', supportNumber = null }) => {
+  const isGetnera = (lead) => Boolean(supportNumber) && String(lead?.phone || '').replace(/\D/g, '') === supportNumber;
   const alliance = mode === 'alliance';
   const location = useLocation();
   // The chat list reloads 300 ms after typing stops, not on every key.
@@ -1158,7 +1167,7 @@ return (
                   onClick={() => { setActiveLeadId(l.id); setShowChatOnMobile(true); }}
                   style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 12, padding: 12, border: 'none', borderBottom: '1px solid ' + LINE, background: 'transparent', cursor: 'pointer', textAlign: 'left', transition: 'background-color .15s' }}
                 >
-                  <InitialsAvatar name={l.name || l.phone} size={40} />
+                  {isGetnera(l) ? <GetneraAvatar size={40} /> : <InitialsAvatar name={l.name || l.phone} size={40} />}
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
                       <span style={{ fontSize: 14, fontWeight: unread ? 700 : 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.name || l.phone}</span>
@@ -1214,7 +1223,7 @@ return (
               setShowMessageSearchPanel(false);
             }}
           >
-            <InitialsAvatar name={activeObj?.name || activeObj?.phone} size={36} />
+            {isGetnera(activeObj) ? <GetneraAvatar size={36} /> : <InitialsAvatar name={activeObj?.name || activeObj?.phone} size={36} />}
             <span style={{ minWidth: 0, display: 'block' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeObj?.name || activeObj?.phone || (loadingLead ? 'Loading…' : '')}</span>
@@ -2249,8 +2258,8 @@ return (
 
               <div style={{ flex: 1, overflowY: 'auto' }}>
                 <div style={{ padding: '24px 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', borderBottom: '1px solid ' + C.border }}>
-                  <div style={{ width: 100, height: 100, borderRadius: '50%', background: C.bg, border: '1px solid ' + C.border, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-                  <User size={48} color={C.muted} />
+                  <div style={{ marginBottom: 16 }}>
+                  {isGetnera(activeObj) ? <GetneraAvatar size={100} /> : <InitialsAvatar name={activeObj?.name || activeObj?.phone} size={100} />}
                 </div>
                 <h2 style={{ margin: '0 0 8px 0', fontSize: 20, fontWeight: 600, color: C.text }}>{activeObj?.name}</h2>
                 <p style={{ margin: 0, fontSize: 14, color: C.muted }}>{activeObj?.phone || '+1 234 567 8900'}</p>

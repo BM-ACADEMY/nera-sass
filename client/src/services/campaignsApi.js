@@ -36,6 +36,17 @@ export const campaignsApi = {
   cancel(id) {
     return api.request(`/api/campaigns/${id}/cancel`, { method: 'POST' });
   },
+  /** Sends the failed messages of a finished campaign again: { queued, waiting, opted_out }. */
+  retryFailed(id, headerMediaId) {
+    return api.request(`/api/campaigns/${id}/retry-failed`, { method: 'POST', body: JSON.stringify(headerMediaId ? { header_media_id: headerMediaId } : {}) });
+  },
+  /** One test message now: { test: { id, ok, error_code, error_message } }. */
+  testSend(payload) {
+    return api.request('/api/campaigns/test-send', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  testSendStatus(id) {
+    return api.request(`/api/campaigns/test-send/${id}`);
+  },
   update(id, changes) {
     return api.request(`/api/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(changes) });
   },
@@ -55,6 +66,36 @@ export const campaignsApi = {
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) throw failure(response.status, data, 'Could not process this list. Please try again.');
+    return data;
+  },
+
+  /** Leads for the "Select leads" picker: { leads, total, page, page_size }. */
+  searchLeads({ clientId, q = '', status = '', labelId = '', page = 1 }) {
+    const params = new URLSearchParams({ client_id: String(clientId), page: String(page) });
+    if (q) params.set('q', q);
+    if (status) params.set('status', status);
+    if (labelId) params.set('label_id', String(labelId));
+    return api.request(`/api/campaigns/audience/leads?${params}`);
+  },
+  /** Saves the picked leads as the audience: { batch_id, count }. */
+  saveSelectedLeads({ clientId, leadIds }) {
+    return api.request('/api/campaigns/audience/selected', { method: 'POST', body: JSON.stringify({ client_id: clientId, lead_ids: leadIds }) });
+  },
+
+  /** Uploads the header image/video/document of a template; returns { media_id }. */
+  async uploadHeaderMedia({ file, clientId, format }) {
+    const form = new FormData();
+    form.append('client_id', String(clientId));
+    form.append('format', String(format || ''));
+    form.append('file', file);
+    let response;
+    try {
+      response = await fetch(`${API_URL}/api/campaigns/header-media`, { method: 'POST', headers: authHeaders(), body: form });
+    } catch {
+      throw failure(0, null, 'Could not reach the server. Check your internet connection and try again.');
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw failure(response.status, data, 'Could not upload the file. Please try again.');
     return data;
   },
 

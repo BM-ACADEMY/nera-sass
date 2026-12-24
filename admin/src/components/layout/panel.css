@@ -1,0 +1,58 @@
+/* Admin panel look and motion, the same as the customer panel's panel.css.
+   `data-panel="teal"` is on <html> except on WhatsApp Chat (Dashboard.jsx),
+   which keeps its own colours. */
+html[data-panel="teal"] {
+  --primary: #086561;
+  --ring: #0d9488;
+  --color-blue-50: #f0fdfa;
+  --color-blue-100: #ccfbf1;
+  --color-blue-200: #99f6e4;
+  --color-blue-300: #5eead4;
+  --color-blue-400: #2dd4bf;
+  --color-blue-500: #0d9488;
+  --color-blue-600: #0f766e;
+  --color-blue-700: #086561;
+  --color-blue-800: #115e59;
+  --color-blue-900: #134e4a;
+}
+/* Status badges stay blue: next to the green ones, teal would look the same. */
+html[data-panel="teal"] [data-slot="badge"] {
+  --color-blue-50: #eff6ff;
+  --color-blue-200: #bfdbfe;
+  --color-blue-700: #1d4ed8;
+}
+
+@keyframes panel-shimmer { to { background-position: -200% 0; } }
+@keyframes panel-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes panel-fade { from { opacity: 0; } }
+@keyframes panel-fade-out { to { opacity: 0; } }
+@keyframes panel-pop { from { opacity: 0; transform: translateY(-10px) scale(.98); } }
+@keyframes panel-pop-out { to { opacity: 0; transform: translateY(-6px) scale(.985); } }
+@keyframes panel-slide { from { transform: translateX(100%); } }
+@keyframes panel-slide-out { to { transform: translateX(100%); } }
+@keyframes panel-grow { from { transform: scaleX(0); } }
+@keyframes app-pulse { 50% { opacity: .5; } }
+
+html[data-panel="teal"] [data-slot="skeleton"] {
+  background: linear-gradient(90deg, #e9eef3 25%, #f5f8fa 50%, #e9eef3 75%) 0 0 / 200% 100%;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-panel="teal"] [data-slot="skeleton"] { animation: panel-shimmer 1.6s linear infinite; }
+  .app-pulse { animation: app-pulse 1.6s ease-in-out infinite; }
+  /* No fill after the end: a lasting transform would trap fixed children. */
+  .page-enter { animation: panel-rise 280ms cubic-bezier(.16, 1, .3, 1); }
+  .bar-grow { transform-origin: left; animation: panel-grow 700ms cubic-bezier(.16, 1, .3, 1); }
+
+  html[data-panel="teal"] :is([data-slot="dialog-overlay"], [data-slot="sheet-overlay"]),
+  .search-overlay { animation: panel-fade 180ms ease-out; }
+  html[data-panel="teal"] [data-slot="sheet-overlay"][data-state="closed"],
+  .search-overlay[data-state="closed"] { animation: panel-fade-out 160ms ease-in forwards; }
+  html[data-panel="teal"] [data-slot="dialog-content"][data-state="open"] { animation: panel-pop 220ms cubic-bezier(.16, 1, .3, 1); }
+  html[data-panel="teal"] [data-slot="sheet-content"].inset-y-0.right-0[data-state="open"] { animation: panel-slide 320ms cubic-bezier(.16, 1, .3, 1); }
+  html[data-panel="teal"] [data-slot="sheet-content"].inset-y-0.right-0[data-state="closed"] { animation: panel-slide-out 200ms ease-in forwards; }
+
+  .search-panel[data-state="open"] { animation: panel-pop 260ms cubic-bezier(.16, 1, .3, 1); }
+  .search-panel[data-state="closed"] { animation: panel-pop-out 160ms ease-in forwards; }
+}

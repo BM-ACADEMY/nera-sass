@@ -88,11 +88,11 @@ const SessionsSettings = () => {
   };
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <SettingsPageHeader section="sessions" />
       <div className="mb-4 flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={load} disabled={loading}><FiRefreshCw className={cn(loading && 'animate-spin')} /> Refresh</Button>
-        <Button variant="destructive" size="sm" disabled={!data} onClick={signOutOthers}><FiLogOut /> Sign out all other devices</Button>
+        <Button variant="outline" className="border-rose-200 text-rose-700 hover:bg-rose-50" size="sm" disabled={!data} onClick={signOutOthers}><FiLogOut /> Sign out all other devices</Button>
       </div>
 
       {error && (
@@ -109,7 +109,7 @@ const SessionsSettings = () => {
       <Card className="gap-0 overflow-hidden p-0">
         {!data && !error && [0, 1].map((i) => (
           <div key={i} className="flex items-center gap-3 border-b border-border p-4 last:border-b-0">
-            <Skeleton className="size-11 rounded-xl" />
+            <Skeleton className="size-6 rounded-md" />
             <div className="flex-1 space-y-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-3 w-72" /></div>
           </div>
         ))}
@@ -117,9 +117,7 @@ const SessionsSettings = () => {
           const Icon = ICONS[deviceKind(s)];
           return (
             <div key={s.id} className="flex flex-col gap-3 border-b border-border p-4 last:border-b-0 sm:flex-row sm:items-center">
-              <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', s.current ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-600')}>
-                <Icon size={20} />
-              </span>
+              <Icon aria-hidden="true" className={cn('size-5 shrink-0', s.current ? 'text-blue-700' : 'text-slate-500')} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-slate-900">{sessionTitle(s)}</span>

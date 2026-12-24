@@ -7,6 +7,9 @@
  * The tenant always comes from the signed-in user, never from the request.
  */
 const express = require('express');
+const { platformNumber } = require('../services/platformInbox');
+const supportChat = require('../services/supportChat');
+const assistant = require('../services/assistant');
 const { Tenants, Invitations } = require('../models');
 const { runAsSystem } = require('../services/tenantContext');
 const { requirePermission, can, grantableSections, SECTIONS } = require('../services/permissions');
@@ -18,6 +21,8 @@ const invitations = require('../services/invitations');
 const userAdmin = require('../services/userAdmin');
 const teamMembers = require('../services/teamMembers');
 const audit = require('../services/audit');
+const messagingApiGate = require('../services/messagingApiGate');
+const workspaceType = require('../services/workspaceType');
 
 const router = express.Router();
 
@@ -38,14 +43,21 @@ const actorOf = (req) => ({ id: req.user.id, kind: 'tenant', role: req.identity.
 router.get('/tenant', async (req, res) => {
   try {
     const tenantId = req.identity.tenantId;
-    const [tenant, seats, limits, subscription] = await Promise.all([
-      runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, id: 1, name: 1, status: 1, language: 1, currency: 1, tax_treatment: 1, timezone: 1, owner_user_id: 1, created_at: 1, ai_enabled: 1 }).lean(), 'team'),
+    const [tenant, seats, limits, subscription, supportNumber] = await Promise.all([
+      runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, id: 1, name: 1, status: 1, language: 1, currency: 1, tax_treatment: 1, timezone: 1, owner_user_id: 1, created_at: 1, ai_enabled: 1, messaging_api: 1, workspace_type: 1, support_whatsapp: 1 }).lean(), 'team'),
       seatUsage(tenantId),
       billingLimits.limits(null),
       billingSubscriptions.current(),
+      platformNumber(),
     ]);
+    // Only the switch leaves the server, never the approved sending numbers.
+    const messagingApiEnabled = messagingApiGate.isEnabled(tenant);
+    if (tenant) delete tenant.messaging_api;
     return res.json({
-      tenant,
+      tenant: tenant && { ...tenant, workspace_type: workspaceType.typeOf(tenant), messaging_api_enabled: messagingApiEnabled },
+      support_chat_enabled: supportChat.enabled(),
+      assistant_enabled: assistant.enabled(),
+      support_number: supportNumber, // Getnera's own WhatsApp number, for its logo in WhatsApp Chat
       lifecycle: { state: req.lifecycle.state, access: req.lifecycle.access },
       // Seats come from the plan (plus extra seats from the wallet); a
       // workspace without a plan keeps its single login.
@@ -59,6 +71,7 @@ router.get('/tenant', async (req, res) => {
         manage_billing: can(req.identity, 'billing.manage'),
         view_activity: can(req.identity, 'activity.view'),
         manage_integrations: can(req.identity, 'integrations.manage'),
+        manage_api_keys: can(req.identity, 'api_keys.manage'),
       },
       // The sidebar sections this person can open (the server refuses the rest).
       role: req.identity.role,
@@ -85,6 +98,10 @@ router.patch('/tenant/settings', requirePermission('tenant.settings'), async (re
       const value = String(req.body[field]).trim();
       if (!value || value.length > 40) return res.status(400).json({ error: 'Choose a language from the list.' });
       changes[field] = value;
+    }
+    if (req.body?.support_whatsapp !== undefined) {
+      if (typeof req.body.support_whatsapp !== 'boolean') return res.status(400).json({ error: 'support_whatsapp must be true or false.' });
+      changes.support_whatsapp = req.body.support_whatsapp;
     }
     if (!Object.keys(changes).length) return res.status(400).json({ error: 'Nothing to update' });
     const tenantId = req.identity.tenantId;

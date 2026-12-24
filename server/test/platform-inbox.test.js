@@ -322,6 +322,18 @@ test('Platform WhatsApp inbox', async (t) => {
     assert.deepStrictEqual(shared.body.links.map((l) => l.url), ['https://getnera.in/demo']);
   });
 
+  await t.test('I11. A message type Meta does not pass on gets a readable note, not "[unsupported]"', async () => {
+    await seed();
+    await postWebhook(JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: {
+      metadata: { phone_number_id: PLATFORM_PHONE }, contacts: [{ wa_id: '919876543210' }],
+      messages: [{ from: '919876543210', id: 'wamid.unsup', timestamp: String(Math.floor(Date.now() / 1000)), type: 'unsupported', errors: [{ code: 131051, title: 'Message type unknown' }] }],
+    } }] }] }));
+    const saved = await PlatformWaMessages.findOne({ wa_message_id: 'wamid.unsup' }).lean();
+    assert.ok(saved.text && !saved.text.includes('[unsupported]'), saved.text);
+    const contact = await PlatformWaContacts.findOne({}).lean();
+    assert.ok(!contact.last_message_preview.includes('[unsupported]'));
+  });
+
   await t.test('I10. Assigning chats and labels', async () => {
     const { ops } = await seed();
     await postWebhook(inbound('hello'));

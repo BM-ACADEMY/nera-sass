@@ -1,12 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { io as socketIO } from 'socket.io-client';
-import { FiGrid, FiUsers, FiCheckSquare, FiSmartphone, FiFileText, FiSend, FiCpu, FiBarChart2, FiSettings, FiCalendar, FiPackage, FiLogOut, FiMoreVertical, FiCreditCard, FiMonitor, FiUserPlus } from 'react-icons/fi';
+import { FiSettings, FiLogOut, FiMoreVertical, FiCreditCard, FiMonitor } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
-import getneraLogo from '../../assets/getnera-logo.png';
+import getneraLogo from '../../assets/gn-logo-light.png';
+import {
+  BrainIcon, CalendarIcon, CampaignsIcon, DashboardIcon, DeliveryIcon, DocsIcon, KeysIcon, LeadsIcon, NumbersIcon,
+  PluginsIcon, ReportsIcon, SupportIcon, TasksIcon, TemplatesIcon, UsageIcon, UsersIcon,
+} from './NavIcons.jsx';
 import { api } from '../../services/api.js';
 import { roleLabel } from '../../views/settings/settingsPolicy.js';
 import { canSeeTeam, menuSections, mySections, hasSection } from '../../views/settings/teamPolicy.js';
+import { canSeeDeveloper } from '../../views/developer/developerPolicy.js';
+import { useApiOnly } from '../../views/developer/ApiOnlyContext.js';
+import { menuForWorkspace } from '../../views/developer/workspaceTypePolicy.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
@@ -19,63 +26,64 @@ import {
 // `section`: shown only to people given that section (Owners have all);
 // `permission`: shown only with that GET /api/tenant permission flag.
 export const SECTIONS = [
-  { label: 'Overview', items: [{ path: '/dashboard', icon: FiGrid, label: 'Dashboard', section: 'dashboard' }] },
+  { label: 'Overview', items: [{ path: '/dashboard', icon: DashboardIcon, label: 'Dashboard', section: 'dashboard' }] },
   {
     label: 'Sales',
     items: [
-      { path: '/leads', icon: FiUsers, label: 'Leads', section: 'leads' },
-      { path: '/sales-tasks', icon: FiCheckSquare, label: 'Sales Task', badge: 'tasks', section: 'sales_tasks' },
+      { path: '/leads', icon: LeadsIcon, label: 'Leads', section: 'leads' },
+      { path: '/sales-tasks', icon: TasksIcon, label: 'Sales Task', badge: 'tasks', section: 'sales_tasks' },
     ],
   },
   // Only for people who may see the team (GET /api/tenant permissions.view_team).
-  { label: 'Workspace', items: [{ path: '/team', icon: FiUserPlus, label: 'Team', permission: 'view_team' }] },
+  { label: 'Workspace', items: [{ path: '/team', icon: UsersIcon, label: 'Team', permission: 'view_team' }] },
   {
     label: 'WhatsApp',
     items: [
       { path: '/inbox', label: 'WhatsApp Chat', whatsapp: true, section: 'inbox' },
       // Connecting the number is for Owners.
-      { path: '/whatsapp', icon: FiSmartphone, label: 'WhatsApp Number', permission: 'manage_whatsapp' },
-      { path: '/templates', icon: FiFileText, label: 'Templates', section: 'templates' },
-      { path: '/campaigns', icon: FiSend, label: 'Campaigns', section: 'campaigns' },
+      { path: '/whatsapp', icon: NumbersIcon, label: 'WhatsApp Number', permission: 'manage_whatsapp' },
+      { path: '/templates', icon: TemplatesIcon, label: 'Templates', section: 'templates' },
+      { path: '/campaigns', icon: CampaignsIcon, label: 'Campaigns', section: 'campaigns' },
     ],
   },
-  { label: 'AI', items: [{ path: '/brain', icon: FiCpu, label: 'AI Brain', section: 'ai_brain' }] },
+  { label: 'AI', items: [{ path: '/brain', icon: BrainIcon, label: 'AI Brain', section: 'ai_brain' }] },
   {
     label: 'Plugins',
     items: [
-      { path: '/plugins', icon: FiPackage, label: 'Plugins', section: 'plugins' },
-      { path: '/calendar', icon: FiCalendar, label: 'Calendar', section: 'plugins' },
+      { path: '/plugins', icon: PluginsIcon, label: 'Plugins', section: 'plugins' },
+      { path: '/calendar', icon: CalendarIcon, label: 'Calendar', section: 'plugins' },
     ],
   },
-  { label: 'Insights', items: [{ path: '/reports', icon: FiBarChart2, label: 'Reports', section: 'reports' }] },
+  { label: 'Insights', items: [{ path: '/reports', icon: ReportsIcon, label: 'Reports', section: 'reports' }] },
+  // Messaging API: only when staff switched it on for the workspace and the
+  // person may manage API keys (GET /api/tenant).
+  {
+    label: 'Developer',
+    items: [
+      { path: '/developer/api-keys', icon: KeysIcon, label: 'API Keys', permission: 'developer' },
+      { path: '/developer/delivery-log', icon: DeliveryIcon, label: 'Delivery Log', permission: 'developer' },
+      { path: '/developer/usage', icon: UsageIcon, label: 'Usage & Plan', permission: 'developer' },
+      { path: '/developer/docs', icon: DocsIcon, label: 'API Docs', permission: 'developer' },
+    ],
+  },
+  // For everyone in the workspace.
+  { label: 'Help', items: [{ path: '/support', icon: SupportIcon, label: 'Support' }] },
 ];
 
-const AppSidebar = ({ onLogout }) => {
+const AppSidebar = ({ onLogout, workspace }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
   const { isMobile, setOpenMobile } = useSidebar();
   const [taskUnread, setTaskUnread] = useState(0);
-  const [permissions, setPermissions] = useState(null);
-
-  // The server's permission flags and sections decide the gated items. Asked
-  // once per role and sections; a failed request is tried again on the next
-  // page change. Until it answers, the signed-in user's own sections are used.
-  const askedFor = useRef(null);
-  const accessKey = `${user?.role}|${(user?.sections || []).join(',')}`;
-  useEffect(() => {
-    if (askedFor.current === accessKey) return;
-    askedFor.current = accessKey;
-    api.getTenant()
-      .then((data) => setPermissions({
-        view_team: canSeeTeam(data.permissions),
-        manage_whatsapp: Boolean(data.permissions?.manage_whatsapp),
-        sections: Array.isArray(data.sections) ? data.sections : mySections(user),
-      }))
-      .catch(() => { askedFor.current = null; });
-  }, [accessKey, location.pathname, user]);
-  const access = permissions || { view_team: false, manage_whatsapp: user?.role === 'owner', sections: mySections(user) };
-  const canTasks = hasSection(access.sections, 'sales_tasks');
+  const apiOnly = useApiOnly();
+  const access = {
+    view_team: canSeeTeam(workspace.permissions),
+    manage_whatsapp: Boolean(workspace.permissions?.manage_whatsapp),
+    developer: canSeeDeveloper(workspace),
+    sections: Array.isArray(workspace.sections) ? workspace.sections : mySections(user),
+  };
+  const canTasks = !apiOnly && hasSection(access.sections, 'sales_tasks');
 
   useEffect(() => {
     if (!canTasks) return undefined;
@@ -108,27 +116,27 @@ const AppSidebar = ({ onLogout }) => {
   const badgeOf = (item) => (item.badge === 'tasks' ? taskUnread : 0);
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
+    <Sidebar collapsible="icon" className="getnera-sidebar">
+      <SidebarHeader className="border-b border-sidebar-border/70 px-2 py-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="hover:bg-transparent active:bg-transparent">
-              <img src={getneraLogo} alt="" className="aspect-square size-8 shrink-0 rounded-lg object-cover" />
-              <div className="grid flex-1 text-left leading-tight">
-                <span className="truncate text-[15px] font-extrabold">Getnera</span>
-                <span className="truncate text-[11px] text-slate-400">{user?.tenant_name || 'Your workspace'}</span>
+            <SidebarMenuButton size="lg" className="getnera-brand group-data-[collapsible=icon]:size-9! hover:bg-transparent active:bg-transparent">
+              <img src={getneraLogo} alt="" className="size-9 shrink-0 object-contain" />
+              <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+                <span className="truncate text-[15px] font-bold tracking-tight text-white">Getnera</span>
+                <span className="truncate text-[11px] text-[#9ad5d4]">{user?.tenant_name || 'Your workspace'}</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
-        {menuSections(SECTIONS, access).map((section) => (
-          <SidebarGroup key={section.label}>
-            <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
+      <SidebarContent className="no-scrollbar gap-0.5 py-2">
+        {menuForWorkspace(menuSections(SECTIONS, access), apiOnly).map((section) => (
+          <SidebarGroup key={section.label} className="getnera-nav-group px-2.5 py-1.5">
+            <SidebarGroupLabel className="h-6 px-2 text-[11px] font-semibold tracking-wider uppercase text-[#80d0cf]/80 group-data-[collapsible=icon]:hidden">{section.label}</SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-0.5">
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const badge = badgeOf(item);
@@ -138,13 +146,13 @@ const AppSidebar = ({ onLogout }) => {
                         isActive={isActive(item.path)}
                         tooltip={badge ? `${item.label} (${badge})` : item.label}
                         onClick={() => go(item.path)}
-                        className={item.whatsapp ? 'data-[active=true]:bg-green-50 data-[active=true]:text-green-800' : undefined}
+                        className="getnera-nav-item group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!"
                       >
-                        {item.whatsapp ? <FaWhatsapp className="text-[#25D366]" /> : <Icon />}
-                        <span>{item.label}</span>
+                        <span className="getnera-nav-icon">{item.whatsapp ? <FaWhatsapp className="ni-whatsapp" /> : <Icon />}</span>
+                        <span className="getnera-nav-label">{item.label}</span>
                       </SidebarMenuButton>
                       {badge > 0 && (
-                        <SidebarMenuBadge className="rounded-full bg-blue-600 text-white peer-data-[active=true]/menu-button:text-white">{badge > 99 ? '99+' : badge}</SidebarMenuBadge>
+                        <SidebarMenuBadge className="top-1/2! right-2 -translate-y-1/2 rounded-full bg-teal-300 text-teal-950 peer-data-[active=true]/menu-button:text-teal-950">{badge > 99 ? '99+' : badge}</SidebarMenuBadge>
                       )}
                     </SidebarMenuItem>
                   );
@@ -155,16 +163,16 @@ const AppSidebar = ({ onLogout }) => {
         ))}
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarMenu>
+      <SidebarFooter className="border-t border-sidebar-border/70 p-2">
+        <SidebarMenu className="getnera-account-menu">
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" isActive={isActive('/settings') || isActive('/billing')} className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                <SidebarMenuButton size="lg" isActive={isActive('/settings') || isActive('/billing')} className="getnera-account-button group-data-[collapsible=icon]:size-9! data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-800">
                     {user?.name ? user.name.trim()[0].toUpperCase() : 'U'}
                   </span>
-                  <div className="grid flex-1 text-left leading-tight">
+                  <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                     <span className="truncate text-[13px] font-semibold">{user?.name || 'User'}</span>
                     <span className="truncate text-[11.5px] text-slate-400">{user?.email || roleLabel(user?.role)}</span>
                   </div>
@@ -179,7 +187,8 @@ const AppSidebar = ({ onLogout }) => {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => go('/settings')}><FiSettings /> Settings</DropdownMenuItem>
                 {/* Billing is for Owners and Admins (Admins can look, only Owners pay). */}
-                {user?.role !== 'staff' && <DropdownMenuItem onSelect={() => go('/billing')}><FiCreditCard /> Billing</DropdownMenuItem>}
+                {/* API only workspaces: their plan is on Developer → Usage & Plan. */}
+                {user?.role !== 'staff' && !apiOnly && <DropdownMenuItem onSelect={() => go('/billing')}><FiCreditCard /> Billing</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => go('/account/sessions')}><FiMonitor /> My sessions</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={onLogout}><FiLogOut /> Log out</DropdownMenuItem>

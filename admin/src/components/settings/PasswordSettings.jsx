@@ -74,12 +74,12 @@ const PasswordSettings = () => {
   };
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <SettingsPageHeader section="password" />
       <div className="flex flex-col gap-5">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm"><FiLock className="text-amber-600" /> Change password</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-sm"><FiLock className="text-slate-500" /> Change password</CardTitle>
             <CardDescription>Changing it signs you out on every other device.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -108,7 +108,7 @@ const PasswordSettings = () => {
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm"><FiLogOut className="text-rose-600" /> Sign out everywhere</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-sm"><FiLogOut className="text-slate-500" /> Sign out everywhere</CardTitle>
             <CardDescription>Lost a laptop or signed in on a shared computer? End every session, including this one.</CardDescription>
           </CardHeader>
           <CardContent>

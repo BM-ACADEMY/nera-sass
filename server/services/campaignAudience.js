@@ -59,6 +59,58 @@ async function resolveAudience(campaign) {
   return Leads.find(filter, LEAD_FIELDS).lean();
 }
 
+const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Leads of a brand for the "Select leads" picker: search by name or phone,
+ * optional status / label filter, newest first. Each lead says whether a
+ * marketing message can reach it (consent: opted_in | opted_out | none).
+ */
+async function searchLeads({ clientId, q = '', status = '', labelId = null, page = 1, pageSize = 50 }) {
+  const filter = { client_id: Number(clientId) };
+  const text = String(q || '').trim().slice(0, 60);
+  if (text) {
+    const digits = text.replace(/\D/g, '');
+    const or = [{ name: { $regex: escapeRegex(text), $options: 'i' } }];
+    if (digits.length >= 3) or.push({ phone: { $regex: escapeRegex(digits) } });
+    filter.$or = or;
+  }
+  if (status && status !== 'all') filter.status = String(status);
+  if (filled(labelId)) filter.id = { $in: await leadLabels.leadIdsWith(labelId) };
+  const size = Math.min(100, Math.max(1, Number(pageSize) || 50));
+  const skip = (Math.max(1, Number(page) || 1) - 1) * size;
+  const [total, rows] = await Promise.all([
+    Leads.countDocuments(filter),
+    Leads.find(filter, LEAD_FIELDS).sort({ id: -1 }).skip(skip).limit(size).lean(),
+  ]);
+  const keys = [...new Set(rows.map((lead) => consent.phoneKeyOf(lead.phone)).filter((key) => key.length === 10))];
+  const consents = keys.length ? await WhatsappConsents.find({ phone_key: { $in: keys } }, { _id: 0, phone_key: 1, status: 1 }).lean() : [];
+  const byKey = new Map(consents.map((row) => [row.phone_key, row]));
+  const leads = rows.map((lead) => {
+    const row = byKey.get(consent.phoneKeyOf(lead.phone));
+    const state = consent.digitsOf(lead.phone).length < 10 ? 'invalid_phone'
+      : consent.optedOut(lead, row) ? 'opted_out' : row?.status === 'opted_in' ? 'opted_in' : 'none';
+    return { id: lead.id, name: lead.name || '', phone: lead.phone || '', status: lead.status || '', consent: state };
+  });
+  return { leads, total, page: Math.max(1, Number(page) || 1), page_size: size };
+}
+
+/**
+ * Stores picked leads as an audience batch ("csv_sel_..."), the same kind an
+ * uploaded list makes, so preview, send and reports treat it the same way.
+ * Only leads of this brand (and tenant) are kept.
+ */
+async function saveSelectedLeads({ clientId, leadIds, now = new Date() }) {
+  const ids = [...new Set((Array.isArray(leadIds) ? leadIds : []).map(Number).filter(Number.isSafeInteger))].slice(0, 10000);
+  const found = ids.length ? await Leads.find({ id: { $in: ids }, client_id: Number(clientId) }, { _id: 0, id: 1 }).lean() : [];
+  if (!found.length) return { batch_id: null, count: 0 };
+  const batchId = `csv_sel_${now.getTime()}_${Math.random().toString(36).slice(2, 8)}`;
+  await CampaignImportRecipients.insertMany(found.map((lead, index) => ({
+    batch_id: batchId, lead_id: lead.id, created_at: new Date(now.getTime() + index), template_parameters: {},
+  })));
+  return { batch_id: batchId, count: found.length };
+}
+
 /**
  * This workspace's labels with how many leads carry each (of the brand when
  * clientId is given): [{ id, name, color, lead_count }], by name.
@@ -173,7 +225,7 @@ async function previewCampaign(input) {
   const leads = brand && (!hasTag || label) ? await resolveAudience({ client_id: brand.id, target_status: target, target_label_id: label ? label.id : null }) : [];
   const sorted = await classify(leads);
   out.audience = {
-    kind: target.startsWith('csv_') ? 'uploaded_list' : hasTag ? 'tag' : target === 'all' ? 'all' : 'status',
+    kind: target.startsWith('csv_sel_') ? 'selected_leads' : target.startsWith('csv_') ? 'uploaded_list' : hasTag ? 'tag' : target === 'all' ? 'all' : 'status',
     total: leads.length,
     will_send: sorted.eligible.length,
     left_out: { opted_out: sorted.opted_out, no_consent: sorted.no_consent, invalid_phone: sorted.invalid_phone },
@@ -221,4 +273,4 @@ async function previewCampaign(input) {
   return out;
 }
 
-module.exports = { resolveAudience, listTags, listLabels, labelIdOf, classify, previewCampaign, maskPhone, audienceCounts, sendingBudget, statusLabel };
+module.exports = { resolveAudience, listTags, listLabels, labelIdOf, classify, previewCampaign, maskPhone, audienceCounts, sendingBudget, statusLabel, searchLeads, saveSelectedLeads };

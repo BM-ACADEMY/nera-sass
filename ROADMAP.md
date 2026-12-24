@@ -1,6 +1,6 @@
 # Getnera roadmap
 
-Updated 2026-11-25. Tick a box when done. Dates are targets.
+Updated 2026-12-19. Tick a box when done. Dates are targets.
 
 Getnera is the WhatsApp inbox, CRM and AI reply product. Pilots are free: each
 customer brings their own WhatsApp Business account and pays Meta directly.
@@ -35,6 +35,15 @@ Prices confirmed by Kamar (14 Nov): Desk ₹799, WhatsApp ₹1999, Complete ₹3
 ### Meta App Review
 - Owner: Aakash · Priority: High
 - [ ] Check the status of the submission (30 Oct); keep the reviewer workspace working
+
+### Messaging API (OTP add-on): OTP template cannot be created from the panel
+- Owner: Aakash · Priority: High · Found: 2026-12-14 on staging (ES Test workspace)
+- Problem: a workspace connected through Embedded Signup (new Getnera API app) cannot create an OTP (Authentication) template in Templates. Meta answers "This WhatsApp Business account does not have permission to create message template" (code 10, subcode 2388185). Reading and syncing templates works; only creating is blocked.
+- Cause: the new Getnera API app's App Review (submitted 8 Dec) is not approved yet, so its tokens cannot manage templates on a customer-owned WABA.
+- For now: create the OTP template in WhatsApp Manager (Authentication → One-time passcode → Copy code, 5-minute expiry), then refresh Templates in the panel.
+- [ ] Show a clear message in Templates instead of Meta's error: the connection is waiting for Meta approval, create the template in WhatsApp Manager for now
+- [ ] After App Review approval: create `es_login_otp` from the panel on staging and check it reaches APPROVED
+- [ ] Then test OTP send and verify through the API with a test key and a live key
 
 ### Old token clean-up (call with Kamar)
 - Owner: Aakash + Kamar · Due: when Kamar sets the time · Priority: High
@@ -138,6 +147,17 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - Owner: Aakash · Priority: Normal
 - [ ] After App Review approval, build Embedded Signup so customers connect their own WhatsApp account
 
+### Flow V2: self-serve sign-up in 4 taps (#562)
+- Owner: Aakash · Priority: Normal · Brief: [docs/flow-v2-brief.md](docs/flow-v2-brief.md) (brief only, nothing built)
+- Goal: sign-up to first result in 4 taps or fewer, with no staff step
+- [ ] Decide the 4 open points (trial, MFA, Embedded Signup, OTP rate limits)
+- [ ] Screenshots of the 4 screens reviewed before building
+- [ ] Sign up with WhatsApp number + 6-digit OTP; workspace and login are created on the code, no password
+- [ ] Trial plan attached on sign-up so nothing is blocked by "no plan"
+- [ ] "Connect WhatsApp" button (Embedded Signup; needs App Review approval); API-only customers get their API key
+- [ ] First test message sent automatically; first-run checklist (Connect, Test, Invite)
+- [ ] OTP sign-up rate limits per number and per IP
+
 ## Decisions for Kamar
 
 ### Pilot customers and pricing
@@ -145,8 +165,16 @@ Meta does not tell us "this customer reported you". It shows the effect: the num
 - [x] Paid plan prices: Desk ₹799, WhatsApp ₹1999, Complete ₹3999 + GST (confirmed 14 Nov)
 - [ ] Which customers get the first free pilots, and for how long
 
+### Flow V2 open points (docs/flow-v2-brief.md)
+- [ ] Free trial on sign-up: how long, and what limits
+- [ ] MFA at first sign-in: skip, or defer until later
+- [ ] Turn on Embedded Signup for new sign-ups, or keep manual WABA for now
+- [ ] OTP sign-up abuse control: rate limits per number and per IP
+
 ## History
 - 2026-11-20: first draft written from docs/launch-gap.md, docs/pilot-onboarding.md, docs/claude-pr-log.md and the code.
 - 2026-11-21: updated with the production and staging deploys of 21 Nov; old draft items kept above with their owners and dates.
 - 2026-11-23: added "AI Brain for every kind of business, with booking" and "Show when customers report or block the WhatsApp number".
 - 2026-11-25: added "Team page in the customer app (missing)", found while setting up BM Academy & BM TechX.
+- 2026-12-14: added "Messaging API (OTP add-on): OTP template cannot be created from the panel", found while testing the OTP add-on on staging.
+- 2026-12-19: added "Flow V2: self-serve sign-up in 4 taps (#562)" and its open points, from docs/flow-v2-brief.md.

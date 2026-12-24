@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { FiRefreshCw, FiAlertTriangle } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import { canSeeTeam } from '../settings/teamPolicy.js';
+import { ErrorCard, HeaderSkeleton, Page } from '../../components/layout/PageKit.jsx';
 import { TeamSection } from '../settings/TeamSection.jsx';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // /team: staff management, its own sidebar page. Shown only with the server's
@@ -24,17 +22,10 @@ export default function TeamPage() {
   if (data && !canSeeTeam(data.tenantInfo?.permissions)) return <Navigate to="/dashboard" replace />;
 
   return (
-    <div className="p-4 md:p-8">
-      {data ? <TeamSection {...data} /> : error ? (
-        <Card className="max-w-xl items-center gap-3 px-6 py-12 text-center">
-          <FiAlertTriangle className="size-7 text-amber-500" />
-          <div className="font-semibold">The team could not be loaded</div>
-          <p className="text-sm text-muted-foreground">{error}</p>
-          <Button variant="outline" onClick={load}><FiRefreshCw /> Try again</Button>
-        </Card>
-      ) : (
-        <div className="flex max-w-6xl flex-col gap-4"><Skeleton className="h-24 rounded-2xl" /><Skeleton className="h-64 rounded-2xl" /></div>
-      )}
-    </div>
+    <Page>
+      {data ? <TeamSection {...data} /> : error
+        ? <ErrorCard title="The team could not be loaded" error={error} onRetry={load} />
+        : <><HeaderSkeleton /><Skeleton className="h-24 rounded-2xl" /><Skeleton className="h-64 rounded-2xl" /></>}
+    </Page>
   );
 }

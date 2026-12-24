@@ -17,6 +17,9 @@ export const C = {
   dim: "#94a3b8",
 };
 
+// The same palette with the teal accent of the sidebar (components/layout/panel.css).
+export const PANEL = { ...C, accent: "#086561", accentDim: "#f0fdfa" };
+
 export const STYLE = [
   "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');",
   "*, *::before, *::after { box-sizing: border-box; }",

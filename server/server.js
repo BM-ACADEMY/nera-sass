@@ -537,7 +537,7 @@ const sendQueue = require('./services/whatsappSendQueue');
 const campaignAudience = require('./services/campaignAudience');
 const numberHealth = require('./services/numberHealth');
 const {
-  getTemplateVariableNumbers, validateCampaignTemplate, resolveCampaignParameter, validateCampaignParameterMappings,
+  getTemplateVariableNumbers, validateCampaignTemplate, resolveCampaignParameter, validateCampaignParameterMappings, MEDIA_HEADER_FORMATS,
 } = require('./services/campaignTemplates');
 const rateLimiter = sendQueue.rateLimiter;
 
@@ -625,6 +625,11 @@ const salesosRoutes = require('./routes/salesos');
 
 // Public price list for the getnera.in landing page (no login, active plans only).
 app.use('/api/public/plans', require('./routes/publicPlans'));
+// Public waitlist form on getnera.in (no login, opt-in required, rate-limited).
+app.use('/api/public/waitlist', require('./routes/publicWaitlist'));
+app.use('/api/public/otp-demo', require('./routes/publicOtpDemo'));
+// Public support form on getnera.in/customer-support: opens a ticket, replies go by email.
+app.use('/api/public/support', require('./routes/publicSupport'));
 // Settings > API keys (owner login): create, list, revoke Getnera API keys.
 app.use('/api/api-keys', require('./routes/apiKeys'));
 // Getnera API for customers' own systems: an API key, not a login, with a
@@ -658,6 +663,10 @@ app.post('/webhook/razorpay/billing', async (req, res) => {
 });
 // Customer data rights: contact/workspace CSV export, delete on request, reply webhook.
 app.use('/api', require('./routes/dataRights'));
+// Support tickets raised in the customer panel.
+app.use('/api/support', require('./routes/support'));
+// Getnera AI, the assistant in the customer panel (the admin one is in routes/admin.js).
+app.post('/api/assistant/ask', require('./middleware/authMiddleware').auth, require('./services/assistant').handler('client'));
 // Platform admin panel API: platform staff only.
 // The SalesOS maintenance routes POST /api/admin/{cleanup,retry,refresh-embeddings}
 // share this prefix. They pass through to SalesOS, which requires the internal
@@ -1090,6 +1099,7 @@ async function executeCampaign(campaign_id) {
       ...campaignRow,
       template_body: campaignTemplate.body, template_header: campaignTemplate.header, template_name: campaignTemplate.name,
       template_language: campaignTemplate.language, brand_name: campaignClient?.name ?? null,
+      header_format: String(campaignTemplate.header_format || '').toUpperCase(),
       wa_access_token: campaignClient?.wa_access_token ?? null, phone_number_id: campaignClient?.phone_number_id ?? null,
       whatsapp_status: campaignClient?.whatsapp_status ?? null,
     };
@@ -1110,6 +1120,12 @@ async function executeCampaign(campaign_id) {
     if (parameterError) {
       await Campaigns.updateOne({ id: campaign_id }, { $set: { status: 'failed' } });
       console.error(`Campaign ${campaign_id}: ${parameterError}`);
+      return;
+    }
+
+    if (MEDIA_HEADER_FORMATS.includes(campaign.header_format) && !campaign.header_media_id) {
+      await Campaigns.updateOne({ id: campaign_id }, { $set: { status: 'failed' } });
+      console.error(`Campaign ${campaign_id}: the template needs a header ${campaign.header_format.toLowerCase()} and none was uploaded`);
       return;
     }
 
@@ -1191,6 +1207,8 @@ async function executeCampaign(campaign_id) {
       template_language: campaign.template_language,
       template_body: campaign.template_body,
       template_header: campaign.template_header,
+      header_format: campaign.header_format,
+      header_media_id: campaign.header_media_id,
       template_parameters: campaign.template_parameters,
       campaign_name: campaign.name,
       brand_name: campaign.brand_name,
@@ -1395,6 +1413,13 @@ if (jobsEnabled()) scheduleJob('*/15 * * * *', () => {
   require('./services/billing/invoices').issueMissing()
     .then((result) => { if (result.issued || result.failed) console.log(`[Billing] Invoices issued late: ${result.issued}, failed: ${result.failed}`); })
     .catch((error) => console.error('[Billing] Invoice sweep failed:', error.message));
+});
+
+// Support: tickets resolved 7 days ago with no customer reply are closed.
+if (jobsEnabled()) scheduleJob('15 1 * * *', () => {
+  require('./services/supportTickets').closeStale()
+    .then((result) => { if (result.closed) console.log(`[Support] ${result.closed} resolved ticket(s) closed`); })
+    .catch((error) => console.error('[Support] Auto-close failed:', error.message));
 });
 
 // Tenant lifecycle (plan U6): stores each workspace's state daily and archives
@@ -1646,6 +1671,8 @@ function startBackgroundJobs() {
   }
   // Start campaign message queue processor
   startCampaignQueueProcessor();
+  // Campaigns from the platform's own number (admin panel Campaigns)
+  require('./services/platformCampaigns').startWorker({ ready: dbConnected, runAsSystem });
 
   // Reset any stuck publishing jobs on startup to prevent limbo states
   if (moduleEnabled('contentos')) models.PublishQueue.updateMany(

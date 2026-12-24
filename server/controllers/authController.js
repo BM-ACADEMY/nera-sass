@@ -105,7 +105,7 @@ async function afterPassword(user, req) {
     }
     if (defaultMethod === 'whatsapp') {
       try {
-        out.whatsapp = await whatsappOtp.sendCode(user, 'login');
+        out.whatsapp = await whatsappOtp.sendCode(user, 'login', { ip: req.ip });
       } catch (error) {
         out.whatsapp_error = error instanceof whatsappOtp.WhatsappOtpError ? error.message : 'The WhatsApp code could not be sent. Try again or use another method.';
         if (!(error instanceof whatsappOtp.WhatsappOtpError)) console.error('[account] WhatsApp sign-in code not sent:', error.message);
@@ -286,7 +286,7 @@ exports.sendMfaWhatsapp = async (req, res) => {
     const { user, tokenExp } = await resolveIdentity(req.body?.mfa_token, { purpose: 'mfa' });
     if (!mfa.methodsOf(user).includes('whatsapp')) return res.status(400).json({ error: 'WhatsApp codes are not turned on for this account' });
     status = async () => ({ ...(await whatsappOtp.loginStatus(user.id)), step_expires_in: Math.max(0, tokenExp - Math.floor(Date.now() / 1000)) });
-    const sent = await whatsappOtp.sendCode(user, 'login');
+    const sent = await whatsappOtp.sendCode(user, 'login', { ip: req.ip });
     return res.json({ ...sent, whatsapp_status: await status() });
   } catch (error) {
     if (status && error instanceof whatsappOtp.WhatsappOtpError) {
@@ -310,7 +310,7 @@ exports.sendReauthCode = async (req, res) => {
     const user = await sys(() => Users.findOne({ id: req.user.id }, { _id: 0 }).lean());
     if (!user) throw new AuthError(401, 'Not signed in');
     if (!mfa.methodsOf(user).includes(req.params.channel)) return res.status(400).json({ error: channel.off });
-    return res.json(await channel.otp.sendCode(user, 'reauth'));
+    return res.json(await channel.otp.sendCode(user, 'reauth', { ip: req.ip }));
   } catch (error) {
     if (!(error instanceof channel.ErrorClass) && !(error instanceof AuthError)) {
       console.error('[account] Confirmation code not sent:', error.message);
@@ -613,7 +613,7 @@ exports.startWhatsappSetup = async (req, res) => {
     await sys(() => Users.updateOne({ id: user.id, mfa_whatsapp_enabled: { $ne: true } }, { $set: { mfa_whatsapp_pending_number: number } }));
     const fresh = await sys(() => Users.findOne({ id: user.id }, { _id: 0 }).lean());
     try {
-      const sentCode = await whatsappOtp.sendCode(fresh, 'setup');
+      const sentCode = await whatsappOtp.sendCode(fresh, 'setup', { ip: req.ip });
       if (viaSession && req.authSession) await sys(() => Users.updateOne({ id: user.id }, { $set: setupOwner('whatsapp', req) }));
       return res.json(sentCode);
     } catch (error) {
@@ -904,6 +904,69 @@ exports.forgotPassword = async (req, res) => {
   } catch (error) {
     console.error('[account] forgot-password:', error.message);
     return res.json(answer);
+  }
+};
+
+// "Forgot password" on the admin and customer login: a 6-digit code by email.
+// The answer never says whether the email exists.
+const RESET_CODE_MINUTES = 10;
+const RESET_CODE_RESEND_SECONDS = 60;
+const RESET_CODE_MAX_ATTEMPTS = 5;
+const resetCodeHash = (userId, code) => sha256(`reset:${userId}:${code}`);
+
+exports.forgotPasswordCode = async (req, res) => {
+  const answer = { success: true, message: 'If an account exists for that email, a code has been sent.', resend_after: RESET_CODE_RESEND_SECONDS, expires_in: RESET_CODE_MINUTES * 60 };
+  try {
+    const email = normalizeEmail(req.body?.email);
+    if (!email) return res.json(answer);
+    const user = await sys(() => Users.findOne({ email, is_active: { $ne: false } }, { _id: 0 }).lean());
+    // audience 'app' (customer login) or 'admin' (staff login): each login only resets its own kind of account.
+    const audience = req.body?.audience === 'app' ? 'app' : 'admin';
+    const kind = user && describeUser(user).kind;
+    if (!user || (audience === 'admin' ? kind !== 'staff' : kind === 'staff')) return res.json(answer);
+    if (user.reset_code_sent_at && Date.now() - new Date(user.reset_code_sent_at).getTime() < RESET_CODE_RESEND_SECONDS * 1000) return res.json(answer);
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    await sys(() => Users.updateOne({ id: user.id }, {
+      $set: { reset_code_hash: resetCodeHash(user.id, code), reset_code_expires_at: new Date(Date.now() + RESET_CODE_MINUTES * 60000), reset_code_sent_at: new Date(), reset_code_attempts: 0 },
+    }));
+    await notify.passwordResetCodeEmail({ to: user.email, name: user.name, code, minutes: RESET_CODE_MINUTES, staff: audience === 'admin' })
+      .catch((error) => console.error('[account] Reset code email not sent:', error.message));
+    return res.json(answer);
+  } catch (error) {
+    console.error('[account] forgot-password-code:', error.message);
+    return res.json(answer);
+  }
+};
+
+exports.verifyResetCode = async (req, res) => {
+  const wrong = (extra = {}) => res.status(400).json({ error: 'The code is wrong or has expired', code: 'INVALID_RESET_CODE', ...extra });
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const code = String(req.body?.code || '').replace(/\s/g, '');
+    if (!email || !/^\d{6}$/.test(code)) return wrong();
+    const user = await sys(() => Users.findOne({ email, is_active: { $ne: false } }, { _id: 0 }).lean());
+    if (!user || !user.reset_code_hash || !user.reset_code_expires_at || new Date(user.reset_code_expires_at) <= new Date()
+      || (user.reset_code_attempts || 0) >= RESET_CODE_MAX_ATTEMPTS) return wrong({ attempts_left: 0 });
+    const expected = Buffer.from(user.reset_code_hash);
+    const given = Buffer.from(resetCodeHash(user.id, code));
+    if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {
+      const attempts = (user.reset_code_attempts || 0) + 1;
+      const update = attempts >= RESET_CODE_MAX_ATTEMPTS
+        ? { $unset: { reset_code_hash: '', reset_code_expires_at: '' }, $set: { reset_code_attempts: attempts } }
+        : { $set: { reset_code_attempts: attempts } };
+      await sys(() => Users.updateOne({ id: user.id }, update));
+      return wrong({ attempts_left: Math.max(0, RESET_CODE_MAX_ATTEMPTS - attempts) });
+    }
+    // Conditional on the same hash: a code is exchanged for a reset token once.
+    const token = crypto.randomBytes(32).toString('base64url');
+    const result = await sys(() => Users.updateOne({ id: user.id, reset_code_hash: user.reset_code_hash }, {
+      $set: { reset_token_hash: sha256(token), reset_token_expires_at: new Date(Date.now() + RESET_CODE_MINUTES * 60000) },
+      $unset: { reset_code_hash: '', reset_code_expires_at: '', reset_code_attempts: '' },
+    }));
+    if (result.modifiedCount !== 1) return wrong({ attempts_left: 0 });
+    return res.json({ success: true, token, expires_in: RESET_CODE_MINUTES * 60 });
+  } catch (error) {
+    return fail(res, error);
   }
 };
 

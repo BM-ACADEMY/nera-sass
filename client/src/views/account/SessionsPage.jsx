@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { FiMonitor, FiSmartphone, FiTablet, FiHelpCircle, FiMapPin, FiRefreshCw, FiLogOut, FiShield, FiEdit2 } from 'react-icons/fi';
+import { FiMonitor, FiSmartphone, FiTablet, FiHelpCircle, FiMapPin, FiRefreshCw, FiLogOut, FiEdit2 } from 'react-icons/fi';
 import { api } from '../../services/api.js';
+import { Page, PageHeader } from '../../components/layout/PageKit.jsx';
 import { timeAgo, shortDateTime, locationLabel, deviceLabel, sessionTitle, deviceKind, sessionsError, collectClientHints } from '../../services/sessionFormat.js';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -114,35 +115,25 @@ const SessionsPage = () => {
   const confirmError = (err, fallback) => ([403, 423].includes(err?.status) || err?.code === 'OTP_RESEND_WAIT' ? err.message : sessionsError(err, fallback));
 
   return (
-    <div className="mx-auto max-w-4xl p-4 md:p-6">
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-foreground"><FiShield className="text-blue-600" /> Where you're signed in</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Browsers and devices signed in to your account. If you don't recognise one, sign it out and change your password.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={load} disabled={loading}><FiRefreshCw className={loading ? 'animate-spin' : ''} /> Refresh</Button>
-          <Button variant="destructive" size="sm" disabled={!data} onClick={signOutOthers}>
-            <FiLogOut /> Sign out all other devices
-          </Button>
-        </div>
-      </div>
+    <Page>
+      <PageHeader title="My sessions" text="Browsers and devices signed in to your account. If you don't recognise one, sign it out and change your password.">
+        <Button variant="outline" className="bg-card" onClick={load} disabled={loading}><FiRefreshCw className={loading ? 'animate-spin' : ''} /> Refresh</Button>
+        <Button variant="destructive" disabled={!data} onClick={signOutOthers}><FiLogOut /> Sign out other devices</Button>
+      </PageHeader>
 
       {error && (
-        <Card className="mb-4 border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <Card className="border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error} <button type="button" className="ml-2 font-semibold underline" onClick={load}>Try again</button>
         </Card>
       )}
 
       {data && !data.current_session_tracked && (
-        <Card className="mb-4 border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <Card className="border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           This browser signed in before device tracking started, so it is not listed yet. Sign out and in again (or use "Sign out all other devices") and it will appear as "This device".
         </Card>
       )}
 
-      <Card className="gap-0 overflow-hidden p-0">
+      <Card className="gap-0 overflow-hidden rounded-2xl p-0 shadow-xs">
         {!data && !error && [0, 1, 2].map((i) => (
           <div key={i} className="flex items-center gap-3 border-b border-border p-4 last:border-b-0">
             <Skeleton className="size-11 rounded-xl" />
@@ -153,7 +144,7 @@ const SessionsPage = () => {
         {data && !sessions.length && <div className="p-6 text-center text-sm text-muted-foreground">No other signed-in devices.</div>}
       </Card>
       {data && sessions.length > 0 && !others.length && (
-        <p className="mt-3 text-center text-xs text-muted-foreground">You are signed in on this device only.</p>
+        <p className="text-center text-xs text-muted-foreground">You are signed in on this device only.</p>
       )}
 
       <RenameDeviceDialog
@@ -171,7 +162,7 @@ const SessionsPage = () => {
         sendCode={(password, channel) => api.post('/account/sessions/confirm-code', { password, channel })}
         messageOf={confirmError}
       />
-    </div>
+    </Page>
   );
 };
 

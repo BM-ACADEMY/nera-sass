@@ -22,7 +22,7 @@ import {
 
 // Platform navigation: brand, the menu in labelled sections, and the signed-in
 // admin (account settings and sign-out live in that profile menu).
-// `sections`: [{ label, items: [{ key, icon, label, badge?, whatsapp? }] }]
+// `sections`: [{ label, items: [{ key, icon, label, badge?, badgeText?, whatsapp? }] }]
 const AppSidebar = ({
   sections,
   activeTab,
@@ -45,15 +45,15 @@ const AppSidebar = ({
   };
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
+    <Sidebar collapsible="icon" className="getnera-sidebar">
+      <SidebarHeader className="border-b border-sidebar-border/70 px-2 py-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="hover:bg-transparent active:bg-transparent">
-              <img src={getneraLogo} alt="" className="aspect-square size-8 shrink-0 rounded-lg object-cover" />
-              <div className="grid flex-1 text-left leading-tight">
-                <span className="truncate text-[15px] font-extrabold">Getnera Admin</span>
-                <span className="truncate text-[11px] text-slate-400">
+            <SidebarMenuButton size="lg" className="getnera-brand group-data-[collapsible=icon]:size-9! hover:bg-transparent active:bg-transparent">
+              <img src={getneraLogo} alt="Getnera" className="size-9 shrink-0 rounded-lg object-contain" />
+              <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+                <span className="truncate text-[15px] font-bold tracking-tight text-white">Getnera Admin</span>
+                <span className="truncate text-[11px] text-[#9ad5d4]">
                   {workspaceCount} workspace{workspaceCount === 1 ? '' : 's'} · {userCount} users
                 </span>
               </div>
@@ -62,25 +62,29 @@ const AppSidebar = ({
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="no-scrollbar gap-0.5 py-2">
         {sections.filter((section) => section.items.length).map((section) => (
-          <SidebarGroup key={section.label}>
-            <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
+          <SidebarGroup key={section.label} className="getnera-nav-group px-2.5 py-1.5">
+            <SidebarGroupLabel className="h-6 px-2 text-[11px] font-semibold tracking-wider uppercase text-[#80d0cf]/80 group-data-[collapsible=icon]:hidden">
+              {section.label}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
-                {section.items.map(({ key, icon: Icon, label, badge, whatsapp }) => (
+              <SidebarMenu className="gap-0.5">
+                {section.items.map(({ key, icon: Icon, label, badge, badgeText = 'unread', whatsapp }) => (
                   <SidebarMenuItem key={key}>
                     <SidebarMenuButton
                       isActive={activeTab === key}
-                      tooltip={badge ? `${label} (${badge} unread)` : label}
+                      tooltip={badge ? `${label} (${badge} ${badgeText})` : label}
                       onClick={() => select(key)}
-                      className={whatsapp ? 'data-[active=true]:bg-green-50 data-[active=true]:text-green-800' : undefined}
+                      className="getnera-nav-item group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!"
                     >
-                      {whatsapp ? <FaWhatsapp className="text-[#25D366]" /> : <Icon />}
-                      <span>{label}</span>
+                      <span className="getnera-nav-icon">
+                        {whatsapp ? <FaWhatsapp className="ni-whatsapp" /> : <Icon />}
+                      </span>
+                      <span className="getnera-nav-label">{label}</span>
                     </SidebarMenuButton>
                     {badge > 0 && (
-                      <SidebarMenuBadge className={`rounded-full ${whatsapp ? 'bg-[#25D366]' : 'bg-blue-600'} text-white peer-data-[active=true]/menu-button:text-white`}>
+                      <SidebarMenuBadge className="top-1/2! right-2 -translate-y-1/2 rounded-full bg-teal-300 text-teal-950 peer-data-[active=true]/menu-button:text-teal-950">
                         {badge > 99 ? '99+' : badge}
                       </SidebarMenuBadge>
                     )}
@@ -92,14 +96,14 @@ const AppSidebar = ({
         ))}
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarMenu>
+      <SidebarFooter className="border-t border-sidebar-border/70 p-2">
+        <SidebarMenu className="getnera-account-menu">
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" isActive={activeTab === 'settings'} className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
+                <SidebarMenuButton size="lg" isActive={activeTab === 'settings'} className="getnera-account-button group-data-[collapsible=icon]:size-9! data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
                   <UserAvatar name={userProfile?.name} role={userProfile?.staff_role || 'superadmin'} size={32} />
-                  <div className="grid flex-1 text-left leading-tight">
+                  <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                     <span className="truncate text-[13px] font-semibold">{userProfile?.name || 'Platform Admin'}</span>
                     <span className="truncate text-[11.5px] text-slate-400">{userProfile?.email || ''}</span>
                   </div>

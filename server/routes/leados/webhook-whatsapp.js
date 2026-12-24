@@ -6,7 +6,8 @@
 const { postToN8n } = require('../../services/n8n');
 const aiLatency = require('../../services/aiLatency');
 const { reviewTiming } = require('../../services/metaTemplateApi');
-const { MetaWhatsappTemplates } = require('../../models');
+const { MetaWhatsappTemplates, CampaignMessageQueue } = require('../../models');
+const messagingApiReceipts = require('../../services/messagingApiReceipts');
 const { notifyStaff } = require('../../services/realtime');
 const alerts = require('../../services/alerts');
 const campaignStats = require('../../services/campaignStats');
@@ -320,7 +321,14 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               const errorMsg = s.errors ? s.errors[0].title : null;
               if (!wamid) continue;
 
-              await Messages.updateMany({ wa_msg_id: wamid }, { $set: { status: newStatus } });
+              // Receipts can arrive late or twice: a chat message only moves forward (sent < delivered < read),
+              // so a late "delivered" never overwrites "read". "failed" is always recorded.
+              const rank = campaignStats.RANK[newStatus];
+              const notAhead = rank ? { status: { $nin: Object.keys(campaignStats.RANK).filter((st) => campaignStats.RANK[st] >= rank) } } : {};
+              await Messages.updateMany({ wa_msg_id: wamid, ...notAhead }, { $set: { status: newStatus } });
+              // Messaging API sends: a message Meta accepted but could not deliver turns its delivery-log row to failed, with the reason.
+              await messagingApiReceipts.recordDeliveryFailure({ wamid, status: newStatus, errors: s.errors })
+                .catch((err) => console.error('[Webhook Status] API delivery log update failed:', err.message));
               if (newStatus === 'failed') {
                 // Rate-limit and spam-rate errors are signals about the number.
                 const errorCode = s.errors?.[0]?.code;
@@ -330,7 +338,13 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
                 }
               }
               if (newStatus === 'failed' && errorMsg) {
-                await CampaignLogs.updateMany({ wa_message_id: wamid }, { $set: { status: newStatus, error_message: errorMsg } });
+                const failure = { status: newStatus, error_message: errorMsg, error_code: s.errors[0].code ?? null };
+                await CampaignLogs.updateMany({ wa_message_id: wamid }, { $set: failure });
+                // The queue row too, so "Retry failed" and a test send know it did not arrive.
+                await CampaignMessageQueue.updateOne(
+                  { wa_message_id: wamid, status: 'sent', $or: [{ campaign_id: { $ne: null } }, { source: 'campaign_test' }] },
+                  { $set: { ...failure, processed_at: new Date() } },
+                );
               } else if (campaignStats.RANK[newStatus]) {
                 // delivered / read only ever move a message forward, whatever order Meta's receipts arrive in
                 await campaignStats.advanceByMessageId(wamid, newStatus);
@@ -357,6 +371,8 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               console.log(`[Webhook] Ignored a message from an erased contact (tenant ${client.tenant_id})`);
               continue;
             }
+            // Getnera's own ticket updates are shown in the chat; the AI never answers or follows them up.
+            const fromPlatform = await platformInbox.isPlatformNumber(phone);
             const isForwarded = msg.context?.forwarded || msg.context?.frequently_forwarded || false;
             const waMessageId = msg.id;
             const referralAdId = msg.referral?.source_id ? String(msg.referral.source_id) : null;
@@ -373,6 +389,10 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
             const described = describeInbound(msg);
             let text = described.text;
             let msgType = described.msgType;
+            if (fromPlatform && msg.type === 'unsupported') {
+              const sentText = await platformInbox.sentTemplateText({ to: value.metadata?.display_phone_number, at: Number(msg.timestamp) * 1000 || Date.now() });
+              if (sentText) { text = sentText; msgType = 'text'; }
+            }
             const mediaUrl = described.mediaId ? `https://graph.facebook.com/v18.0/${described.mediaId}` : null;
             if (!['text', 'image', 'audio', 'video', 'document', 'button', 'interactive'].includes(msg.type)) {
               console.log(`[Webhook] Message type: ${msg.type}`);
@@ -393,7 +413,8 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
 
             if (!lead) {
               const newLead = await Leads.create({
-                name: value.contacts?.[0]?.profile?.name || phone,
+                name: value.contacts?.[0]?.profile?.name || (fromPlatform ? 'Getnera Support' : phone),
+                ...(fromPlatform ? { ai_paused: true, ai_paused_at: new Date() } : {}),
                 phone,
                 source: referralAdId ? 'facebook' : 'WhatsApp',
                 client_id: client.id,
@@ -520,18 +541,21 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               let consentChange = null;
               if (['text', 'button', 'interactive'].includes(msg.type) && text) {
                 // START only re-subscribes a contact who is opted out; it never creates first-time consent.
-                const stopCheck = optOutKeywords.detectOptOut(text);
+                // A "No" only counts as a refusal when it answers a follow-up or an offer, never the brand question.
+                const replyingTo = await aiAutomation.replyingTo({ leadId: lead.id, conversationIds: [conversationId], beforeId: inbound.id });
+                const intent = optOutKeywords.optOutIntent(text, replyingTo);
+                const stopCheck = intent === 'stop' ? optOutKeywords.detectOptOut(text) : { matched: false };
                 const optInCandidate = stopCheck.matched ? { matched: false } : optOutKeywords.detectOptIn(text);
                 const currentlyOptedOut = optInCandidate.matched
                   ? consent.optedOut(lead, await consent.getConsent({ phone: phoneDigits, leadId: lead.id }))
                   : false;
-                const keywordChange = optOutKeywords.consentKeywordChange(text, { optedOut: currentlyOptedOut });
+                const keywordChange = stopCheck.matched || optInCandidate.matched ? optOutKeywords.consentKeywordChange(text, { optedOut: currentlyOptedOut }) : { kind: null };
                 const stop = keywordChange.kind === 'opt_out' ? { matched: true, keyword: keywordChange.keyword, language: keywordChange.language } : { matched: false };
                 const start = keywordChange.kind === 'opt_in' ? { matched: true, keyword: keywordChange.keyword, language: keywordChange.language } : { matched: false };
                 if (keywordChange.ignoredOptIn) console.log(`[Webhook] Opt-in keyword "${keywordChange.keyword}" from lead ${lead.id} ignored: the contact is not opted out`);
-                // A plain "No" / "not interested" is a refusal: same do-not-contact path as STOP,
+                // A refusal ("not interested", or "No" to an offer): same do-not-contact path as STOP,
                 // but silent (no confirmation, no AI reply) and tagged opt_out_reason 'refused'.
-                const refused = !stop.matched && !start.matched && !aiAutomation.optedOut(lead) && optOutKeywords.isRefusal(text);
+                const refused = !stop.matched && !start.matched && !aiAutomation.optedOut(lead) && intent === 'refused';
                 if (stop.matched || refused) {
                   const result = await consent.recordOptOut({ leadId: lead.id, phone: phoneDigits, source: refused ? 'inbound_refusal' : 'inbound_keyword', text, reason: refused ? 'refused' : 'stop' });
                   await aiAutomation.cancelFollowups(lead.id);
@@ -554,9 +578,9 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
 
               // The customer wrote: the AI follow-up schedule restarts from now, unless
               // they opted out or refused (above) or the one-follow-up cap is used.
-              await aiAutomation.recordInbound(lead.id);
+              if (!fromPlatform) await aiAutomation.recordInbound(lead.id);
 
-              const shouldTriggerAI = ['text', 'button', 'interactive', 'audio'].includes(msg.type) && consentChange?.kind !== 'opt_out';
+              const shouldTriggerAI = !fromPlatform && ['text', 'button', 'interactive', 'audio'].includes(msg.type) && consentChange?.kind !== 'opt_out';
               const aiWanted = shouldTriggerAI && process.env.N8N_WEBHOOK_URL && process.env.NODE_ENV !== 'test';
               // Paused chats (handed to a person), opted-out customers, blocked
               // workspaces and the hourly cap never reach n8n.

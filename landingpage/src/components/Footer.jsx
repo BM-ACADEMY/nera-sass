@@ -17,11 +17,13 @@ export default function Footer() {
             <a href="/privacy-policy">Privacy Policy</a>
             <a href="/data-deletion">Data deletion</a>
             <a href="/terms">Terms of Service</a>
+            <a href="/developers">API docs</a>
+            <a href="/customer-support">Support</a>
             <a href="https://afraventures.in">afraventures.in</a>
           </div>
           <div className="footer-links">
             <a href="mailto:support@getnera.in">support@getnera.in</a>
-            <a href="tel:+918015359971">+91 80153 59971</a>
+            <a href="tel:+919403892971">+91 94038 92971</a>
           </div>
         </div>
         {/* Observe the clipping parent, not the letters: they start outside its box. */}

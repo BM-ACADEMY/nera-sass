@@ -384,8 +384,9 @@ test('AI Brain', async (t) => {
     assert.strictEqual(sends.length, 1);
   });
 
-  await t.test('#208: a plain "No" sends nothing, opts the lead out and cancels follow-ups', async () => {
+  await t.test('#208: a plain "No" to a follow-up sends nothing, opts the lead out and cancels follow-ups', async () => {
     const { lead, conversation } = await seed(1, {});
+    await runAsTenant(1, () => Leads.updateOne({ id: lead.id }, { $set: { last_followup: new Date() } }));
     const msg = await inbound(1, conversation, 'No');
     const res = await reply(1, lead.id, msg.id);
     assert.strictEqual(res.body.sent, false);

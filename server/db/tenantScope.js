@@ -60,6 +60,12 @@ const TENANT_SCOPED = new Map([
   ['lead_tags', {}],
   // Getnera API keys (hash only; the key itself is shown once)
   ['api_keys', {}],
+  // Messaging API sends and codes (hash only, no message text)
+  ['messaging_api_otps', {}],
+  ['messaging_api_messages', {}],
+  // Per-number Messaging API limits (resend gap, daily counts)
+  ['messaging_api_number_limits', {}],
+  ['messaging_api_usage', {}],
   // Lead labels (Leads page, campaign audiences) and which lead carries which.
   ['lead_labels', {}],
   ['lead_label_links', {}],
@@ -76,6 +82,12 @@ const TENANT_SCOPED = new Map([
   ['reply_webhooks', {}],
   ['webhook_deliveries', {}],
   ['workflow_logs', { optional: true }],
+  // support tickets and their messages; one from the website form may have no tenant
+  ['tickets', { optional: true }],
+  ['ticket_messages', { optional: true }],
+  ['chat_sessions', {}],
+  // AI assistant usage; a question from the admin panel has no tenant
+  ['assistant_usage', { optional: true }],
   // billing (plans is the platform price list and is not scoped)
   ['subscriptions', {}],
   ['wallet_ledger', {}],

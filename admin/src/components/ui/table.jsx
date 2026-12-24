@@ -10,7 +10,7 @@ function Table({ className, ...props }) {
 }
 
 function TableHeader({ className, ...props }) {
-  return <thead data-slot="table-header" className={cn('bg-muted/60 [&_tr]:border-b', className)} {...props} />;
+  return <thead data-slot="table-header" className={cn('bg-slate-50 [&_tr]:border-b', className)} {...props} />;
 }
 
 function TableBody({ className, ...props }) {
@@ -25,14 +25,14 @@ function TableHead({ className, ...props }) {
   return (
     <th
       data-slot="table-head"
-      className={cn('h-10 px-4 text-left align-middle text-[11.5px] font-bold tracking-wide whitespace-nowrap text-muted-foreground uppercase', className)}
+      className={cn('h-10 px-4 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6', className)}
       {...props}
     />
   );
 }
 
 function TableCell({ className, ...props }) {
-  return <td data-slot="table-cell" className={cn('px-4 py-3.5 align-middle', className)} {...props} />;
+  return <td data-slot="table-cell" className={cn('px-4 py-3.5 align-middle first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6', className)} {...props} />;
 }
 
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell };
