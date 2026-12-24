@@ -22,6 +22,7 @@ const { Tenants, Users, MessagingApiUsage } = require('../models');
 const { runAsSystem, runAsTenant } = require('./tenantContext');
 const rules = require('./messagingApiRules');
 const gate = require('./messagingApiGate');
+const apiPlans = require('./billing/apiPlans');
 const notify = require('./notify');
 const alertWhatsapp = require('./alertWhatsapp');
 
@@ -73,7 +74,7 @@ async function check(tenantId, now = new Date()) {
     const tenant = await sys(() => Tenants.findOne({ id: Number(tenantId) }, projection).lean());
     if (!tenant) return null;
     const api = gate.settingsOf(tenant);
-    const plan = rules.API_PLANS[api.api_plan];
+    const plan = apiPlans.held(api, now);
     if (!api.enabled || !plan) return null;
     const prefs = settingsOf(tenant);
     const sendWhatsapp = prefs.whatsapp && whatsappEnabled();

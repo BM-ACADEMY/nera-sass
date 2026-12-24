@@ -1,6 +1,6 @@
 /**
- * Admin panel Customization (/api/admin/appearance): colours and noise of the
- * Customer and Admin panels. Founder only (platform.appearance.manage), and
+ * Admin panel Customization (/api/admin/appearance): colours, noise, logo and
+ * seasonal effects of the Customer and Admin panels. Founder only (platform.appearance.manage), and
  * locked behind the person's own password. Rules: services/appearance.js.
  *
  * A locked page answers 403 APPEARANCE_LOCKED, never 401: the login session is
@@ -11,6 +11,7 @@ const appearance = require('../services/appearance');
 const audit = require('../services/audit');
 const { confirmPassword } = require('../services/stepUp');
 const passwordAttempts = require('../services/passwordAttempts');
+const images = require('../services/platformImages');
 
 const PANEL_NAMES = { customer: 'Customer panel', admin: 'Admin panel' };
 const LOCKED_OUT = `Too many wrong passwords. Try again in ${passwordAttempts.LOCK_MINUTES} minutes.`;
@@ -75,5 +76,29 @@ module.exports = function registerAdminAppearanceRoutes(router, { permit, fail }
     const settings = await appearance.saveTheme(panel, { ...appearance.DEFAULT_THEME }, req.user.id);
     await log(audit.EVENTS.APPEARANCE_RESET, req, panel, `${PANEL_NAMES[panel]} theme reset to default`, { from: before });
     res.json({ panel, settings });
+  }));
+
+  // The file is only read after the permission and the unlock token are checked.
+  router.put('/appearance/:panel/logo', can, panelParam, unlocked, images.receive('image'), handle(async (req, res) => {
+    const { panel } = req.params;
+    const options = appearance.validateLogoOptions(req.body);
+    if (!req.file) throw new images.ImageError('Choose an image.');
+    const logo = await appearance.saveLogo(panel, await images.saveLogo(req.file.buffer, options), req.user.id);
+    await log(audit.EVENTS.APPEARANCE_LOGO_CHANGED, req, panel, `${PANEL_NAMES[panel]} logo changed`, { logo });
+    res.json({ panel, logo });
+  }));
+
+  router.delete('/appearance/:panel/logo', can, panelParam, unlocked, handle(async (req, res) => {
+    const { panel } = req.params;
+    await appearance.saveLogo(panel, null, req.user.id);
+    await log(audit.EVENTS.APPEARANCE_LOGO_CHANGED, req, panel, `${PANEL_NAMES[panel]} logo set back to the default`, { logo: null });
+    res.json({ panel, logo: null });
+  }));
+
+  router.put('/appearance/:panel/effects', can, panelParam, unlocked, handle(async (req, res) => {
+    const { panel } = req.params;
+    const change = await appearance.saveEffects(panel, appearance.validateEffects(req.body));
+    await log(audit.EVENTS.APPEARANCE_EFFECTS_CHANGED, req, panel, `${PANEL_NAMES[panel]} seasonal effects changed`, change);
+    res.json({ panel, effects: change.to });
   }));
 };

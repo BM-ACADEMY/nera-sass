@@ -19,7 +19,7 @@ router.get('/', async (req, res) => {
   try {
     const plans = (await billing.plans.listPlans()).filter((p) => p.is_active).map(pick);
     res.set('Cache-Control', 'public, max-age=300');
-    res.json({ plans });
+    res.json({ plans, api_plans: await billing.apiPlans.onSale() });
   } catch (error) {
     console.error('[public plans]', error?.message || error);
     res.status(500).json({ error: 'Could not load plans' });

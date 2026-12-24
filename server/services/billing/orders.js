@@ -16,17 +16,19 @@
  */
 const { BillingOrders, Invoices, Subscriptions, Tenants } = require('../../models');
 const messagingApiGate = require('../messagingApiGate');
-const messagingApiRules = require('../messagingApiRules');
 const { runAsSystem, runAsTenant, requireTenantId } = require('../tenantContext');
 const { withLock } = require('../../db/mongo');
 const audit = require('../audit');
 const plansService = require('./plans');
+const apiPlans = require('./apiPlans');
+const periods = require('./paidPeriods');
 const subscriptions = require('./subscriptions');
 const wallet = require('./wallet');
 const alerts = require('./alerts');
 const customerAlerts = require('../alerts');
 const razorpay = require('./razorpay');
 const invoices = require('./invoices');
+const { notifyStaff } = require('../realtime');
 
 class BillingError extends Error {
   constructor(status, message, code) {
@@ -45,34 +47,45 @@ const API_PLAN_DAYS = 30;
  * a bigger plan costs the price difference for the time left (never below ₹1)
  * and keeps the current end date, like a Getnera plan upgrade; a smaller plan
  * waits until the current one ends. The same plan, no plan, or a plan staff set by
- * hand (no end date) pays the full price.
+ * hand (no end date) pays the full price. The difference is counted from the price
+ * that was paid, not from today's price of the current plan, and bigger or
+ * smaller goes by the order of the plans, so it holds when a bigger plan is
+ * the cheaper one. rate_paise is the price the new period counts as paid.
  */
 function apiPlanQuote({ settings, next, now = new Date() }) {
-  const full = { base_paise: plansService.toPaise(next.price_inr), credit_paise: 0, upgrade: false, downgrade: false };
-  const current = messagingApiRules.API_PLANS[settings?.api_plan];
+  const price = plansService.toPaise(next.price_inr);
+  const full = { base_paise: price, credit_paise: 0, upgrade: false, downgrade: false, rate_paise: price };
+  const current = apiPlans.cached()[settings?.api_plan];
   const until = settings?.api_plan_until;
   if (!current || !until || until <= now || current.code === next.code) return full;
-  if (next.price_inr < current.price_inr) return { ...full, downgrade: true, from_name: current.name, until };
+  if (apiPlans.tier(next.code) < apiPlans.tier(current.code)) return { ...full, downgrade: true, from_name: current.name, until };
   const periodMs = API_PLAN_DAYS * subscriptions.DAY_MS;
   const fraction = (until.getTime() - now.getTime()) / periodMs;
-  const diff = plansService.toPaise(next.price_inr) - plansService.toPaise(current.price_inr);
-  return { base_paise: Math.max(100, Math.round(diff * fraction)), credit_paise: 0, upgrade: true, downgrade: false, from_code: current.code, until };
+  const paid = periods.averageRate(settings.api_plan_periods, { now, until, fallback: plansService.toPaise(current.price_inr) });
+  return { base_paise: Math.max(100, Math.round((price - paid) * fraction)), credit_paise: 0, upgrade: true, downgrade: false, from_code: current.code, until, rate_paise: Math.max(price, Math.round(paid)) };
 }
 
 /**
  * Sets the paid Messaging API plan on the tenant. The same plan bought again
- * adds 30 days to what is left; another plan starts now for 30 days.
+ * adds 30 days to what is left; another plan starts now for 30 days. The price
+ * paid and the messages bought are kept with it (paidPeriods.js).
  * Returns { api_plan, api_plan_until }.
  */
-async function activateApiPlan({ tenantId, planCode, now, keepUntil = false }) {
+async function activateApiPlan({ tenantId, planCode, now, keepUntil = false, pricePaise = null, terms = null }) {
   const tenant = await runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, messaging_api: 1 }).lean(), 'billing:api-plan');
   const current = messagingApiGate.settingsOf(tenant, now);
   const running = current.api_plan_until && current.api_plan_until > now ? current.api_plan_until : null;
+  const renewal = Boolean(running) && !keepUntil && current.api_plan === planCode;
+  const plan = (await apiPlans.load())[planCode];
+  const planPrice = plansService.toPaise(plan.price_inr);
   // An upgrade pays only for the time left, so the end date stays.
   const until = keepUntil && running ? running
     : new Date((current.api_plan === planCode && running ? running : now).getTime() + API_PLAN_DAYS * subscriptions.DAY_MS);
+  const earlier = renewal ? periods.running(current.api_plan_periods, now) : [];
+  if (renewal && !earlier.length) earlier.push({ from: now, until: running, price_paise: planPrice, terms: apiPlans.termsOf(plan) });
+  const bought = { from: renewal ? running : now, until, price_paise: pricePaise ?? planPrice, terms: terms || apiPlans.termsOf(plan) };
   await runAsSystem(() => Tenants.updateOne({ id: tenantId }, {
-    $set: { 'messaging_api.api_plan': planCode, 'messaging_api.api_plan_until': until, updated_at: now },
+    $set: { 'messaging_api.api_plan': planCode, 'messaging_api.api_plan_until': until, 'messaging_api.api_plan_periods': [...earlier, bought], updated_at: now },
   }), 'billing:api-plan');
   return { api_plan: planCode, api_plan_until: until };
 }
@@ -98,17 +111,21 @@ const publicOrder = (order) => order && ({
 
 /**
  * What an upgrade costs before GST: the new plan's price minus the unused part
- * of what was already paid, by the day. Never below ₹1.
+ * of what was already paid, by the day. Never below ₹1. What was paid comes from
+ * the subscription; `current` (the plan today) is only for rows without it.
  */
 function upgradeQuote({ current, next, subscription, now = new Date() }) {
   const start = new Date(subscription.current_period_start).getTime();
   const end = new Date(subscription.current_period_end).getTime();
   const left = Math.max(0, Math.min(end - now.getTime(), end - start));
   const fraction = end > start ? left / (end - start) : 0;
-  const credit = Math.round(current.price_paise * fraction);
+  const listed = subscription.price_inr != null ? plansService.toPaise(subscription.price_inr) : current.price_paise;
+  const paid = periods.averageRate(subscription.periods, { now, until: subscription.current_period_end, fallback: listed });
+  const credit = Math.round(paid * fraction);
   return {
     credit_paise: credit,
     base_paise: Math.max(100, next.price_paise - credit),
+    rate_paise: Math.max(next.price_paise, Math.round(paid)),
     days_left: Math.ceil(left / subscriptions.DAY_MS),
   };
 }
@@ -129,22 +146,25 @@ async function createOrder({ purpose, planCode = null, amountInr = null, userId 
     plan = await plansService.planByCode(planCode);
     if (!plan || !plan.is_active) throw new BillingError(400, 'Please choose one of the available plans');
     let basePaise = plan.price_paise;
+    orderMeta = { rate_paise: plan.price_paise };
     const live = await subscriptions.active(null, new Date());
     // A free trial is not a paid period: no downgrade block, no upgrade credit, full price.
     if (live?.plan && !live.subscription.trial && live.plan.id !== plan.id) {
-      if (plan.price_paise < live.plan.price_paise) {
+      // The order of the plans decides, not the price: staff may price them in any order.
+      if (plan.sort_order < live.plan.sort_order) {
         throw new BillingError(409, `You are on ${live.plan.name} until ${new Date(live.subscription.current_period_end).toDateString()}. You can move to ${plan.name} when this period ends.`, 'DOWNGRADE_AT_RENEWAL');
       }
       // Upgrade: pay the difference for the days left; the period end does not move.
       const quote = upgradeQuote({ current: live.plan, next: plan, subscription: live.subscription });
       basePaise = quote.base_paise;
-      orderMeta = { upgrade: true, from_plan_code: live.plan.code, credit_paise: quote.credit_paise, days_left: quote.days_left };
+      orderMeta = { upgrade: true, from_plan_code: live.plan.code, credit_paise: quote.credit_paise, days_left: quote.days_left, rate_paise: quote.rate_paise };
     }
+    orderMeta.terms = plansService.termsOf(plan);
     tax = plansService.withGst(basePaise);
     amountPaise = tax.total_paise;
   } else if (purpose === 'api_plan') {
-    const apiPlan = messagingApiRules.API_PLANS[planCode];
-    if (!apiPlan) throw new BillingError(400, 'Please choose one of the API plans');
+    const apiPlan = apiPlans.CODES.includes(planCode) ? (await apiPlans.load())[planCode] : null;
+    if (!apiPlan?.is_active) throw new BillingError(400, 'Please choose one of the API plans');
     const tenant = await runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, messaging_api: 1 }).lean(), 'billing:api-plan');
     if (!messagingApiGate.isEnabled(tenant)) {
       throw new BillingError(409, 'The Messaging API is not switched on for this workspace yet. Contact us to switch it on.', 'MESSAGING_API_NOT_ENABLED');
@@ -155,6 +175,7 @@ async function createOrder({ purpose, planCode = null, amountInr = null, userId 
       throw new BillingError(409, `You are on the ${quote.from_name} API plan until ${quote.until.toDateString()}. You can move to ${apiPlan.name} when it ends.`, 'DOWNGRADE_AT_RENEWAL');
     }
     if (quote.upgrade) orderMeta = { upgrade: true, from_plan_code: quote.from_code, keep_until: quote.until };
+    Object.assign(orderMeta, { rate_paise: quote.rate_paise, terms: apiPlans.termsOf(apiPlan) });
     tax = plansService.withGst(quote.base_paise);
     amountPaise = tax.total_paise;
   } else {
@@ -194,6 +215,15 @@ async function createOrder({ purpose, planCode = null, amountInr = null, userId 
   return { order: publicOrder(order.toObject()), price: tax || undefined, checkout: { key_id: razorpay.keyId(), order_id: created.id, amount: amountPaise, currency: 'INR', name: plan?.name || 'Wallet top-up' } };
 }
 
+// The price and allowances of the moment the order was made, whatever the plan
+// says by the time it is paid. Orders from before these were kept: a full
+// payment is its own price; an upgrade was the new price less the credit.
+function paidFor(order) {
+  const upgrade = Boolean(order.meta?.upgrade);
+  const older = upgrade ? (order.meta.credit_paise ? order.base_paise + order.meta.credit_paise : null) : order.base_paise;
+  return { pricePaise: order.meta?.rate_paise ?? older ?? null, terms: order.meta?.terms ?? null };
+}
+
 /**
  * Applies a paid order exactly once. Caller holds the tenant context.
  * `source` is 'checkout' (signature verified) or 'webhook'. Wallet top-ups
@@ -211,19 +241,21 @@ async function fulfil(order, { paymentId, source, now = new Date() }) {
 
     const changes = { razorpay_payment_id: paymentId, updated_at: now };
     let outcome = {};
+    // Two paid orders of one workspace add their periods one after the other.
+    const onePlanChange = (fn) => withLock(`billing-plan:${fresh.tenant_id}`, fn, { ttlMs: 15000, waitMs: 10000 });
     if (fresh.purpose === 'subscription') {
       const plan = await plansService.planById(fresh.plan_id);
       if (!plan) throw new BillingError(409, 'The plan on this order no longer exists');
-      const { subscription, renewal } = await subscriptions.activate({ plan, orderId: fresh.razorpay_order_id, paymentId, now, source, keepPeriod: Boolean(fresh.meta?.upgrade) });
+      const { subscription, renewal } = await onePlanChange(() => subscriptions.activate({ plan, orderId: fresh.razorpay_order_id, paymentId, now, source, keepPeriod: Boolean(fresh.meta?.upgrade), ...paidFor(fresh) }));
       Object.assign(changes, { status: 'fulfilled', fulfilled_at: now, fulfilled_by: source });
       outcome = { subscription: subscriptions.publicSubscription(subscription, now), renewal };
       await audit.record(audit.EVENTS.SUBSCRIPTION_ACTIVATED, {
         tenantId: fresh.tenant_id, targetType: 'subscription', targetId: subscription.id,
         actor: { actor_type: 'system', actor_user_id: null },
-        meta: { plan_code: plan.code, price_inr: plan.price_inr, base_paise: fresh.base_paise, gst_paise: fresh.gst_paise, total_paise: fresh.amount_paise, upgrade: Boolean(fresh.meta?.upgrade), order_id: fresh.razorpay_order_id, payment_id: paymentId, source, renewal },
+        meta: { plan_code: plan.code, price_inr: subscription.price_inr, base_paise: fresh.base_paise, gst_paise: fresh.gst_paise, total_paise: fresh.amount_paise, upgrade: Boolean(fresh.meta?.upgrade), order_id: fresh.razorpay_order_id, payment_id: paymentId, source, renewal },
       });
     } else if (fresh.purpose === 'api_plan') {
-      const activated = await activateApiPlan({ tenantId: fresh.tenant_id, planCode: fresh.plan_code, now, keepUntil: Boolean(fresh.meta?.upgrade) });
+      const activated = await onePlanChange(() => activateApiPlan({ tenantId: fresh.tenant_id, planCode: fresh.plan_code, now, keepUntil: Boolean(fresh.meta?.upgrade), ...paidFor(fresh) }));
       Object.assign(changes, { status: 'fulfilled', fulfilled_at: now, fulfilled_by: source });
       outcome = { api_plan: activated };
       await audit.record(audit.EVENTS.SUBSCRIPTION_ACTIVATED, {
@@ -259,6 +291,7 @@ async function fulfil(order, { paymentId, source, now = new Date() }) {
       });
     }
     await BillingOrders.updateOne({ id: fresh.id }, { $set: changes });
+    notifyStaff('nav:changed'); // the Payments dot in the admin sidebar
     if (fresh.purpose === 'subscription' || fresh.purpose === 'api_plan') {
       // Issued in the same flow as the plan. The payment is already safe, so an
       // error here does not undo it: invoices.issueMissing (job in server.js)
@@ -439,7 +472,7 @@ async function listOrders(limit = 20) {
   const invoiceOf = new Map(issued.map((i) => [i.billing_order_id, i]));
   const planNames = new Map(plans.filter(Boolean).map((p) => [p.id, p.name]));
   return rows.map((row) => {
-    const apiPlan = row.purpose === 'api_plan' ? messagingApiRules.API_PLANS[row.plan_code] : null;
+    const apiPlan = row.purpose === 'api_plan' ? apiPlans.cached()[row.plan_code] : null;
     return {
       ...publicOrder(row),
       plan_name: apiPlan ? `${apiPlan.name} API plan` : planNames.get(row.plan_id) || null,

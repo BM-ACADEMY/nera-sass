@@ -1,8 +1,12 @@
-import React from 'react';
-import { FiLogOut, FiMoreVertical, FiSettings, FiUser, FiShield, FiMonitor } from 'react-icons/fi';
+import React, { useSyncExternalStore } from 'react';
+import { FiLogOut, FiMoreVertical, FiSettings, FiUser, FiShield, FiMonitor, FiLock } from 'react-icons/fi';
 import getneraLogo from '@/assets/getnera-logo.png';
 import { FaWhatsapp } from 'react-icons/fa';
-import { IoColorPaletteOutline } from 'react-icons/io5';
+import { IoColorPaletteOutline, IoSparklesOutline } from 'react-icons/io5';
+import { getLogo, setEffectsOff, subscribeTheme } from '../theme/runtime';
+import SidebarLogo from '../theme/SidebarLogo';
+import NavBadge from '../theme/NavBadge';
+import SeasonalEffect, { useActiveEffect, useEffectsOff } from '../theme/SeasonalEffect';
 import UserAvatar from './UserAvatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
@@ -14,7 +18,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -23,7 +26,7 @@ import {
 
 // Platform navigation: brand, the menu in labelled sections, and the signed-in
 // admin (account settings and sign-out live in that profile menu).
-// `sections`: [{ label, items: [{ key, icon, label, badge?, badgeText?, whatsapp? }] }]
+// `sections`: [{ label, items: [{ key, icon, label, badge?, dot?, badgeText?, whatsapp? }] }]
 const AppSidebar = ({
   sections,
   activeTab,
@@ -33,9 +36,14 @@ const AppSidebar = ({
   workspaceCount,
   userCount,
   userProfile,
+  onOpenAppLock,
+  onLockNow, // null: app lock is off
   onLogout,
 }) => {
   const { isMobile, setOpenMobile } = useSidebar();
+  const logo = useSyncExternalStore(subscribeTheme, getLogo);
+  const effect = useActiveEffect();
+  const effectsOff = useEffectsOff();
 
   const select = (key) => {
     onSelect(key);
@@ -48,11 +56,12 @@ const AppSidebar = ({
 
   return (
     <Sidebar collapsible="icon" className="getnera-sidebar">
+      <SeasonalEffect />
       <SidebarHeader className="border-b border-sidebar-border/70 px-2 py-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="getnera-brand group-data-[collapsible=icon]:size-9! hover:bg-transparent active:bg-transparent">
-              <img src={getneraLogo} alt="Getnera" className="size-9 shrink-0 rounded-lg bg-sidebar-logo object-contain" />
+              <SidebarLogo src={logo} fallback={getneraLogo} alt="Getnera" className="size-9 rounded-lg" />
               <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate text-[15px] font-bold tracking-tight text-sidebar-accent-foreground">Getnera Admin</span>
                 <span className="truncate text-[11px] text-sidebar-muted">
@@ -72,11 +81,11 @@ const AppSidebar = ({
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {section.items.map(({ key, icon: Icon, label, badge, badgeText = 'unread', whatsapp }) => (
+                {section.items.map(({ key, icon: Icon, label, badge, dot, badgeText, whatsapp }) => (
                   <SidebarMenuItem key={key}>
                     <SidebarMenuButton
                       isActive={activeTab === key}
-                      tooltip={badge ? `${label} (${badge} ${badgeText})` : label}
+                      tooltip={badge || dot ? `${label} (${badge ? `${badge} ` : ''}${badgeText})` : label}
                       onClick={() => select(key)}
                       className="getnera-nav-item group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!"
                     >
@@ -84,12 +93,8 @@ const AppSidebar = ({
                         {whatsapp ? <FaWhatsapp className="ni-whatsapp" /> : <Icon />}
                       </span>
                       <span className="getnera-nav-label">{label}</span>
+                      <NavBadge count={badge} dot={dot} text={badgeText} />
                     </SidebarMenuButton>
-                    {badge > 0 && (
-                      <SidebarMenuBadge className="top-1/2! right-2 -translate-y-1/2 rounded-full bg-teal-300 text-teal-950 peer-data-[active=true]/menu-button:text-teal-950">
-                        {badge > 99 ? '99+' : badge}
-                      </SidebarMenuBadge>
-                    )}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
@@ -130,6 +135,9 @@ const AppSidebar = ({
                   <DropdownMenuItem onSelect={() => { onOpenCustomization(); if (isMobile) setOpenMobile(false); }}><IoColorPaletteOutline /> Customization</DropdownMenuItem>
                 )}
                 <DropdownMenuItem onSelect={() => openSettings(null)}><FiSettings /> Settings</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { onOpenAppLock(); if (isMobile) setOpenMobile(false); }}><FiLock /> App lock</DropdownMenuItem>
+                {onLockNow && <DropdownMenuItem onSelect={onLockNow}><FiLock /> Lock now</DropdownMenuItem>}
+                {effect && <DropdownMenuItem onSelect={() => setEffectsOff(!effectsOff)}><IoSparklesOutline /> {effectsOff ? 'Turn on effects' : 'Turn off effects'}</DropdownMenuItem>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={onLogout}>
                   <FiLogOut /> Log out

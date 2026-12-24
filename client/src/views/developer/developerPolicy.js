@@ -9,12 +9,11 @@ export const DEFAULT_RATE_LIMIT = 60;
 export const MAX_ACTIVE_KEYS = 10;
 export const LOG_PAGE_SIZE = 50;
 
-// Same plans as server/services/messagingApiRules.js API_PLANS.
-export const API_PLANS = [
-  { code: 'starter', name: 'Starter', price_inr: 299, messages_month: 10000 },
-  { code: 'growth', name: 'Growth', price_inr: 799, messages_month: 30000 },
-  { code: 'scale', name: 'Scale', price_inr: 1999, messages_month: 100000 },
-];
+// The API plans smallest first, as on the server (billing/apiPlans.js). The
+// prices themselves always come from the server.
+const API_PLAN_ORDER = ['starter', 'growth', 'scale'];
+/** A plan below the current one; it can only be bought when that one ends. */
+export const isSmallerPlan = (code, currentCode) => API_PLAN_ORDER.indexOf(code) < API_PLAN_ORDER.indexOf(currentCode);
 export const PLAN_LIMIT_NOTE = 'When the plan\'s messages are used up, sending stops until next month or an upgrade. Meta bills its own charges to you directly.';
 
 /** The Developer menu: the workspace has the Messaging API on and the person may manage keys (GET /api/tenant). */

@@ -17,6 +17,7 @@ const { seatUsage } = require('../services/entitlements');
 const { MetaWhatsappPhoneNumbers, Clients } = require('../models');
 const { runAsSystem } = require('../services/tenantContext');
 const billing = require('../services/billing');
+const { INCLUDED_OTPS } = require('../services/messagingApiRules');
 
 const router = express.Router();
 router.use(auth);
@@ -63,7 +64,8 @@ async function numbersInUse(tenantId) {
 // GET /api/billing/plans — the price list (any signed-in member).
 router.get('/plans', async (req, res) => {
   try {
-    res.json({ plans: await billing.plans.listPlans() });
+    const [plans, apiPlans] = await Promise.all([billing.plans.listPlans(), billing.apiPlans.onSale()]);
+    res.json({ plans, api_plans: apiPlans, included_otps: INCLUDED_OTPS });
   } catch (error) {
     fail(res, error, 'plans');
   }

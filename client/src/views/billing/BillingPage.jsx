@@ -8,7 +8,6 @@ import {
   formatInr, formatRupees, canManageBilling, allowanceBar, aiStatusLine, planAction, validTopup, ledgerLabel,
   paymentsOpen, PAYMENTS_SOON_NOTICE, isTrial, trialLine,
 } from '../settings/billingPolicy.js';
-import { API_PLANS } from '../developer/developerPolicy.js';
 import { Callout, FormRow } from '../settings/SettingsKit.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -47,6 +46,8 @@ const UsageRow = ({ icon: Icon, label, value, hint }) => (
 export default function BillingPage() {
   const [summary, setSummary] = useState(null);
   const [plans, setPlans] = useState([]);
+  const [apiPlans, setApiPlans] = useState([]);
+  const [includedOtps, setIncludedOtps] = useState({});
   const [ledger, setLedger] = useState([]);
   const [invoices, setInvoices] = useState(null);
   const [details, setDetails] = useState(null);
@@ -71,6 +72,8 @@ export default function BillingPage() {
       if (!active) return;
       setSummary(s);
       setPlans(p.plans || []);
+      setApiPlans(p.api_plans || []);
+      setIncludedOtps(p.included_otps || {});
       setLedger(l.entries || []);
       setInvoices(inv ? inv.invoices || [] : null);
       setDetails(det);
@@ -239,9 +242,7 @@ export default function BillingPage() {
         <CardHeader className="block">
           <CardTitle>Plans</CardTitle>
           <div className="mt-2 space-y-1 text-sm text-muted-foreground">
-            <p>AI WhatsApp Rs 1,999 plus GST per month.</p>
-            <p>Nera Desk Rs 799 plus GST per month.</p>
-            <p>Nera Complete Rs 3,999 plus GST per month.</p>
+            {plans.map((plan) => <p key={plan.code}>{plan.name} {formatRupees(plan.price_inr)} plus GST per month.</p>)}
           </div>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -263,7 +264,7 @@ export default function BillingPage() {
                 </ul>
                 {open && manage && (
                   <Button className="mt-auto" variant={currentPlan ? 'outline' : 'default'} disabled={!paymentsOn || Boolean(busy)} onClick={() => checkout({ purpose: 'subscription', plan_code: plan.code }, plan.code)}>
-                    {busy === plan.code ? <><Spinner /> Opening payment…</> : <><FiZap /> {planAction(plan, sub)}</>}
+                    {busy === plan.code ? <><Spinner /> Opening payment…</> : <><FiZap /> {planAction(plan, sub, summary.plan)}</>}
                   </Button>
                 )}
               </div>
@@ -285,7 +286,7 @@ export default function BillingPage() {
           <CardDescription className="mt-1">Monthly message allowances cover OTPs and notifications. You pay Meta its per-message fees directly, with no Getnera markup.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {API_PLANS.map((tier) => (
+          {apiPlans.map((tier) => (
             <div key={tier.code} className="flex flex-col gap-2 rounded-xl border border-border p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[15px] font-extrabold">{tier.name}</span>
@@ -302,7 +303,7 @@ export default function BillingPage() {
             </div>
           ))}
         </CardContent>
-        <p className="px-6 text-xs text-muted-foreground">Monthly OTPs included with workspace plans: Desk 0, AI WhatsApp 1,000, Complete 5,000.</p>
+        {plans.length > 0 && <p className="px-6 text-xs text-muted-foreground">Monthly OTPs included with workspace plans: {plans.map((plan) => `${plan.name} ${Number(includedOtps[plan.code] || 0).toLocaleString('en-IN')}`).join(', ')}.</p>}
       </Card>
 
       {/* Wallet history */}

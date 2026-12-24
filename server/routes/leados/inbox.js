@@ -5,6 +5,7 @@
  */
 const { requireSection } = require('../../services/permissions');
 const { SalesTasks } = require('../../models');
+const { notifyWorkspace } = require('../../services/realtime');
 
 module.exports = function registerInboxRoutes(app, ctx) {
 const {
@@ -69,6 +70,7 @@ app.put('/api/conversations/:lead_id/read', auth, requireSection('inbox'), async
     const readFilter = [{ lead_id: req.params.lead_id }];
     if (readLead && readLead.phone != null) readFilter.push({ phone: phoneTailRegex(readLead.phone) });
     await Conversations.updateMany({ $or: readFilter }, { $set: { unread_count: 0 } });
+    notifyWorkspace('nav:changed'); // the number in every open sidebar
     // Opening the chat also clears the lead's Sales Task badge, so the inbox
     // needs one request instead of a second PUT /api/sales-tasks/lead/:id/read.
     const leadId = Number(req.params.lead_id);

@@ -53,6 +53,7 @@ const gate = require('./messagingApiGate');
 const rules = require('./messagingApiRules');
 const usage = require('./messagingApiUsage');
 const usageAlerts = require('./messagingApiAlerts');
+const apiPlans = require('./billing/apiPlans');
 
 const { ApiError } = rules;
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
@@ -78,8 +79,7 @@ async function senderFor(tenant, requestedPhoneNumberId = null) {
 
 // The API plan's messages a month, or null when the workspace has no API plan.
 function planLimitOf(tenant) {
-  const plan = rules.API_PLANS[gate.settingsOf(tenant).api_plan];
-  return plan ? plan.messages_month : null;
+  return apiPlans.held(gate.settingsOf(tenant))?.messages_month ?? null;
 }
 
 async function requireWorkspaceMaySend(tenant) {

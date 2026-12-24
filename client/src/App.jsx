@@ -34,6 +34,7 @@ import { SettingsView } from './views/SettingsView.jsx';
 import TeamPage from './views/team/TeamPage.jsx';
 import BillingPage from './views/billing/BillingPage.jsx';
 import RenewalReminder from './views/billing/RenewalReminder.jsx';
+import AnnouncementBanner from './components/announcement/AnnouncementBanner.jsx';
 import SupportPage from './views/support/SupportPage.jsx';
 import TicketPage from './views/support/TicketPage.jsx';
 import SessionsPage from './views/account/SessionsPage.jsx';
@@ -137,6 +138,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const [workspace, setWorkspace] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [reminderBusy, setReminderBusy] = useState(true);
   const [chatOpen, setChatOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const ownLook = OWN_LOOK.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -249,7 +251,8 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
           </div>
         </SidebarInset>
         </NoticesProvider>
-        {workspace.permissions?.manage_billing && <RenewalReminder tenantId={workspace.tenant.id ?? user.tenant_id} user={user} />}
+        {workspace.permissions?.manage_billing && <RenewalReminder tenantId={workspace.tenant.id ?? user.tenant_id} user={user} onBusy={setReminderBusy} />}
+        <AnnouncementBanner waiting={Boolean(workspace.permissions?.manage_billing) && reminderBusy} />
       </SidebarProvider>
       {supportChat && <SupportChat open={chatOpen} onOpenChange={showChat} />}
       {assistantShown && (

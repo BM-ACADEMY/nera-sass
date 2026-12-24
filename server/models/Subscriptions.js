@@ -15,6 +15,9 @@ module.exports = defineModel('subscriptions', {
   status: { type: String, default: 'active' },
   current_period_start: { type: Date },
   current_period_end: { type: Date },
+  // What was paid for each part of the running period, with the allowances
+  // bought (services/billing/paidPeriods.js). Empty on rows from before.
+  periods: { type: [Mixed], default: [] },
   // Extras bought from the wallet for the current period.
   extra_seats: { type: Number, default: 0 },
   extra_numbers: { type: Number, default: 0 },

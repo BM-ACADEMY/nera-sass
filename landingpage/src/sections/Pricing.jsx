@@ -1,35 +1,19 @@
 import './offers.css'
-import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { IconCheck } from '../components/Icons'
+import { rupees, usePlans } from '../lib/plans'
 
 const titles = { whatsapp: 'AI WhatsApp', complete: 'Getnera Complete', desk: 'Getnera Desk' }
+// The launch offer below was approved for these prices only: it hides itself
+// when staff change one of them. These numbers are never shown.
 const approved = { whatsapp: 1999, complete: 3999, desk: 799 }
 const ease = [0.22, 1, 0.36, 1]
-const API = 'https://api.getnera.in/api/public/plans'
-
-// Shown in the prerendered page and whenever the API cannot be reached.
-// The live list from the API replaces it after the page loads, so a price
-// changed in the admin panel shows here without a new deploy.
-const FALLBACK = [
-  { code: 'desk', name: 'Desk', description: 'Inbox and lead desk for one person.', price_inr: 799, gst_rate_percent: 18, billing_cycle: 'monthly', features: ['Shared inbox', 'Leads and follow-ups', '200 AI replies a month'] },
-  { code: 'whatsapp', name: 'WhatsApp', description: 'WhatsApp campaigns, templates and the AI Brain.', price_inr: 1999, gst_rate_percent: 18, billing_cycle: 'monthly', features: ['Everything in Desk', 'WhatsApp campaigns and templates', 'AI Brain', '1,000 AI replies a month', '2 seats'] },
-  { code: 'complete', name: 'Complete', description: 'The whole platform for a growing team.', price_inr: 3999, gst_rate_percent: 18, billing_cycle: 'monthly', features: ['Everything in WhatsApp', '3,000 AI replies a month', '5 seats', '2 WhatsApp numbers', 'Reports'] },
-]
-
+// Shown without a price while the price list is not there.
+const NAMES = [{ code: 'desk' }, { code: 'whatsapp' }, { code: 'complete' }]
 
 export default function Pricing({ onPlan }) {
-  const [plans, setPlans] = useState(FALLBACK)
-
-  useEffect(() => {
-    let alive = true
-    fetch(API)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (alive && Array.isArray(d?.plans) && d.plans.length) setPlans(d.plans) })
-      .catch(() => {})
-    return () => { alive = false }
-  }, [])
-
+  const { plans: listed, failed } = usePlans()
+  const plans = listed.length ? listed : NAMES
   const showOffer = Object.entries(approved).every(([code, price]) => plans.some(p => p.code === code && p.price_inr === price && p.billing_cycle === 'monthly'))
 
   return (
@@ -53,7 +37,9 @@ export default function Pricing({ onPlan }) {
               {p.code === 'whatsapp' && <span className="price-badge">{showOffer ? 'Launch offer' : 'Most popular'}</span>}
               <h3>{titles[p.code] || p.name}</h3>
               <p className="price-desc">{p.description}</p>
-              <p className="price-amount"><strong>₹{Number(p.price_inr).toLocaleString('en-IN')}</strong> <span>/ {p.billing_cycle === 'yearly' ? 'year' : 'month'} + GST</span></p>
+              <p className="price-amount">{p.price_inr
+                ? <><strong>{rupees(p.price_inr)}</strong> <span>/ {p.billing_cycle === 'yearly' ? 'year' : 'month'} + GST</span></>
+                : <span>{failed ? 'Ask us for the price' : 'Loading price'}</span>}</p>
               {showOffer && p.code === 'whatsapp' && <p className="launch-terms">Launch prices, first 50 customers, 6 months prepaid: WhatsApp ₹1,499 a month plus GST.</p>}
               {p.code === 'complete' && <p className="plan-discount">Save 5% when you prepay for 3 months or 10% for 6 months.</p>}
               <ul className="price-features">

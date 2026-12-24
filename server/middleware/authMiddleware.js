@@ -60,6 +60,7 @@ const deps = () => ({
   ...require('../services/lifecycle'),
   ...require('../models'),
   sessions: require('../services/sessions'),
+  appLock: require('../services/appLock'),
 });
 
 class AuthError extends Error {
@@ -86,10 +87,11 @@ function issueMfaToken(user, purpose) {
 
 /**
  * Resolves a token to a live identity, re-reading everything from the database.
- * Throws AuthError on any problem.
+ * Throws AuthError on any problem, also when the Admin panel's app lock has
+ * locked the session (423 APP_LOCKED; allowLocked: status, unlock, log out).
  */
-async function resolveIdentity(token, { purpose = 'access' } = {}) {
-  const { runAsSystem, describeUser, mfaRequired, tenantLifecycle, Users, sessions } = deps();
+async function resolveIdentity(token, { purpose = 'access', allowLocked = false } = {}) {
+  const { runAsSystem, describeUser, mfaRequired, tenantLifecycle, Users, sessions, appLock } = deps();
   if (!token) throw new AuthError(401, 'No token');
   let payload;
   try {
@@ -118,6 +120,11 @@ async function resolveIdentity(token, { purpose = 'access' } = {}) {
   }
   if (purpose === 'access' && process.env.MFA_ENFORCED !== 'false' && mfaRequired(identity) && !payload.mfa) {
     throw new AuthError(401, 'Two-factor authentication is required; please sign in again', 'MFA_REQUIRED');
+  }
+
+  if (identity.kind === 'staff' && !allowLocked && appLock.isLocked(session)) {
+    if (!session.lock_locked_at) await appLock.lock(session);
+    throw new AuthError(423, 'App lock is on. Enter your app lock password.', 'APP_LOCKED');
   }
 
   let lifecycle = null;
@@ -226,7 +233,8 @@ const requireAuth = async (req, res, next) => {
   const { runAsTenant, runAsSystem } = deps();
   let resolved;
   try {
-    resolved = await resolveIdentity(bearerToken(req));
+    // A locked Admin panel can still log out.
+    resolved = await resolveIdentity(bearerToken(req), { allowLocked: req.method === 'POST' && req.originalUrl.split('?')[0] === '/api/auth/logout' });
   } catch (error) {
     return sendAuthError(res, error);
   }
@@ -242,7 +250,7 @@ const requireAuth = async (req, res, next) => {
 const OAUTH_REDIRECT_PATHS = ['/auth/google', '/auth/callback', '/youtube/auth', '/youtube/callback', '/linkedin/auth', '/linkedin/callback'];
 
 // Platform staff routes. Optional permission check.
-function staffAuth(permission, { allowOAuthRedirects = false } = {}) {
+function staffAuth(permission, { allowOAuthRedirects = false, allowLocked = false } = {}) {
   return async (req, res, next) => {
     const { runAsSystem, can } = deps();
     if (allowOAuthRedirects && OAUTH_REDIRECT_PATHS.some((p) => req.path.endsWith(p))) {
@@ -250,7 +258,7 @@ function staffAuth(permission, { allowOAuthRedirects = false } = {}) {
     }
     let resolved;
     try {
-      resolved = await resolveIdentity(bearerToken(req));
+      resolved = await resolveIdentity(bearerToken(req), { allowLocked });
     } catch (error) {
       return sendAuthError(res, error);
     }
@@ -318,12 +326,13 @@ const socketAuth = async (socket, next) => {
     // Signing this session out disconnects the socket (services/sessions.js).
     if (resolved.session) {
       socket.join(`session:${resolved.session.id}`);
+      if (resolved.identity.kind === 'staff') socket.data.staffSessionId = resolved.session.id;
       const { sessions } = deps();
       sessions.touch(resolved.session, sessions.socketClientInfo(socket));
     }
     return next();
-  } catch {
-    return next(new Error('Unauthorized'));
+  } catch (error) {
+    return next(new Error(error.code === 'APP_LOCKED' ? 'APP_LOCKED' : 'Unauthorized'));
   }
 };
 

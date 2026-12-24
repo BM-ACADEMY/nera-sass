@@ -15,6 +15,8 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { PlatformAppearance } = require('../models');
 const { jwtSecret, bearerToken } = require('../middleware/authMiddleware');
+const images = require('./platformImages');
+const { isDay, startOfDay, endOfDay } = require('./indiaDates');
 
 const PANELS = ['customer', 'admin'];
 const NOISE_SIZES = ['fine', 'medium', 'coarse'];
@@ -90,19 +92,119 @@ async function publicTheme(panel) {
   return themeOf((await load())?.[panel]);
 }
 
+// Everything a panel loads at startup, and nothing about who changed it.
+async function publicAppearance(panel) {
+  const row = await load();
+  return { theme: themeOf(row?.[panel]), logo: images.publicPath(row?.[`${panel}_logo`]?.file), effects: publicEffects(row?.[`${panel}_effects`]) };
+}
+
 const settingsOf = (stored) => ({ ...themeOf(stored), updated_by: stored?.updated_by ?? null, updated_at: stored?.updated_at ?? null });
 
 async function allSettings() {
   const row = await load();
-  return Object.fromEntries(PANELS.map((panel) => [panel, settingsOf(row?.[panel])]));
+  const each = (value) => Object.fromEntries(PANELS.map((panel) => [panel, value(panel)]));
+  return {
+    ...each((panel) => settingsOf(row?.[panel])),
+    logos: each((panel) => images.publicPath(row?.[`${panel}_logo`]?.file)),
+    effects: each((panel) => storedEffects(row?.[`${panel}_effects`])),
+  };
+}
+
+// Sets one field of the row and returns the row as it was before.
+async function setField(field, value) {
+  const write = () => PlatformAppearance.findOneAndUpdate({ key: KEY }, { $set: { [field]: value } }, { upsert: true, new: false, projection: { _id: 0 } }).lean();
+  // Two first saves at the same moment both try to insert the row.
+  return write().catch((error) => { if (error.code !== 11000) throw error; return write(); });
 }
 
 async function saveTheme(panel, theme, userId) {
   const next = { ...theme, updated_by: userId, updated_at: new Date() };
-  const write = () => PlatformAppearance.updateOne({ key: KEY }, { $set: { [panel]: next } }, { upsert: true });
-  // Two first saves at the same moment both try to insert the row.
-  await write().catch((error) => { if (error.code !== 11000) throw error; return write(); });
+  await setField(panel, next);
   return settingsOf(next);
+}
+
+// ── Logo ────────────────────────────────────────────────────
+
+// The form fields sent with a logo: `crop` (JSON) and `background`.
+function validateLogoOptions(body) {
+  const { crop, background, ...rest } = body || {};
+  const errors = Object.fromEntries(Object.keys(rest).map((key) => [key, 'Unknown setting.']));
+  let area = null;
+  if (crop !== undefined) {
+    try {
+      area = JSON.parse(crop);
+    } catch {
+      area = undefined;
+    }
+    const keys = area && typeof area === 'object' && !Array.isArray(area) ? Object.keys(area).sort().join() : '';
+    if (keys !== 'size,x,y' || !Object.values(area).every(Number.isFinite)) errors.crop = 'Choose the part of the image to use.';
+  }
+  if (background !== undefined && background !== 'none' && !isHex(background)) errors.background = 'Use a 6-digit hex colour, or none.';
+  if (Object.keys(errors).length) throw new AppearanceError('Some logo settings are not valid.', errors);
+  return { crop: area, background: background && background !== 'none' ? background : null };
+}
+
+// Puts `file` (from platformImages.saveLogo) in use; null brings the bundled logo back.
+async function saveLogo(panel, file, userId) {
+  const next = file ? { file, updated_by: userId, updated_at: new Date() } : null;
+  await images.replace(file ? [file] : [], async () => (await setField(`${panel}_logo`, next))?.[`${panel}_logo`]?.file);
+  return images.publicPath(file);
+}
+
+// ── Seasonal effects ────────────────────────────────────────
+
+const EFFECTS = ['snow', 'fireworks', 'pongal', 'tricolour', 'moon', 'diya'];
+const INTENSITIES = ['low', 'medium', 'high'];
+const MAX_EFFECTS = 20;
+const EFFECT_RULES = {
+  effect: [(v) => EFFECTS.includes(v), 'Choose an effect.'],
+  start: [isDay, 'Choose a start date.'],
+  end: [isDay, 'Choose an end date.'],
+  intensity: [(v) => INTENSITIES.includes(v), 'Choose Low, Medium or High.'],
+  enabled: [isSwitch, 'Must be on or off.'],
+};
+
+// The whole schedule of one panel, sorted by start date.
+function validateEffects(body) {
+  const list = body?.effects;
+  if (!Array.isArray(list) || Object.keys(body).length !== 1) throw new AppearanceError('Send the list of effects.');
+  if (list.length > MAX_EFFECTS) throw new AppearanceError(`Schedule at most ${MAX_EFFECTS} effects.`);
+  const errors = {};
+  list.forEach((item, index) => {
+    const row = item && typeof item === 'object' && !Array.isArray(item) ? item : {};
+    const bad = {};
+    for (const key of Object.keys(row)) if (!Object.hasOwn(EFFECT_RULES, key)) bad[key] = 'Unknown setting.';
+    for (const [key, [valid, message]] of Object.entries(EFFECT_RULES)) if (!valid(row[key])) bad[key] = message;
+    if (!bad.start && !bad.end && row.end < row.start) bad.end = 'The end date is before the start date.';
+    if (Object.keys(bad).length) errors[index] = bad;
+  });
+  if (Object.keys(errors).length) throw new AppearanceError('Some effects are not valid.', errors);
+  const sorted = list.map((row, index) => ({ row, index })).sort((a, b) => (a.row.start < b.row.start ? -1 : 1));
+  sorted.forEach(({ row, index }, at) => {
+    if (at && row.start <= sorted[at - 1].row.end) errors[index] = { start: 'These dates overlap another effect.' };
+  });
+  if (Object.keys(errors).length) throw new AppearanceError('Two effects have overlapping dates.', errors);
+  return sorted.map(({ row }) => Object.fromEntries(Object.keys(EFFECT_RULES).map((key) => [key, row[key]])));
+}
+
+function storedEffects(stored) {
+  try {
+    return validateEffects({ effects: stored || [] });
+  } catch {
+    return [];
+  }
+}
+
+// What the panels get: exact start and end moments, so an open tab starts and
+// stops an effect by itself. Ended and switched-off ones are left out.
+const publicEffects = (stored, now = Date.now()) => storedEffects(stored)
+  .filter((row) => row.enabled && endOfDay(row.end).getTime() > now)
+  .map((row) => ({ effect: row.effect, intensity: row.intensity, starts_at: startOfDay(row.start).toISOString(), ends_at: endOfDay(row.end).toISOString() }));
+
+// Returns the schedule before and after.
+async function saveEffects(panel, effects) {
+  const before = await setField(`${panel}_effects`, effects);
+  return { from: storedEffects(before?.[`${panel}_effects`]), to: effects };
 }
 
 // ── Password lock ───────────────────────────────────────────
@@ -134,5 +236,6 @@ function isUnlocked(token, req, tokenVersion) {
 
 module.exports = {
   PANELS, DEFAULT_THEME, UNLOCK_MINUTES, AppearanceError,
-  isPanel, validateTheme, publicTheme, allSettings, saveTheme, issueUnlockToken, isUnlocked,
+  isPanel, validateTheme, publicTheme, publicAppearance, publicEffects, allSettings, saveTheme,
+  validateLogoOptions, saveLogo, validateEffects, saveEffects, issueUnlockToken, isUnlocked,
 };

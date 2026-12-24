@@ -9,53 +9,28 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { DEFAULT_THEME, NOISE_SIZES, cleanTheme, contrast, sameTheme } from '../../theme/engine';
-import { applyTheme } from '../../theme/runtime';
+import { applyLogo, applyTheme, logoUrl, reloadEffects } from '../../theme/runtime';
 import { revealSidebar } from '../../theme/reveal';
 import { ColorField, Swatches } from './ColorPicker';
+import { Choice, Switch, Tabs } from './controls';
+import EffectsTab from './EffectsTab';
+import { cropArea } from './logoCrop';
+import LogoTab from './LogoTab';
 import ThemePreview from './ThemePreview';
 import UnlockDialog from './UnlockDialog';
 import useLeaveGuard from './useLeaveGuard';
 
+const TABS = [['sidebar', 'Sidebar'], ['logo', 'Logo'], ['effects', 'Seasonal effects']];
 const PANELS = [['customer', 'Customer panel'], ['admin', 'Admin panel']];
 const SIZE_NAMES = { fine: 'Fine', medium: 'Medium', coarse: 'Coarse' };
+const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const DEFAULTS = { customer: DEFAULT_THEME, admin: DEFAULT_THEME };
 const EXPIRED = 'This page locks after 15 minutes. Enter your login password to continue.';
 const KEPT = ' Your unsaved changes are kept.';
 
-const Switch = ({ id, checked, onChange }) => (
-  <button
-    id={id}
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    onClick={() => onChange(!checked)}
-    className={cn(
-      'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-      checked ? 'bg-primary' : 'bg-slate-300'
-    )}
-  >
-    <span className={cn('size-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none', checked ? 'translate-x-[1.375rem]' : 'translate-x-0.5')} />
-  </button>
-);
-
-// Radio buttons drawn as one segmented control.
-const Choice = ({ label, value, options, onChange, disabled }) => (
-  <div role="radiogroup" aria-label={label} className="inline-flex w-fit rounded-lg border border-border bg-muted/60 p-1">
-    {options.map(([key, text]) => (
-      <label key={key} className={cn(
-        'rounded-md px-3 py-1.5 text-[13px] font-semibold has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50',
-        value === key ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground',
-        disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:text-foreground'
-      )}>
-        <input type="radio" name={label} className="sr-only" checked={value === key} disabled={disabled} onChange={() => onChange(key)} />
-        {text}
-      </label>
-    ))}
-  </div>
-);
-
 /**
- * Colours and noise texture of the Customer panel and the Admin panel. Opens
+ * Colours and noise texture, logo and seasonal effects of the Customer panel
+ * and the Admin panel, one tab each. Opens
  * locked: nothing is loaded until the server has checked the person's password.
  * The unlock token lives in this component only, so leaving, refreshing, "Lock
  * now" and the 15 minutes running out all lock the page again.
@@ -69,7 +44,14 @@ const CustomizationPage = ({ guardRef }) => {
   const [lockReason, setLockReason] = useState('');
   const [saved, setSaved] = useState(DEFAULTS);
   const [drafts, setDrafts] = useState(DEFAULTS);
+  const [tab, setTab] = useState('sidebar');
   const [panel, setPanel] = useState('customer');
+  // Saved logo addresses, and a chosen image that is not saved yet (LogoTab).
+  const [logos, setLogos] = useState({ customer: null, admin: null });
+  const [logoDrafts, setLogoDrafts] = useState({ customer: null, admin: null });
+  const [savedEffects, setSavedEffects] = useState({ customer: [], admin: [] });
+  const [effects, setEffects] = useState({ customer: [], admin: [] });
+  const [effectErrors, setEffectErrors] = useState({ customer: null, admin: null });
   // How the preview shows the last change: `reveal` for a clicked swatch,
   // `live` while a picker or slider is being dragged.
   const [motion, setMotion] = useState({ reveal: null, live: false });
@@ -81,13 +63,19 @@ const CustomizationPage = ({ guardRef }) => {
   const [confirm, setConfirm] = useState(null);
 
   const draft = drafts[panel];
-  const isDirty = (key) => !sameTheme(drafts[key], saved[key]);
-  const dirty = isDirty(panel);
-  const anyDirty = isDirty('customer') || isDirty('admin');
+  const dirtyIn = {
+    sidebar: (key) => !sameTheme(drafts[key], saved[key]),
+    logo: (key) => Boolean(logoDrafts[key]),
+    effects: (key) => !sameList(effects[key], savedEffects[key]),
+  };
+  const isDirty = dirtyIn[tab];
+  const dirty = dirtyIn.sidebar(panel);
+  const isTabDirty = (key) => PANELS.some(([name]) => dirtyIn[key](name));
+  const anyDirty = TABS.some(([key]) => isTabDirty(key));
 
   useLeaveGuard(anyDirty, (proceed) => setConfirm({
     title: 'Leave without saving?',
-    description: 'Your changes to the theme are not saved yet.',
+    description: 'Your changes on this page are not saved yet.',
     actionLabel: 'Leave',
     destructive: true,
     run: proceed,
@@ -104,8 +92,8 @@ const CustomizationPage = ({ guardRef }) => {
   };
   useEffect(() => () => clearTimeout(expiry.current), []);
 
-  const call = (method, path = '', data) => axiosClient.request({
-    method, url: `/admin/appearance${path}`, data, headers: { 'x-appearance-unlock': token.current },
+  const call = (method, path = '', data, headers) => axiosClient.request({
+    method, url: `/admin/appearance${path}`, data, headers: { ...headers, 'x-appearance-unlock': token.current },
   });
 
   const handleUnlocked = async ({ token: next, expires_in: seconds }) => {
@@ -115,6 +103,9 @@ const CustomizationPage = ({ guardRef }) => {
     // Unsaved changes from before the page locked itself stay.
     setDrafts((old) => Object.fromEntries(PANELS.map(([key]) => [key, sameTheme(old[key], saved[key]) ? fresh[key] : old[key]])));
     setSaved(fresh);
+    setLogos(data.logos);
+    setEffects((old) => Object.fromEntries(PANELS.map(([key]) => [key, sameList(old[key], savedEffects[key]) ? data.effects[key] : old[key]])));
+    setSavedEffects(data.effects);
     setMotion({ reveal: null, live: false });
     clearTimeout(expiry.current);
     expiry.current = setTimeout(() => lock(EXPIRED), seconds * 1000);
@@ -155,27 +146,35 @@ const CustomizationPage = ({ guardRef }) => {
     setAsking((all) => ({ ...all, [panel]: false }));
   };
 
-  // Stores one panel's theme (or its reset) and shows it here if it is this one's.
-  const store = async (request, origin, message) => {
+  // Runs one save. Returns the answer's `details` when it was refused.
+  const attempt = async (work, failed) => {
     setBusy(true);
     try {
-      const theme = cleanTheme((await request()).data.settings);
-      if (panel === 'admin') {
-        if (sameTheme(theme, saved.admin)) applyTheme(theme);
-        else revealSidebar(origin, () => applyTheme(theme));
-      }
-      setMotion({ reveal: null, live: false });
-      setSaved((all) => ({ ...all, [panel]: theme }));
-      setDrafts((all) => ({ ...all, [panel]: theme }));
-      setAsking((all) => ({ ...all, [panel]: false }));
-      toast.success(message);
+      await work();
+      return null;
     } catch (err) {
-      if (err.response?.data?.code === 'APPEARANCE_LOCKED') lock(EXPIRED);
-      else toast.error(err.response?.data?.error || 'Could not save the theme. Try again.');
+      const answer = err.response?.data;
+      if (answer?.code === 'APPEARANCE_LOCKED') lock(EXPIRED);
+      else toast.error(answer?.error || failed);
+      return answer?.details || null;
     } finally {
       setBusy(false);
     }
   };
+
+  // Stores one panel's theme (or its reset) and shows it here if it is this one's.
+  const store = (request, origin, message) => attempt(async () => {
+    const theme = cleanTheme((await request()).data.settings);
+    if (panel === 'admin') {
+      if (sameTheme(theme, saved.admin)) applyTheme(theme);
+      else revealSidebar(origin, () => applyTheme(theme));
+    }
+    setMotion({ reveal: null, live: false });
+    setSaved((all) => ({ ...all, [panel]: theme }));
+    setDrafts((all) => ({ ...all, [panel]: theme }));
+    setAsking((all) => ({ ...all, [panel]: false }));
+    toast.success(message);
+  }, 'Could not save the theme. Try again.');
   const originOf = (event) => {
     const box = event.currentTarget.getBoundingClientRect();
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
@@ -194,6 +193,45 @@ const CustomizationPage = ({ guardRef }) => {
     });
   };
 
+  const afterRefresh = panel === 'customer' ? '. Customers see it after a refresh.' : '';
+  const putLogo = (request, message) => attempt(async () => {
+    const { logo } = (await request()).data;
+    setLogos((all) => ({ ...all, [panel]: logo }));
+    setLogoDrafts((all) => ({ ...all, [panel]: null }));
+    if (panel === 'admin') applyLogo(logo);
+    toast.success(message + afterRefresh);
+  }, 'Could not save the logo. Try again.');
+  const saveLogo = () => {
+    const chosen = logoDrafts[panel];
+    const form = new FormData();
+    form.append('crop', JSON.stringify(cropArea(chosen)));
+    form.append('background', chosen.background || 'none');
+    form.append('image', chosen.file);
+    return putLogo(() => call('put', `/${panel}/logo`, form, { 'Content-Type': 'multipart/form-data' }), `${panelName} logo saved`);
+  };
+  const resetLogo = () => setConfirm({
+    title: `Use the default logo in the ${panelName}?`,
+    description: `The uploaded logo is deleted and the Getnera logo comes back${panel === 'customer' ? ', for all customer workspaces' : ''}.`,
+    actionLabel: 'Use default logo',
+    destructive: true,
+    run: () => putLogo(() => call('delete', `/${panel}/logo`), `${panelName} uses the default logo`),
+  });
+
+  const changeEffects = (list) => {
+    setEffects((all) => ({ ...all, [panel]: list }));
+    setEffectErrors((all) => ({ ...all, [panel]: null }));
+  };
+  const saveEffects = async () => {
+    const errors = await attempt(async () => {
+      const { data } = await call('put', `/${panel}/effects`, { effects: effects[panel] });
+      setSavedEffects((all) => ({ ...all, [panel]: data.effects }));
+      changeEffects(data.effects);
+      if (panel === 'admin') reloadEffects('admin');
+      toast.success(`${panelName} effects saved${afterRefresh}`);
+    }, 'Could not save the effects. Try again.');
+    if (errors) setEffectErrors((all) => ({ ...all, [panel]: errors }));
+  };
+
   const pageColor = draft.buttonColor || draft.sidebarColor;
   const tooLight = draft.applyToPage && contrast(pageColor, '#ffffff') < 1.6;
 
@@ -201,28 +239,21 @@ const CustomizationPage = ({ guardRef }) => {
     <>
       <div inert={locked} aria-hidden={locked || undefined} className={cn('mx-auto max-w-6xl', locked && 'pointer-events-none blur-md select-none')}>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-lg border border-border bg-muted/60 p-1" role="tablist" aria-label="Panel">
-            {PANELS.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={panel === key}
-                onClick={() => switchPanel(key)}
-                className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                  panel === key ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {label}
-                {isDirty(key) && <span className="size-1.5 rounded-full bg-amber-500" title="Unsaved changes"><span className="sr-only">Unsaved changes</span></span>}
-              </button>
-            ))}
-          </div>
+          <Tabs label="Customization" value={tab} options={TABS} onChange={setTab} isDirty={isTabDirty} />
           <Button variant="outline" size="sm" onClick={() => lock()}><FiLock /> Lock now</Button>
         </div>
+        <div className="mb-5"><Tabs label="Panel" value={panel} options={PANELS} onChange={switchPanel} isDirty={isDirty} /></div>
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+        {tab === 'logo' && (
+          <LogoTab key={panel} panel={panel} panelName={panelName} theme={saved[panel]} saved={logos[panel]} draft={logoDrafts[panel]}
+            onDraft={(next) => setLogoDrafts((all) => ({ ...all, [panel]: next }))} onSave={saveLogo} onReset={resetLogo} busy={busy} />
+        )}
+        {tab === 'effects' && (
+          <EffectsTab key={panel} panel={panel} theme={saved[panel]} logo={logoUrl(logos[panel])} effects={effects[panel]} dirty={dirtyIn.effects(panel)} errors={effectErrors[panel]}
+            onChange={changeEffects} onSave={saveEffects} onDiscard={() => changeEffects(savedEffects[panel])} busy={busy} />
+        )}
+
+        <div className={cn('grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]', tab !== 'sidebar' && 'hidden')}>
           <div className="flex min-w-0 flex-col gap-5">
             <Card>
               <CardHeader>
@@ -314,7 +345,7 @@ const CustomizationPage = ({ guardRef }) => {
               <h2 className="text-sm font-semibold">Preview</h2>
               <span className="text-xs text-muted-foreground">{dirty ? 'Not saved yet' : 'Same as the live panel'}</span>
             </div>
-            <ThemePreview panel={panel} theme={draft} reveal={motion.reveal} live={motion.live} />
+            <ThemePreview panel={panel} theme={draft} logo={logoUrl(logos[panel])} reveal={motion.reveal} live={motion.live} />
           </section>
         </div>
       </div>

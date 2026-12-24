@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import axiosClient from '../api/axiosClient';
+import { subscribeLocked } from '../api/lockState';
 import { useLiveRefresh } from '../api/realtime';
 import MetaInventoryCard from './clients/MetaInventoryCard';
 import { CardsSkeleton, ErrorCard, PageHeader, Panel, TableSkeleton } from './layout/PageKit';
@@ -10,6 +11,7 @@ const EMPTY_INVENTORY = { wabas: [], phone_numbers: [], template_summary: [], wo
 
 // Last loaded inventory, kept while the admin panel is open.
 let cachedInventory = null;
+subscribeLocked((locked) => { if (locked) cachedInventory = null; });
 
 // Platform WhatsApp numbers: add a number to a WABA in Meta, sync, then
 // assign it to one workspace. Workspaces themselves are created by
