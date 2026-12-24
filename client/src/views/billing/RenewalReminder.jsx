@@ -159,7 +159,7 @@ export default function RenewalReminder({ tenantId, user }) {
 
   return (
     <Dialog open={open && busy !== 'checkout'} onOpenChange={(next) => { if (!next && busy !== 'verifying') setOpen(false); }}>
-      <DialogContent className={cn('rn-card max-w-md gap-5 p-5 sm:p-6', paid ? 'rn-green' : `rn-${toneOf(lead.stage)}`)}>
+      <DialogContent className={cn('rn-card z-[51] max-w-md gap-5 p-5 sm:p-6', paid ? 'rn-green' : `rn-${toneOf(lead.stage)}`)}>
         {busy === 'verifying' ? (
           <div className="flex flex-col items-center gap-4 py-8 text-center">
             <Spinner className="size-8" />

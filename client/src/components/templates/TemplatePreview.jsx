@@ -133,6 +133,8 @@ export function toEditorShape(t) {
     header_format: header ? String(header.format || 'TEXT').toUpperCase() : 'NONE',
     header_text: header?.text || '',
     header_handle: headerExample?.header_handle?.[0] || '',
+    // After review Meta returns the sample as an image link, so the preview can show it.
+    media_url: /^https:\/\//.test(headerExample?.header_handle?.[0] || '') ? headerExample.header_handle[0] : '',
     body: isAuth ? `*{{1}}* is your verification code.${body?.add_security_recommendation ? ' For your security, do not share this code.' : ''}` : body?.text || '',
     footer: isAuth ? (footer?.code_expiration_minutes ? `This code expires in ${footer.code_expiration_minutes} minutes.` : '') : footer?.text || '',
     buttons: buttons.map((b) => ({ ...b, type: String(b.type).toUpperCase(), example: Array.isArray(b.example) ? b.example[0] : b.example })),

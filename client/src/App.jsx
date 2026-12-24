@@ -1,4 +1,4 @@
-import { useState, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useState, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import { Building2, Globe, Mail, Phone, MapPin, FileText, ShieldCheck, ArrowRight, Lock } from 'lucide-react';
@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import WhatsAppNumberPage from './views/whatsapp/WhatsAppNumberPage.jsx';
 import { Header } from './components/layout/Header.jsx';
+import { AppSkeleton } from './components/layout/PageKit.jsx';
+import './components/layout/panel.css';
 import NoticesProvider from './components/NoticesProvider.jsx';
 import { useAuth, syncCurrentUser } from './hooks/useAuth.js';
 import { NOTICE_KEY } from './services/session.js';
@@ -32,6 +34,8 @@ import { SettingsView } from './views/SettingsView.jsx';
 import TeamPage from './views/team/TeamPage.jsx';
 import BillingPage from './views/billing/BillingPage.jsx';
 import RenewalReminder from './views/billing/RenewalReminder.jsx';
+import SupportPage from './views/support/SupportPage.jsx';
+import TicketPage from './views/support/TicketPage.jsx';
 import SessionsPage from './views/account/SessionsPage.jsx';
 import ApiKeysPage from './views/developer/ApiKeysPage.jsx';
 import DeliveryLogPage from './views/developer/DeliveryLogPage.jsx';
@@ -43,6 +47,9 @@ import { ChangePasswordRequired } from './views/auth/ChangePasswordRequired.jsx'
 import { api } from './services/api.js';
 import { isApiOnly, hiddenForWorkspace } from './views/developer/workspaceTypePolicy.js';
 import { ApiOnlyContext } from './views/developer/ApiOnlyContext.js';
+import { SupportChatContext } from './views/support/SupportChatContext.js';
+import SupportChat from './views/support/SupportChat.jsx';
+import AssistantChat from './components/assistant/AssistantChat.jsx';
 import ApiOnlyDashboard from './views/developer/ApiOnlyDashboard.jsx';
 
 
@@ -62,7 +69,8 @@ import { Toaster } from 'react-hot-toast';
 // /templates, /templates/new, /templates/<template id>
 function TemplatesRoute() {
   const { itemId } = useParams();
-  return <TemplatesPage itemId={itemId} basePath="/templates" />;
+  // Main buttons (Create template, Next, Submit) in the teal of the rest of the panel.
+  return <div className="contents" style={{ '--primary': 'var(--brand-600, #086561)', '--primary-hover': 'var(--brand-hover, color-mix(in oklab, #086561 90%, transparent))', '--primary-text': 'var(--brand-text, #086561)' }}><TemplatesPage itemId={itemId} basePath="/templates" /></div>;
 }
 
 // A page this person was not given (Settings > Team sections). The server
@@ -90,6 +98,18 @@ function SectionRoute({ user, section, children, sendHome = false }) {
   return sendHome ? <Navigate to={home} replace /> : <NoAccess home={home} />;
 }
 
+// Signed out: to the login page. A ticket link from an email or WhatsApp opens that
+// ticket after sign-in; every other address starts at the dashboard.
+const isTicketPath = (path) => /^\/support\/(tickets\/GN-)?\d+$/i.test(path || '');
+function ToLogin() {
+  const { pathname } = useLocation();
+  return <Navigate to="/login" replace state={isTicketPath(pathname) ? { from: pathname } : null} />;
+}
+function AfterLogin() {
+  const from = useLocation().state?.from;
+  return <Navigate to={isTicketPath(from) ? from : '/dashboard'} replace />;
+}
+
 // API-only workspaces (Messaging API customers): a sidebar page their menu
 // hides sends them to the dashboard. Everyone else: nothing changes. Someone
 // without the Dashboard section goes to Templates or Settings instead, so the
@@ -104,11 +124,37 @@ function WorkspaceTypeGuard({ apiOnly, user, children }) {
   return children;
 }
 
+// WhatsApp Chat, Number and Templates keep their own colours and layout
+// (components/layout/panel.css) and do not show the support chat.
+const OWN_LOOK = ['/inbox', '/whatsapp', '/templates'];
+
+const ASSISTANT_SUGGESTIONS = ['How many leads this week?', 'Which templates are approved?', 'How much of my plan is used?'];
+const askAssistant = (messages) => api.askAssistant(messages);
+
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [workspace, setWorkspace] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const ownLook = OWN_LOOK.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  useLayoutEffect(() => {
+    if (ownLook) return undefined;
+    document.documentElement.dataset.panel = 'teal';
+    return () => { delete document.documentElement.dataset.panel; };
+  }, [ownLook]);
+  const supportChat = workspace?.support_chat_enabled && !ownLook;
+  // One panel at a time: both open in the same corner.
+  const showChat = useCallback((open) => { setChatOpen(open); if (open) setAssistantOpen(false); }, []);
+  const openChat = useCallback(() => showChat(true), [showChat]);
+  // The assistant's button sits above "Need help?"; WhatsApp Chat does not show it.
+  const assistantShown = workspace?.assistant_enabled && pathname !== '/inbox';
+  const assistantBottom = supportChat ? 'bottom-16' : 'bottom-4';
+  let cornerRoom = '';
+  if (supportChat) cornerRoom = 'pb-16';
+  if (assistantShown) cornerRoom = supportChat ? 'pb-28' : 'pb-16';
   useEffect(() => {
     let active = true;
     api.getTenant()
@@ -130,18 +176,15 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
 
   // Mount navigation and routes together from the same tenant response.
   if (!workspace) {
+    if (!failed) return <AppSkeleton />;
     return (
-      <div className="flex h-svh items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
-        {failed ? (
-          <>
+      <div className="flex h-svh items-center justify-center gap-3 p-4 text-sm text-muted-foreground" role="alert">
             Could not load your workspace.
             <button className="text-primary underline" onClick={() => {
               setFailed(false);
               setAttempt((value) => value + 1);
             }}>Retry</button>
             <button onClick={logout}>Sign out</button>
-          </>
-        ) : 'Loading workspace...'}
       </div>
     );
   }
@@ -155,13 +198,16 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       <Toaster position="top-right" containerStyle={{ zIndex: 999999 }} toastOptions={{ style: { background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155' } }} />
       {/* Same shell as the admin panel: shadcn sidebar + inset with a sticky top bar. */}
       <ApiOnlyContext.Provider value={apiOnly}>
+      <SupportChatContext.Provider value={workspace.support_chat_enabled ? openChat : null}>
       <SidebarProvider className="h-svh overflow-hidden">
         <AppSidebar workspace={workspace} onLogout={logout} />
         <NoticesProvider>
         <SidebarInset className="min-w-0 overflow-hidden">
           <Header />
-          <div className="min-h-0 flex-1 overflow-y-auto bg-background">
+          {/* Room below the last row, so the corner buttons cover nothing. */}
+          <div className={`min-h-0 flex-1 overflow-y-auto bg-background ${cornerRoom}`}>
             <WorkspaceTypeGuard apiOnly={apiOnly} user={user}>
+            <div key={pathname.split('/')[1]} className={ownLook ? 'h-full' : 'page-enter'}>
             <Routes>
               {/* Only the pages in the sidebar (and Settings and Billing in the profile menu).
                   Any other address, typed or old, goes to the dashboard. */}
@@ -170,7 +216,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               <Route path="/dashboard" element={<SectionRoute user={user} section="dashboard" sendHome>{apiOnly ? <ApiOnlyDashboard workspace={workspace} /> : <Dashboard />}</SectionRoute>} />
               <Route path="/leads" element={<SectionRoute user={user} section="leads"><LeadsView onLeadClick={handleLeadClick} refreshTrigger={leadRefresh} /></SectionRoute>} />
               <Route path="/sales-tasks" element={<SectionRoute user={user} section="sales_tasks"><SalesTasksView /></SectionRoute>} />
-              <Route path="/inbox" element={<SectionRoute user={user} section="inbox"><InboxView /></SectionRoute>} />
+              <Route path="/inbox" element={<SectionRoute user={user} section="inbox"><InboxView supportNumber={workspace.support_number} /></SectionRoute>} />
               {/* Connecting the WhatsApp number is for Owners. */}
               <Route path="/whatsapp" element={user?.role === 'owner' ? <WhatsAppNumberPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
               <Route path="/templates/:itemId?" element={<SectionRoute user={user} section="templates"><TemplatesRoute /></SectionRoute>} />
@@ -186,6 +232,10 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               {/* Billing: Owners pay, Admins can look; not for Staff. */}
               {/* API only workspaces have no app plan: their plan is on Developer → Usage & Plan. */}
               <Route path="/billing" element={apiOnly ? <Navigate to="/developer/usage" replace /> : user?.role === 'staff' ? <NoAccess home={homePath(mySections(user), MENU)} /> : <BillingPage />} />
+              <Route path="/support" element={<SupportPage />} />
+              <Route path="/support/tickets/:ticketNo" element={<TicketPage />} />
+              {/* Links in older ticket emails carry the plain id. */}
+              <Route path="/support/:ticketNo" element={<TicketPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
               {/* Developer (Messaging API): API keys are for Owners (api_keys.manage); the server checks again. */}
               <Route path="/developer/api-keys" element={user?.role === 'owner' ? <ApiKeysPage /> : <NoAccess home={homePath(mySections(user), MENU)} />} />
@@ -194,12 +244,19 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
               <Route path="/developer/docs" element={<ApiDocsPage />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </div>
             </WorkspaceTypeGuard>
           </div>
         </SidebarInset>
         </NoticesProvider>
         {workspace.permissions?.manage_billing && <RenewalReminder tenantId={workspace.tenant.id ?? user.tenant_id} user={user} />}
       </SidebarProvider>
+      {supportChat && <SupportChat open={chatOpen} onOpenChange={showChat} />}
+      {assistantShown && (
+        <AssistantChat ask={askAssistant} suggestions={ASSISTANT_SUGGESTIONS} open={assistantOpen} bottom={assistantBottom}
+          onOpenChange={(open) => { setAssistantOpen(open); if (open) setChatOpen(false); }} />
+      )}
+      </SupportChatContext.Provider>
       </ApiOnlyContext.Provider>
     </>
   );
@@ -275,7 +332,7 @@ export default function App() {
             path="/login"
             element={
               user ? (
-                <Navigate to="/dashboard" replace />
+                <AfterLogin />
               ) : (
                 <LoginPage login={login} completeSession={completeSession} authLoading={authLoading} authError={authError} />
               )
@@ -296,7 +353,7 @@ export default function App() {
                   setLeadRefresh={setLeadRefresh}
                 />
               ) : (
-                <Navigate to="/login" replace />
+                <ToLogin />
               )
             }
           />

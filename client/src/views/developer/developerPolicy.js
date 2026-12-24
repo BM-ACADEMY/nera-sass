@@ -15,7 +15,7 @@ export const API_PLANS = [
   { code: 'growth', name: 'Growth', price_inr: 799, messages_month: 30000 },
   { code: 'scale', name: 'Scale', price_inr: 1999, messages_month: 100000 },
 ];
-export const EXTRA_MESSAGE_NOTE = 'Extra messages ₹0.03 each. Meta bills its own charges to you directly.';
+export const PLAN_LIMIT_NOTE = 'When the plan\'s messages are used up, sending stops until next month or an upgrade. Meta bills its own charges to you directly.';
 
 /** The Developer menu: the workspace has the Messaging API on and the person may manage keys (GET /api/tenant). */
 export const canSeeDeveloper = (tenantData) => Boolean(tenantData?.tenant?.messaging_api_enabled && tenantData?.permissions?.manage_api_keys);

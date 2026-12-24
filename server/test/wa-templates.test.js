@@ -92,4 +92,17 @@ test('Customer templates', async (t) => {
     const empty = await request(app).get('/api/wa-templates').set(bearer(await user(3, 'owner')));
     assert.deepStrictEqual(empty.body, { configured: false, templates: [] });
   });
+
+  await t.test('C3. A header sample image uploads with the workspace credential (the file upload keeps the workspace)', async () => {
+    const { owner } = await seed();
+    process.env.META_APP_ID = 'APP1';
+    routes['POST APP1/uploads'] = { id: 'upload:SESSION1' };
+    routes['POST upload:SESSION1'] = { h: 'HANDLE-1' };
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.alloc(2 * 1024 * 1024, 7)]); // big enough to arrive in many chunks, like a real photo
+    const res = await request(app).post('/api/wa-templates-media').set(bearer(owner))
+      .field('format', 'IMAGE').attach('file', png, { filename: 'sample.png', contentType: 'image/png' });
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    assert.strictEqual(res.body.handle, 'HANDLE-1');
+    assert.strictEqual(calls[0].auth, 'Bearer test-dummy-dress-token', 'the brand credential is used');
+  });
 });

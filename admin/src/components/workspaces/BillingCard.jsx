@@ -18,7 +18,7 @@ const selectClass = 'h-10 w-full rounded-md border border-input bg-background px
 
 const Stat = ({ label, children }) => (
   <div className="min-w-0">
-    <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</dt>
+    <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
     <dd className="mt-1 text-[13.5px] font-medium break-words">{children ?? <span className="text-muted-foreground">None</span>}</dd>
   </div>
 );
@@ -116,7 +116,7 @@ const BillingCard = ({ tenantId }) => {
     <Card className="gap-4">
       <CardHeader className="px-4 sm:px-6">
         <div className="min-w-0">
-          <CardTitle className="flex items-center gap-2 text-[15px]"><FiCreditCard className="text-primary" /> Plan and AI replies</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-[15px]"><FiCreditCard className="text-slate-500" /> Plan and AI replies</CardTitle>
           <CardDescription className="mt-1 text-xs">Plans are granted by hand while online payments are off. Every change needs a note and is audited.</CardDescription>
         </div>
         <div className="flex gap-2">

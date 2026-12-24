@@ -10,20 +10,20 @@
 }
 
 /* `brand-*`: hardcoded blues that are brand actions (links, active steps,
-   selected cards). Each keeps its exact Tailwind blue until a theme is applied
-   to the page. `text-primary` and `text-brand-*` use a shade that reads on white. */
+   selected cards). Each keeps its blue (or panel.css's teal) until a theme is
+   applied to the page. `text-primary` and `text-brand-*` use a shade that reads on white. */
 @theme inline {
   --color-primary-hover: var(--primary-hover);
   --text-color-primary: var(--primary-text);
-  --color-brand-50: var(--brand-50, oklch(97% 0.014 254.604));
-  --color-brand-200: var(--brand-200, oklch(88.2% 0.059 254.128));
-  --color-brand-300: var(--brand-300, oklch(80.9% 0.105 251.813));
-  --color-brand-500: var(--brand-600, oklch(62.3% 0.214 259.815));
-  --color-brand-600: var(--brand-600, oklch(54.6% 0.245 262.881));
-  --text-color-brand-600: var(--brand-text, oklch(54.6% 0.245 262.881));
-  --text-color-brand-700: var(--brand-text, oklch(48.8% 0.243 264.376));
-  --text-color-brand-800: var(--brand-text, oklch(42.4% 0.199 265.638));
-  --text-color-brand-900: var(--brand-text, oklch(37.9% 0.146 265.522));
+  --color-brand-50: var(--brand-50, var(--color-blue-50, oklch(97% 0.014 254.604)));
+  --color-brand-200: var(--brand-200, var(--color-blue-200, oklch(88.2% 0.059 254.128)));
+  --color-brand-300: var(--brand-300, var(--color-blue-300, oklch(80.9% 0.105 251.813)));
+  --color-brand-500: var(--brand-600, var(--color-blue-500, oklch(62.3% 0.214 259.815)));
+  --color-brand-600: var(--brand-600, var(--color-blue-600, oklch(54.6% 0.245 262.881)));
+  --text-color-brand-600: var(--brand-text, var(--color-blue-600, oklch(54.6% 0.245 262.881)));
+  --text-color-brand-700: var(--brand-text, var(--color-blue-700, oklch(48.8% 0.243 264.376)));
+  --text-color-brand-800: var(--brand-text, var(--color-blue-800, oklch(42.4% 0.199 265.638)));
+  --text-color-brand-900: var(--brand-text, var(--color-blue-900, oklch(37.9% 0.146 265.522)));
   --color-sidebar-item: var(--sidebar-item);
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-label: var(--sidebar-label);
@@ -44,9 +44,9 @@
 /* The settings preview: starts from the default theme whatever theme the admin
    panel itself is using, and takes the previewed one as inline variables. */
 .theme-scope {
-  --primary: #2563eb;
+  --primary: #086561; /* the panels' teal (components/layout/panel.css) */
   --primary-foreground: #ffffff;
-  --ring: #2563eb;
+  --ring: #0d9488;
   --brand-50: initial;
   --brand-200: initial;
   --brand-300: initial;

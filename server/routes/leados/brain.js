@@ -274,7 +274,7 @@ app.get('/api/brain/usage', auth, requireSection('ai_brain'), workspaceOnly, man
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return res.status(400).json({ error: 'from and to must be dates (YYYY-MM-DD)' });
     // The tenant-scope plugin adds the workspace filter to this aggregate.
     const rows = await AiReplyLogs.aggregate([
-      { $match: { created_at: { $gte: from, $lte: to }, status: { $in: ['sent', 'failed', 'no_send'] } } },
+      { $match: { created_at: { $gte: from, $lte: to }, status: { $in: ['sent', 'failed', 'no_send'] }, source: { $ne: 'support_chat' } } },
       { $group: {
         _id: { language: '$language', status: '$status' },
         replies: { $sum: 1 },

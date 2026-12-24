@@ -48,13 +48,13 @@ export const BrandProfileSection = ({ brand, tenantInfo, onSaved }) => {
   };
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <SettingsPageHeader section="brand" />
       {!brand ? (
         <Callout>Your workspace has no brand profile yet. Contact support to set it up.</Callout>
       ) : (
         <div className="flex flex-col gap-5">
-          <Card>
+          <Card className="rounded-2xl shadow-xs">
             <CardContent>
               <form onSubmit={save} className="flex flex-col gap-4">
                 {!editable && <Callout><FiInfo className="mr-1 inline" /> Only the workspace Owner or an Admin can change the brand profile.</Callout>}
@@ -93,7 +93,7 @@ export const BrandProfileSection = ({ brand, tenantInfo, onSaved }) => {
             </CardContent>
           </Card>
 
-          <Card className="flex-row items-center gap-4 px-6 py-5">
+          <Card className="rounded-2xl shadow-xs flex-row items-center gap-4 px-6 py-5">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-600"><FiSmartphone size={18} /></span>
             <div className="min-w-0 flex-1">
               <div className="font-semibold">WhatsApp business profile</div>

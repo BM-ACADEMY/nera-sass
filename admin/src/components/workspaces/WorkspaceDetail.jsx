@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   FiArrowLeft, FiBriefcase, FiUser, FiShield, FiLogOut, FiKey, FiSlash, FiCheckCircle, FiRefreshCw,
-  FiGlobe, FiMail, FiMapPin, FiTag, FiAlertTriangle, FiSend,
+  FiTag, FiAlertTriangle, FiSend,
 } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import axiosClient from '../../api/axiosClient';
@@ -12,6 +12,7 @@ import EditBrandDialog from './EditBrandDialog';
 import WhatsAppProfileDialog from './WhatsAppProfileDialog';
 import BusinessProfileCard from './BusinessProfileCard';
 import BillingCard from './BillingCard';
+import PaymentsCard from './PaymentsCard';
 import WorkspaceTypeCard from './WorkspaceTypeCard';
 import MessagingApiCard from './MessagingApiCard';
 import TeamCard from './TeamCard';
@@ -24,12 +25,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { relativeTime, shortDate, fullDateTime } from '../../utils/time';
+import { ErrorCard, Figures } from '../layout/PageKit';
 
 const apiError = (err, fallback) => err.response?.data?.error || fallback;
 
 const Field = ({ label, children, mono = false }) => (
   <div className="min-w-0">
-    <dt className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</dt>
+    <dt className="text-xs text-muted-foreground">{label}</dt>
     <dd className={cn('mt-1 text-[13.5px] font-medium break-words', mono && 'font-mono text-xs')}>
       {children ?? <span className="text-muted-foreground">Not set</span>}
     </dd>
@@ -40,7 +42,7 @@ const Section = ({ icon: Icon, title, description, action, children }) => (
   <Card className="gap-4">
     <CardHeader className="px-4 sm:px-6">
       <div className="min-w-0">
-        <CardTitle className="flex items-center gap-2 text-[15px]"><Icon className="text-primary" /> {title}</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-[15px]"><Icon className="text-slate-500" /> {title}</CardTitle>
         {description && <CardDescription className="mt-1 text-xs">{description}</CardDescription>}
       </div>
       {action}
@@ -50,13 +52,13 @@ const Section = ({ icon: Icon, title, description, action, children }) => (
 );
 
 const DetailSkeleton = () => (
-  <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading workspace">
+  <div className="flex flex-col gap-5" role="status" aria-label="Loading workspace">
     <Skeleton className="h-8 w-64" />
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20" />)}
+      {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
     </div>
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-48" />)}
+      {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
     </div>
   </div>
 );
@@ -96,15 +98,10 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
 
   if (error && !data) {
     return (
-      <Card className="items-center gap-3 px-6 py-12 text-center">
-        <span className="flex size-11 items-center justify-center rounded-full bg-amber-50 text-amber-600"><FiAlertTriangle size={20} /></span>
-        <div className="text-sm font-semibold">Could not load this workspace</div>
-        <p className="max-w-md text-xs text-muted-foreground">{error}</p>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={back}><FiArrowLeft /> All workspaces</Button>
-          <Button onClick={load}><FiRefreshCw /> Try again</Button>
-        </div>
-      </Card>
+      <>
+        <Button variant="ghost" size="sm" className="-ml-2 self-start" onClick={back}><FiArrowLeft /> All workspaces</Button>
+        <ErrorCard title="Could not load this workspace" error={error} onRetry={load} />
+      </>
     );
   }
   if (!data) return <DetailSkeleton />;
@@ -151,20 +148,20 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
   const ownerName = owner?.name || owner?.email;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <Button variant="outline" size="icon" className="mt-0.5 shrink-0" onClick={back} aria-label="Back to all workspaces">
             <FiArrowLeft />
           </Button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-xl font-extrabold">{tenant.name}</h2>
+              <h2 className="text-xl font-bold tracking-tight break-words text-slate-900 sm:text-2xl">{tenant.name}</h2>
               <Badge variant={suspended ? 'danger' : 'success'}>{suspended ? 'Suspended' : 'Active'}</Badge>
               {tenant.workspace_type === 'api_only' && <Badge variant="info">API only</Badge>}
             </div>
-            <div className="mt-1 text-xs text-muted-foreground">
+            <div className="mt-1 text-sm text-muted-foreground">
               Workspace #{tenant.id} · Created {shortDate(tenant.created_at)}{tenant.created_by_name ? ` by ${tenant.created_by_name}` : ''}
             </div>
           </div>
@@ -189,7 +186,7 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
       </div>
 
       {suspended && (
-        <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <FiAlertTriangle className="mt-0.5 shrink-0" />
           <div>
             <div className="font-semibold">Suspended{tenant.suspended_at ? ` ${relativeTime(tenant.suspended_at)}` : ''}{tenant.suspended_by_name ? ` by ${tenant.suspended_by_name}` : ''}</div>
@@ -204,21 +201,14 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
       <MessagingApiCard tenantId={tenant.id} workspaceType={tenant.workspace_type} />
 
       {/* Usage */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {[
-          ['Leads', usage.leads],
-          ['Conversations', usage.conversations],
-          ['Messages', usage.messages],
-          ['Campaigns', usage.campaigns],
-        ].map(([text, value]) => (
-          <Card key={text} className="gap-1 px-5 py-4">
-            <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{text}</div>
-            <div className="text-2xl font-extrabold tabular-nums">{value == null ? '—' : value.toLocaleString('en-IN')}</div>
-          </Card>
-        ))}
-      </div>
+      <Figures rows={[
+        ['Leads', usage.leads],
+        ['Conversations', usage.conversations],
+        ['Messages', usage.messages],
+        ['Campaigns', usage.campaigns],
+      ].map(([label, value]) => ({ label, value: value == null ? '—' : value.toLocaleString('en-IN') }))} />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {/* Owner login */}
         <Section icon={FiUser} title="Owner login" description="The workspace's single login. Share changes with the owner yourself.">
           {owner ? (
@@ -363,6 +353,8 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
       {/* Plan and AI replies (staff with billing access) */}
       <BillingCard tenantId={tenant.id} />
 
+      {/* Online payments, for Full and API only workspaces alike */}
+      <PaymentsCard key={tenant.id} tenantId={tenant.id} refreshKey={refreshKey} />
 
       {/* Activity: who did what, with filters and paging */}
       <WorkspaceActivity tenantId={tenant.id} refreshKey={refreshKey} />

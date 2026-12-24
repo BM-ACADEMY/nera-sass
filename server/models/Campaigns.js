@@ -25,4 +25,10 @@ module.exports = defineModel('campaigns', {
   created_by: { type: Number },
   created_at: { type: Date, default: Date.now },
   template_parameters: { type: Mixed, default: () => ({}) },
+  // Image/video/document header templates: the template's header format and the
+  // Meta media id uploaded for this campaign (sent in every message's header).
+  header_format: { type: String, default: null },
+  header_media_id: { type: String, default: null },
+  // When a retry replaced the header file; else it is as old as the campaign.
+  header_media_uploaded_at: { type: Date },
 }, { autoId: true, indexes: [['client_id'], ['template_id']] });

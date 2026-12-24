@@ -14,7 +14,7 @@ export const NoticesBox = () => {
   const { notices, unread, open, markAllRead } = useNotices();
   if (!notices.length) return null;
   return (
-    <section aria-label="Notices" style={{ background: C.card, border: '1px solid ' + C.border, borderRadius: 12, padding: 16, marginBottom: 18 }}>
+    <section aria-label="Notices" style={{ background: C.card, border: '1px solid ' + C.border, borderRadius: 16, padding: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.text, fontWeight: 700, fontSize: 14 }}>
           <Bell size={16} /> Notices {unread > 0 && <span style={{ background: C.red, color: '#fff', borderRadius: 10, fontSize: 10, padding: '1px 7px' }}>{unread} new</span>}

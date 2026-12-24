@@ -25,6 +25,8 @@ module.exports = defineModel('tenants', {
   // WhatsApp copies of customer notices (plan N4). Set only at signup:
   // { opted_in, number, opted_in_at, source, text, opted_out_at }.
   alerts_whatsapp: { type: Mixed, default: null },
+  // "Support updates on WhatsApp" (services/supportNotify.js); missing means on.
+  support_whatsapp: { type: Boolean, default: true },
   // Messaging API switch (services/messagingApiGate.js): off unless staff turn it on.
   messaging_api: { type: Mixed, default: null },
   // 'full' or 'api_only' (services/workspaceType.js); missing means full.

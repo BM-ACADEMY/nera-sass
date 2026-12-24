@@ -41,15 +41,36 @@ const PURPOSES = Object.freeze(['subscription', 'wallet_topup', 'api_plan']);
 const API_PLAN_DAYS = 30;
 
 /**
+ * What an API plan costs before GST. A paid plan that is still running counts:
+ * a bigger plan costs the price difference for the time left (never below ₹1)
+ * and keeps the current end date, like a Getnera plan upgrade; a smaller plan
+ * waits until the current one ends. The same plan, no plan, or a plan staff set by
+ * hand (no end date) pays the full price.
+ */
+function apiPlanQuote({ settings, next, now = new Date() }) {
+  const full = { base_paise: plansService.toPaise(next.price_inr), credit_paise: 0, upgrade: false, downgrade: false };
+  const current = messagingApiRules.API_PLANS[settings?.api_plan];
+  const until = settings?.api_plan_until;
+  if (!current || !until || until <= now || current.code === next.code) return full;
+  if (next.price_inr < current.price_inr) return { ...full, downgrade: true, from_name: current.name, until };
+  const periodMs = API_PLAN_DAYS * subscriptions.DAY_MS;
+  const fraction = (until.getTime() - now.getTime()) / periodMs;
+  const diff = plansService.toPaise(next.price_inr) - plansService.toPaise(current.price_inr);
+  return { base_paise: Math.max(100, Math.round(diff * fraction)), credit_paise: 0, upgrade: true, downgrade: false, from_code: current.code, until };
+}
+
+/**
  * Sets the paid Messaging API plan on the tenant. The same plan bought again
  * adds 30 days to what is left; another plan starts now for 30 days.
  * Returns { api_plan, api_plan_until }.
  */
-async function activateApiPlan({ tenantId, planCode, now }) {
+async function activateApiPlan({ tenantId, planCode, now, keepUntil = false }) {
   const tenant = await runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, messaging_api: 1 }).lean(), 'billing:api-plan');
   const current = messagingApiGate.settingsOf(tenant, now);
-  const from = current.api_plan === planCode && current.api_plan_until && current.api_plan_until > now ? current.api_plan_until : now;
-  const until = new Date(from.getTime() + API_PLAN_DAYS * subscriptions.DAY_MS);
+  const running = current.api_plan_until && current.api_plan_until > now ? current.api_plan_until : null;
+  // An upgrade pays only for the time left, so the end date stays.
+  const until = keepUntil && running ? running
+    : new Date((current.api_plan === planCode && running ? running : now).getTime() + API_PLAN_DAYS * subscriptions.DAY_MS);
   await runAsSystem(() => Tenants.updateOne({ id: tenantId }, {
     $set: { 'messaging_api.api_plan': planCode, 'messaging_api.api_plan_until': until, updated_at: now },
   }), 'billing:api-plan');
@@ -129,7 +150,12 @@ async function createOrder({ purpose, planCode = null, amountInr = null, userId 
       throw new BillingError(409, 'The Messaging API is not switched on for this workspace yet. Contact us to switch it on.', 'MESSAGING_API_NOT_ENABLED');
     }
     plan = { code: apiPlan.code, name: `${apiPlan.name} API plan` };
-    tax = plansService.withGst(plansService.toPaise(apiPlan.price_inr));
+    const quote = apiPlanQuote({ settings: messagingApiGate.settingsOf(tenant), next: apiPlan });
+    if (quote.downgrade) {
+      throw new BillingError(409, `You are on the ${quote.from_name} API plan until ${quote.until.toDateString()}. You can move to ${apiPlan.name} when it ends.`, 'DOWNGRADE_AT_RENEWAL');
+    }
+    if (quote.upgrade) orderMeta = { upgrade: true, from_plan_code: quote.from_code, keep_until: quote.until };
+    tax = plansService.withGst(quote.base_paise);
     amountPaise = tax.total_paise;
   } else {
     const inr = Number(amountInr);
@@ -148,7 +174,7 @@ async function createOrder({ purpose, planCode = null, amountInr = null, userId 
     receipt,
     notes: { tenant_id: String(tenantId), purpose, plan_code: plan?.code || '' },
   });
-  if (purpose === 'api_plan') orderMeta = { api_plan_days: API_PLAN_DAYS };
+  if (purpose === 'api_plan') orderMeta = { ...orderMeta, api_plan_days: API_PLAN_DAYS };
   const order = await BillingOrders.create({
     purpose,
     plan_id: plan?.id ?? null,
@@ -197,7 +223,7 @@ async function fulfil(order, { paymentId, source, now = new Date() }) {
         meta: { plan_code: plan.code, price_inr: plan.price_inr, base_paise: fresh.base_paise, gst_paise: fresh.gst_paise, total_paise: fresh.amount_paise, upgrade: Boolean(fresh.meta?.upgrade), order_id: fresh.razorpay_order_id, payment_id: paymentId, source, renewal },
       });
     } else if (fresh.purpose === 'api_plan') {
-      const activated = await activateApiPlan({ tenantId: fresh.tenant_id, planCode: fresh.plan_code, now });
+      const activated = await activateApiPlan({ tenantId: fresh.tenant_id, planCode: fresh.plan_code, now, keepUntil: Boolean(fresh.meta?.upgrade) });
       Object.assign(changes, { status: 'fulfilled', fulfilled_at: now, fulfilled_by: source });
       outcome = { api_plan: activated };
       await audit.record(audit.EVENTS.SUBSCRIPTION_ACTIVATED, {
@@ -424,4 +450,26 @@ async function listOrders(limit = 20) {
   });
 }
 
-module.exports = { API_PLAN_DAYS, activateApiPlan, upgradeQuote, BillingError, PURPOSES, topupMinInr, topupMaxInr, publicOrder, createOrder, fulfil, verifyCheckout, handleWebhook, buyExtra, expireLapsed, listOrders };
+/**
+ * The same orders for staff (admin workspace page): also how each was paid and
+ * its invoice, when one is issued. Tenant context.
+ */
+async function listOrdersForStaff(limit = 20) {
+  requireTenantId();
+  const size = Math.min(Math.max(Number.parseInt(limit, 10) || 20, 1), 100);
+  const rows = await BillingOrders.find({}, { _id: 0 }).sort({ id: -1 }).limit(size).lean();
+  const issued = rows.length
+    ? await Invoices.find({ billing_order_id: { $in: rows.map((r) => r.id) }, invoice_number: { $type: 'string' } }, { _id: 0, id: 1, invoice_number: 1, billing_order_id: 1 }).lean()
+    : [];
+  const invoiceOf = new Map(issued.map((inv) => [inv.billing_order_id, inv]));
+  return rows.map((row) => ({
+    ...publicOrder(row),
+    razorpay_payment_id: row.razorpay_payment_id || null,
+    fulfilled_by: row.fulfilled_by || null,
+    api_plan_days: row.meta?.api_plan_days || null,
+    invoice_id: invoiceOf.get(row.id)?.id ?? null,
+    invoice_number: invoiceOf.get(row.id)?.invoice_number ?? null,
+  }));
+}
+
+module.exports = { listOrdersForStaff, API_PLAN_DAYS, apiPlanQuote, activateApiPlan, upgradeQuote, BillingError, PURPOSES, topupMinInr, topupMaxInr, publicOrder, createOrder, fulfil, verifyCheckout, handleWebhook, buyExtra, expireLapsed, listOrders };

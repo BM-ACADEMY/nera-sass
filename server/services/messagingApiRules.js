@@ -5,10 +5,15 @@
 const crypto = require('crypto');
 
 const OTP_DIGITS = 6;
-const OTP_TTL_SECONDS = 5 * 60;
-const OTP_MAX_ATTEMPTS = 3;
-const OTP_RESEND_SECONDS = 30;
-const OTP_DAILY_LIMIT_PER_NUMBER = 5;
+// OTP numbers are settings (otpLimits.js, api_* keys; the plan numbers by
+// default: 5 minutes, 3 tries, 30 s, 10 per phone per day). Read live, so a
+// change by staff applies without a release.
+const otpLimits = require('./otpLimits');
+const live = () => otpLimits.cachedSettings();
+const otpTtlSeconds = () => live().api_expiry_minutes * 60;
+const otpMaxAttempts = () => live().api_max_attempts;
+const otpResendSeconds = () => live().api_resend_seconds;
+const otpDailyLimit = () => live().api_per_phone_day;
 const NOTIFICATION_DAILY_LIMIT_PER_NUMBER = 10;
 const MAX_PARAMS = 10;
 const MAX_PARAM_LENGTH = 1024;
@@ -86,14 +91,14 @@ function cleanParameters(input) {
 function checkVerify(row, now = new Date()) {
   if (!row || row.status !== 'pending') return { ok: false, status: 404, code: 'OTP_NOT_FOUND', message: 'No pending code for this request.' };
   if (new Date(row.expires_at) <= now) return { ok: false, status: 410, code: 'OTP_EXPIRED', message: 'This code has expired. Request a new one.', expire: true };
-  if (Number(row.attempts) >= OTP_MAX_ATTEMPTS) return { ok: false, status: 429, code: 'OTP_TOO_MANY_ATTEMPTS', message: 'Too many wrong tries. Request a new code.', fail: true };
+  if (Number(row.attempts) >= otpMaxAttempts()) return { ok: false, status: 429, code: 'OTP_TOO_MANY_ATTEMPTS', message: 'Too many wrong tries. Request a new code.', fail: true };
   return { ok: true };
 }
 
 /** Seconds left before another code may be sent to the same number (0 = allowed). */
 function resendWait(lastSentAt, now = new Date()) {
   if (!lastSentAt) return 0;
-  const left = OTP_RESEND_SECONDS - Math.floor((now.getTime() - new Date(lastSentAt).getTime()) / 1000);
+  const left = otpResendSeconds() - Math.floor((now.getTime() - new Date(lastSentAt).getTime()) / 1000);
   return left > 0 ? left : 0;
 }
 
@@ -101,7 +106,7 @@ function resendWait(lastSentAt, now = new Date()) {
 const REASON_TEXT = {
   RECIPIENT_OPTED_OUT: 'The number asked us to stop (STOP). Nothing was sent.',
   DAILY_LIMIT: 'This number reached its daily limit.',
-  RESEND_TOO_SOON: 'A code was sent to this number less than 30 seconds ago.',
+  RESEND_TOO_SOON: 'A code was sent to this number too recently.',
   COUNTRY_NOT_ALLOWED: 'Only Indian numbers are allowed for now.',
   TEMPLATE_NOT_FOUND: 'No approved template with that name for the sending number.',
   TEMPLATE_NOT_APPROVED: 'The template is not approved by Meta yet.',
@@ -159,6 +164,11 @@ function usageSummary({ row, month, apiPlanCode = null, basePlanCode = null }) {
 
 module.exports = {
   API_PLANS, INCLUDED_OTPS, indiaMonth, usageSummary,
-  OTP_DIGITS, OTP_TTL_SECONDS, OTP_MAX_ATTEMPTS, OTP_RESEND_SECONDS, OTP_DAILY_LIMIT_PER_NUMBER, NOTIFICATION_DAILY_LIMIT_PER_NUMBER,
+  OTP_DIGITS, NOTIFICATION_DAILY_LIMIT_PER_NUMBER,
+  // Live setting values (otpLimits.js), read each time.
+  get OTP_TTL_SECONDS() { return otpTtlSeconds(); },
+  get OTP_MAX_ATTEMPTS() { return otpMaxAttempts(); },
+  get OTP_RESEND_SECONDS() { return otpResendSeconds(); },
+  get OTP_DAILY_LIMIT_PER_NUMBER() { return otpDailyLimit(); },
   ApiError, normalisePhone, phoneKey, allowedCountryCodes, countryAllowed, indiaDay, maskPhone, generateCode, hashCode, codesMatch, templateAllowed, cleanParameters, checkVerify, resendWait, startOfIndiaDay, reasonText,
 };

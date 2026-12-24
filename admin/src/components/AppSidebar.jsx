@@ -23,7 +23,7 @@ import {
 
 // Platform navigation: brand, the menu in labelled sections, and the signed-in
 // admin (account settings and sign-out live in that profile menu).
-// `sections`: [{ label, items: [{ key, icon, label, badge?, whatsapp? }] }]
+// `sections`: [{ label, items: [{ key, icon, label, badge?, badgeText?, whatsapp? }] }]
 const AppSidebar = ({
   sections,
   activeTab,
@@ -72,11 +72,11 @@ const AppSidebar = ({
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {section.items.map(({ key, icon: Icon, label, badge, whatsapp }) => (
+                {section.items.map(({ key, icon: Icon, label, badge, badgeText = 'unread', whatsapp }) => (
                   <SidebarMenuItem key={key}>
                     <SidebarMenuButton
                       isActive={activeTab === key}
-                      tooltip={badge ? `${label} (${badge} unread)` : label}
+                      tooltip={badge ? `${label} (${badge} ${badgeText})` : label}
                       onClick={() => select(key)}
                       className="getnera-nav-item group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!"
                     >
@@ -86,7 +86,7 @@ const AppSidebar = ({
                       <span className="getnera-nav-label">{label}</span>
                     </SidebarMenuButton>
                     {badge > 0 && (
-                      <SidebarMenuBadge className={`top-1/2! -translate-y-1/2 right-2 rounded-full ${whatsapp ? 'bg-[#25D366]' : 'bg-blue-600'} text-white peer-data-[active=true]/menu-button:text-white`}>
+                      <SidebarMenuBadge className="top-1/2! right-2 -translate-y-1/2 rounded-full bg-teal-300 text-teal-950 peer-data-[active=true]/menu-button:text-teal-950">
                         {badge > 99 ? '99+' : badge}
                       </SidebarMenuBadge>
                     )}

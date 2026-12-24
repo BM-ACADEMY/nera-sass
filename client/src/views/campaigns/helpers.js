@@ -28,18 +28,39 @@ export const createDefaultParameterMappings = (template) => ({
 });
 
 export const SOURCE_LABELS = {
-  recipient_name: 'Recipient name',
-  recipient_phone: 'Recipient phone',
-  recipient_email: 'Recipient email',
-  lead_status: 'Lead status',
-  lead_source: 'Lead source',
-  lead_interest: 'Lead interest',
+  recipient_name: "Customer's name",
+  recipient_phone: "Customer's phone number",
+  recipient_email: "Customer's email",
+  lead_status: 'Lead stage (New, Warm…)',
+  lead_source: 'Where the lead came from',
+  lead_interest: 'What they are interested in',
   lead_score: 'Lead score',
-  campaign_name: 'Campaign name',
-  brand_name: 'Brand name',
-  excel_parameter: 'From my uploaded list',
-  custom: 'Same text for everyone',
+  campaign_name: "This campaign's name",
+  brand_name: 'Your business name',
+  excel_parameter: 'Column from my file',
+  custom: 'Type my own text',
 };
+
+// What each choice puts in the message, shown next to the dropdown.
+export const SOURCE_HINTS = {
+  recipient_name: 'e.g. Priya. Each person sees their own name.',
+  recipient_phone: 'e.g. 919876543210',
+  recipient_email: 'e.g. priya@gmail.com',
+  lead_status: 'e.g. New',
+  lead_source: 'e.g. Facebook',
+  lead_interest: 'e.g. Gym membership',
+  lead_score: 'e.g. 80',
+  campaign_name: 'The name you gave this campaign',
+  brand_name: 'The brand chosen above',
+};
+
+// The dropdown, in groups; the uploaded file's columns are added by the page.
+export const SOURCE_GROUPS = [
+  ['Most used', ['recipient_name', 'custom']],
+  ['About the customer', ['recipient_phone', 'recipient_email']],
+  ['Lead details', ['lead_status', 'lead_source', 'lead_interest', 'lead_score']],
+  ['About this message', ['brand_name', 'campaign_name']],
+];
 
 /** Template text with each {{n}} shown as its value or a readable placeholder. */
 export const renderPreview = (text, section, mappings = {}, context = {}) => String(text || '').replace(/\{\{\s*(\d+)\s*\}\}/g, (match, number) => {
@@ -48,7 +69,7 @@ export const renderPreview = (text, section, mappings = {}, context = {}) => Str
   if (mapping.source === 'custom') return mapping.value?.trim() || `[${match}]`;
   if (mapping.source === 'campaign_name' && context.campaignName) return context.campaignName;
   if (mapping.source === 'brand_name' && context.brandName) return context.brandName;
-  if (mapping.source === 'excel_parameter') return `[${section === 'header' ? 'Header' : 'Body'} {{${number}}} from list]`;
+  if (mapping.source === 'excel_parameter') return mapping.column ? `[${mapping.column}]` : `[${section === 'header' ? 'Header' : 'Body'} {{${number}}} from list]`;
   return `[${SOURCE_LABELS[mapping.source] || match}]`;
 });
 
@@ -125,6 +146,42 @@ export function plainReason(text) {
   if (/deleted|erasure/i.test(reason)) return 'Contact was deleted on request';
   if (/phone|number/i.test(reason)) return 'Phone number is not valid';
   return TECHNICAL.test(reason) || reason.length > 120 ? 'Could not be delivered' : reason;
+}
+
+// Meta's error codes in plain words: [reason, what to do].
+const TEMPLATE_PROBLEM = ['There is a problem with the template', 'Check the template values and header, then retry.'];
+const TOO_FAST = ['WhatsApp asked us to slow down', 'Wait a few minutes, then retry.'];
+const META_FAILURES = {
+  131049: ['This person already got enough offers from businesses (WhatsApp limit)', 'Try again after 24 hours.'],
+  131026: ['This number is not on WhatsApp or cannot receive the message', 'Check the number, or contact them another way.'],
+  131047: ['It has been more than 24 hours since this person messaged you', 'Send an approved template instead.'],
+  131050: ['This person stopped marketing messages from you', 'Do not send them offers. They can turn them on again in WhatsApp.'],
+  130472: ['WhatsApp held this message back as part of its own experiment', 'Nothing is wrong on your side. Contact them another way.'],
+  131056: ['Too many messages to this number in a short time', 'Wait a few minutes, then retry.'],
+  132000: TEMPLATE_PROBLEM,
+  132001: ['The template was not found in this language', 'Sync templates from Meta and check it is still approved.'],
+  132012: TEMPLATE_PROBLEM,
+  130429: TOO_FAST,
+  80007: TOO_FAST,
+  4: TOO_FAST,
+  131048: ['WhatsApp limited your number because people marked messages as spam', 'Wait a day and send only to people who agreed.'],
+  131042: ['There is a payment problem on your WhatsApp account', 'Check the payment method in Meta Business settings, then retry.'],
+};
+
+/** Why a message failed and what to do: { reason, action }. Takes a report row or a test result. */
+export function failureAdvice({ error_code: code, error_message: text } = {}) {
+  const message = String(text || '');
+  const advice = ([reason, action]) => ({ reason, action });
+  const metaCode = Number(code ?? message.match(/Meta error (\d+)/)?.[1]);
+  if (META_FAILURES[metaCode]) return advice(META_FAILURES[metaCode]);
+  if (metaCode >= 132000 && metaCode < 133000) return advice(TEMPLATE_PROBLEM);
+  if (/not connected|not verified/i.test(message)) return advice(['WhatsApp is not connected for this brand', 'Connect WhatsApp in Settings, then retry.']);
+  if (/not opted in/i.test(message)) return advice([plainReason(message), 'Choose a contact who agreed to offers.']);
+  if (/asked us to stop/i.test(message)) return advice([plainReason(message), 'Do not send them offers.']);
+  if (/daily limit/i.test(message)) return advice(['Your daily sending limit is reached', 'Try again tomorrow.']);
+  if (/per minute/i.test(message)) return advice(['Your number is sending other messages right now', 'Try again in a minute.']);
+  if (/paused/i.test(message)) return advice([plainReason(message), 'It starts again when Meta rates your number healthy.']);
+  return advice(['WhatsApp could not deliver this message', 'Wait a few minutes and retry. If it fails again, contact support.']);
 }
 
 export const STATUS_META = {

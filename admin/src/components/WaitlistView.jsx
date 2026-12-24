@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FiRefreshCw, FiSearch, FiDownload, FiMail, FiCheckCircle } from 'react-icons/fi';
+import { FiRefreshCw, FiDownload, FiMail, FiCheckCircle, FiUserPlus } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import axiosClient from '../api/axiosClient';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Empty, ErrorCard, Figures, PageHeader, Panel, SearchBox, TableSkeleton } from './layout/PageKit';
 
 // #515: sign-ups from the getnera.in waitlist form, newest first.
 const SOURCE = { google: 'Google', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', friend: 'Friend / business', event: 'Event', other: 'Other' };
@@ -25,17 +23,9 @@ const prettyPhone = (p = '') => (p.startsWith('91') && p.length === 12 ? `+91 ${
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 const SourceBadge = ({ source, detail }) => (
-  <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${SOURCE_STYLE[source] || SOURCE_STYLE.other}`} title={detail || undefined}>
+  <span className={`inline-flex max-w-full max-md:max-w-[55%] max-md:shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${SOURCE_STYLE[source] || SOURCE_STYLE.other}`} title={detail || undefined}>
     <span className="truncate">{SOURCE[source] || source}{detail ? ` · ${detail}` : ''}</span>
   </span>
-);
-
-const Stat = ({ label, value, hint }) => (
-  <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-    <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-    <div className="mt-1 text-2xl font-semibold">{value}</div>
-    {hint && <div className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</div>}
-  </div>
 );
 
 const WaitlistView = ({ canRecord }) => {
@@ -94,40 +84,35 @@ const WaitlistView = ({ canRecord }) => {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Total sign-ups" value={data.total ?? signups.length} />
-        <Stat label="Last 7 days" value={lastWeek} />
-        <Stat label="Top source" value={topSource ? (SOURCE[topSource[0]] || topSource[0]) : '—'} hint={topSource ? `${topSource[1]} sign-up${topSource[1] === 1 ? '' : 's'}` : undefined} />
-        <Stat label="Gave email" value={withEmail} hint={signups.length ? `${Math.round((withEmail / signups.length) * 100)}% of sign-ups` : undefined} />
-      </div>
+    <>
+      <PageHeader title="Waitlist" text="Sign-ups from the form on getnera.in. Everyone here agreed to WhatsApp, phone and email contact.">
+        <Button variant="outline" onClick={exportCsv} disabled={!rows.length}><FiDownload /> CSV</Button>
+        <Button variant="outline" onClick={load} disabled={state === 'loading'}><FiRefreshCw className={state === 'loading' ? 'animate-spin' : ''} /> Refresh</Button>
+      </PageHeader>
 
-      {offers && <div className="grid gap-3 sm:grid-cols-2">
-        <Stat label="OTP Starter - first month free" value={offers.otp.length + ' / ' + offers.otpLimit} hint="Ordered by OTP waitlist sign-up" />
-        <Stat label="WhatsApp - six months prepaid" value={offers.whatsapp.length + ' / ' + offers.whatsappLimit} hint="Only founder-confirmed prepayments count" />
-      </div>}
-      <Card className="p-5">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold">Waitlist</h2>
-            <p className="text-xs text-muted-foreground">From the form on getnera.in. Everyone here ticked the WhatsApp / phone / email consent box.</p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length}><FiDownload className="mr-1" /> CSV</Button>
-            <Button variant="outline" size="sm" onClick={load} disabled={state === 'loading'}><FiRefreshCw className={`mr-1 ${state === 'loading' ? 'animate-spin' : ''}`} /> Refresh</Button>
-          </div>
-        </div>
+      {state === 'error' && !signups.length && <ErrorCard title="Could not load the waitlist" error="Check your connection and try again." onRetry={load} />}
+      {state === 'error' && signups.length > 0 && <p role="alert" className="text-sm text-destructive">Refresh failed. Showing the last loaded list.</p>}
 
+      {(state !== 'error' || signups.length > 0) && <>
+      <Figures loading={state === 'loading' && !signups.length} rows={[
+        { label: 'Total sign-ups', value: data.total ?? signups.length },
+        { label: 'Last 7 days', value: lastWeek },
+        { label: 'Top source', value: topSource ? (SOURCE[topSource[0]] || topSource[0]) : '—', hint: topSource ? `${topSource[1]} sign-up${topSource[1] === 1 ? '' : 's'}` : undefined },
+        { label: 'Gave email', value: withEmail, hint: signups.length ? `${Math.round((withEmail / signups.length) * 100)}% of sign-ups` : undefined },
+      ]} />
+      {offers && <Figures className="max-sm:grid-cols-1" rows={[
+        { label: 'OTP Starter, first month free', value: `${offers.otp.length} of ${offers.otpLimit}`, hint: 'In order of OTP waitlist sign-up' },
+        { label: 'WhatsApp, six months prepaid', value: `${offers.whatsapp.length} of ${offers.whatsappLimit}`, hint: 'Only founder-confirmed prepayments count' },
+      ]} />}
+
+      <Panel className="overflow-hidden">
         {signups.length > 0 && (
-          <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center">
-            <div className="relative md:w-72">
-              <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, business, number…" className="pl-9" />
-            </div>
+          <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:px-6 lg:flex-row lg:items-center">
+            <SearchBox value={q} onChange={setQ} label="Search name, business or number" />
             <div className="flex flex-wrap gap-1.5">
               {['all', ...Object.keys(SOURCE).filter((k) => counts[k])].map((k) => (
                 <button key={k} type="button" onClick={() => setSource(k)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${source === k ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:bg-muted'}`}>
+                  className={`cursor-pointer rounded-full border px-3 py-1 text-[13px] font-medium transition-colors ${source === k ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-border bg-card text-slate-600 hover:bg-muted'}`}>
                   {k === 'all' ? 'All' : SOURCE[k]} <span className="opacity-70">{k === 'all' ? signups.length : counts[k]}</span>
                 </button>
               ))}
@@ -135,19 +120,16 @@ const WaitlistView = ({ canRecord }) => {
           </div>
         )}
 
-        {state === 'loading' && !signups.length && <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>}
-        {state === 'error' && <p className="text-sm text-red-600">Could not load the waitlist. Try Refresh.</p>}
-        {state === 'ok' && signups.length === 0 && (
-          <div className="rounded-lg border border-dashed border-border py-10 text-center text-sm text-muted-foreground">No sign-ups yet. They appear here as soon as someone fills the form on getnera.in.</div>
-        )}
-        {signups.length > 0 && rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No sign-ups match this search.</p>}
+        {state === 'loading' && !signups.length && <TableSkeleton />}
+        {state === 'ok' && signups.length === 0 && <Empty icon={FiUserPlus} title="No sign-ups yet" text="They appear here as soon as someone fills the form on getnera.in." />}
+        {signups.length > 0 && rows.length === 0 && <Empty title="No sign-ups match this search" />}
 
         {rows.length > 0 && (
           <>
             {/* Phones: one card per sign-up */}
-            <div className="space-y-2 md:hidden">
+            <div className="divide-y divide-border md:hidden">
               {rows.map((s) => (
-                <div key={s.id} className="rounded-lg border border-border p-3">
+                <div key={s.id} className="px-5 py-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate font-medium">{s.name}</div>
@@ -165,28 +147,28 @@ const WaitlistView = ({ canRecord }) => {
             </div>
 
             {/* Wider screens: table */}
-            <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">
-                <thead className="bg-muted/50"><tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="px-3 py-2.5 font-medium">Person</th><th className="px-3 py-2.5 font-medium">Contact</th>
-                  <th className="px-3 py-2.5 font-medium">Source</th><th className="px-3 py-2.5 font-medium">Signed up</th><th className="px-3 py-2.5 font-medium">Consent</th>
+                <thead className="bg-slate-50"><tr className="text-left text-xs text-muted-foreground">
+                  <th className="px-4 py-2.5 font-medium first:pl-6">Person</th><th className="px-4 py-2.5 font-medium first:pl-6">Contact</th>
+                  <th className="px-4 py-2.5 font-medium first:pl-6">Source</th><th className="px-4 py-2.5 font-medium first:pl-6">Signed up</th><th className="px-4 py-2.5 font-medium first:pl-6">Consent</th>
                 </tr></thead>
                 <tbody>
                   {rows.map((s) => (
                     <tr key={s.id} className="border-t border-border transition hover:bg-muted/30">
-                      <td className="px-3 py-3">
+                      <td className="px-4 py-3 first:pl-6">
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{initials(s.name)}</div>
                           <div className="min-w-0"><div className="truncate font-medium">{s.name}</div><div className="truncate text-xs text-muted-foreground">{s.business}</div>{places(s)}</div>
                         </div>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="px-4 py-3 first:pl-6">
                         <a href={`https://wa.me/${s.phone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 whitespace-nowrap text-green-700 hover:underline"><FaWhatsapp /> {prettyPhone(s.phone)}</a>
                         <div className="mt-0.5 text-xs text-muted-foreground">{s.email ? <a href={`mailto:${s.email}`} className="hover:underline">{s.email}</a> : 'No email'}</div>
                       </td>
-                      <td className="px-3 py-3"><SourceBadge source={s.source} detail={s.source_detail} /></td>
-                      <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{when(s.created_at)}</td>
-                      <td className="px-3 py-3" title={s.opt_in_text}>
+                      <td className="px-4 py-3 first:pl-6"><SourceBadge source={s.source} detail={s.source_detail} /></td>
+                      <td className="whitespace-nowrap px-4 py-3 first:pl-6 text-muted-foreground">{when(s.created_at)}</td>
+                      <td className="px-4 py-3 first:pl-6" title={s.opt_in_text}>
                         {s.opt_in
                           ? <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700"><FiCheckCircle /> Opted in</span>
                           : <span className="text-xs text-muted-foreground">No</span>}
@@ -198,8 +180,9 @@ const WaitlistView = ({ canRecord }) => {
             </div>
           </>
         )}
-      </Card>
-    </div>
+      </Panel>
+      </>}
+    </>
   );
 };
 

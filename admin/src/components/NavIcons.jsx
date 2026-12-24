@@ -58,6 +58,16 @@ export const UsageIcon = () => (
   </Svg>
 );
 
+// Payments: a card whose details are being filled in.
+export const PaymentsIcon = () => (
+  <Svg>
+    <rect x="2.5" y="5" width="19" height="14" rx="2" />
+    <path d="M2.5 10h19" />
+    <path className="ni-draw" pathLength="1" d="M6.5 15h4" />
+    <path className="ni-blink ni-d2" d="M16.5 15h1" />
+  </Svg>
+);
+
 // Founder Reports: bars growing on a chart.
 export const ReportsIcon = () => (
   <Svg>
@@ -92,5 +102,14 @@ export const UsersIcon = () => (
     <circle cx="9" cy="7.5" r="3.5" />
     <path d="M2.5 20.5v-1.5a4.5 4.5 0 0 1 4.5-4.5h4a4.5 4.5 0 0 1 4.5 4.5v1.5" />
     <path className="ni-join" d="M16 4.2a3.5 3.5 0 0 1 0 6.6M21.5 20.5v-1.5a4.5 4.5 0 0 0-3.3-4.3" />
+  </Svg>
+);
+
+// Support Tickets: a life ring turning.
+export const SupportIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="3.5" />
+    <path className="ni-spin" d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9" />
   </Svg>
 );

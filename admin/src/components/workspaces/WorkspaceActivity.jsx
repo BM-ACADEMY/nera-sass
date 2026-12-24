@@ -69,7 +69,7 @@ const WorkspaceActivity = ({ tenantId, refreshKey = 0 }) => {
     <Card className="gap-4">
       <CardHeader className="px-4 sm:px-6">
         <div className="min-w-0">
-          <CardTitle className="flex items-center gap-2 text-[15px]"><FiActivity className="text-primary" /> Activity</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-[15px]"><FiActivity className="text-slate-500" /> Activity</CardTitle>
           <CardDescription className="mt-1 text-xs">Who in this workspace (or our team) did what, and when. Newest first.</CardDescription>
         </div>
       </CardHeader>

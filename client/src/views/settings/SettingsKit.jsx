@@ -1,44 +1,24 @@
-import { useNavigate } from 'react-router-dom';
-import { FiUser, FiBriefcase, FiShield, FiLock, FiArrowLeft, FiActivity, FiLink } from 'react-icons/fi';
-import { Button } from '@/components/ui/button';
+import { FiUser, FiBriefcase, FiShield, FiLock, FiActivity, FiLink } from 'react-icons/fi';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { findSection } from './settingsPolicy.js';
 
-// Same building blocks as the admin panel's Settings (hub cards, page header
-// with a way back, label + field rows), in the customer panel's shadcn kit.
+// Building blocks of the Settings pages: section icons, title, label + field rows.
 
-const SECTION_LOOK = {
-  profile: { icon: FiUser, tone: 'bg-blue-50 text-blue-600 ring-blue-100' },
-  brand: { icon: FiBriefcase, tone: 'bg-violet-50 text-violet-600 ring-violet-100' },
-  'two-step': { icon: FiShield, tone: 'bg-emerald-50 text-emerald-600 ring-emerald-100' },
-  password: { icon: FiLock, tone: 'bg-amber-50 text-amber-600 ring-amber-100' },
-  activity: { icon: FiActivity, tone: 'bg-rose-50 text-rose-600 ring-rose-100' },
-  integrations: { icon: FiLink, tone: 'bg-indigo-50 text-indigo-600 ring-indigo-100' },
+const SECTION_ICONS = { profile: FiUser, brand: FiBriefcase, 'two-step': FiShield, password: FiLock, activity: FiActivity, integrations: FiLink };
+
+export const SectionIcon = ({ section, className }) => {
+  const Icon = SECTION_ICONS[section];
+  return <Icon aria-hidden="true" className={cn('size-[18px] shrink-0', className)} />;
 };
 
-export const SectionIcon = ({ section, size = 20, className }) => {
-  const look = SECTION_LOOK[section];
-  const Icon = look.icon;
-  return <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl ring-4', look.tone, className)}><Icon size={size} /></span>;
-};
-
-// Header of one settings page: back to the hub, icon and title.
+// Title of one settings page; the list of sections is beside it (SettingsView.jsx).
 export const SettingsPageHeader = ({ section }) => {
-  const navigate = useNavigate();
   const meta = findSection(section);
   return (
-    <div className="mb-6">
-      <Button variant="ghost" size="sm" className="-ml-2 mb-3 text-slate-500" onClick={() => navigate('/settings')}>
-        <FiArrowLeft /> Settings
-      </Button>
-      <div className="flex items-center gap-3.5">
-        <SectionIcon section={section} />
-        <div>
-          <h1 className="text-lg font-extrabold tracking-tight">{meta.title}</h1>
-          <p className="text-[13px] text-muted-foreground">{meta.text}</p>
-        </div>
-      </div>
+    <div className="mb-5">
+      <h2 className="text-lg font-bold tracking-tight text-slate-900">{meta.title}</h2>
+      <p className="mt-0.5! text-sm text-muted-foreground">{meta.text}</p>
     </div>
   );
 };

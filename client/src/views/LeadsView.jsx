@@ -3,6 +3,7 @@ import { toast } from 'react-hot-toast';
 import { FiPlus, FiUpload, FiDownload, FiSearch, FiUsers, FiMoreVertical, FiMessageCircle, FiTrash2, FiX, FiChevronLeft, FiChevronRight, FiRefreshCw, FiFileText, FiEdit3, FiUserPlus, FiFlag, FiCheck, FiActivity, FiTag } from 'react-icons/fi';
 import { useLeads } from '../hooks/useLeads.js';
 import { api } from '../services/api.js';
+import { Page, PageHeader } from '../components/layout/PageKit.jsx';
 import { USER_KEY } from '../services/session.js';
 import ConfirmDialog from '../components/templates/ConfirmDialog';
 import { AddLeadDialog, ImportLeadsDialog, ExportLeadsDialog, AddNoteDialog } from './leads/LeadDialogs.jsx';
@@ -361,25 +362,15 @@ export const LeadsView = ({ onLeadClick, refreshTrigger }) => {
   const showSkeleton = loading && leads.length === 0;
 
   return (
-    <div className="flex flex-col gap-5 p-4 md:p-8">
-      {/* Header */}
-      <Card className="flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><FiUsers size={20} /></span>
-        <div className="min-w-0 flex-1">
-          <div className="font-bold">Leads</div>
-          <p className="text-[13px] text-muted-foreground">
-            Everyone who wrote to your WhatsApp number, clicked your WhatsApp ad, or was imported or added by hand.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <Page className="max-w-none">
+      <PageHeader title="Leads" text="Everyone who wrote to your WhatsApp number, clicked your WhatsApp ad, or was imported or added by hand.">
           <LabelsManagerButton canManage={canManageLabels} onChanged={() => { setLabelsKey((key) => key + 1); refreshAll(); }} />
           <Button variant="outline" onClick={() => setDialog('import')}><FiUpload /> Import</Button>
           {canExport && <Button variant="outline" onClick={() => setDialog('export')}><FiDownload /> Export</Button>}
           <Button onClick={() => setDialog('add')}><FiPlus /> Add lead</Button>
-        </div>
-      </Card>
+      </PageHeader>
 
-      <Card className="gap-4 px-4 py-4 sm:px-5">
+      <Card className="gap-4 rounded-2xl px-4 py-4 shadow-xs sm:px-5">
         {/* Source */}
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5" role="tablist" aria-label="Source">
           {filters.map((item) => (
@@ -595,6 +586,6 @@ export const LeadsView = ({ onLeadClick, refreshTrigger }) => {
       )}
       {labelLead && <LeadLabelsDialog open lead={labelLead} canManage={canManageLabels} onOpenChange={(open) => !open && setLabelLead(null)} onSaved={() => { setLabelsKey((key) => key + 1); refreshAll(); }} />}
       <ConfirmDialog confirm={confirm} onClose={() => { setConfirm(null); setBulkKey((key) => key + 1); }} />
-    </div>
+    </Page>
   );
 };

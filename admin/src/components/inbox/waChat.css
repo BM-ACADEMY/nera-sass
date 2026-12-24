@@ -62,7 +62,6 @@
 .wa-tpl-header { margin-bottom: 4px; padding-right: 18px; font-size: 15px; font-weight: 700; }
 .wa-tpl-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 4px; color: #667781; font-size: 12.5px; line-height: 16px; }
 .wa-tpl-footer > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.wa-tpl-name { color: #667781; font-size: 10px; line-height: 13px; overflow-wrap: anywhere; }
 
 .wa-buttons { margin: 7px -9px -7px; }
 .wa-button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 40px; padding: 9px 12px; border: 0; border-top: 1px solid rgba(11, 20, 26, .1); background: none; color: #0a8576; font: inherit; font-size: 14px; font-weight: 500; text-align: center; text-decoration: none; }

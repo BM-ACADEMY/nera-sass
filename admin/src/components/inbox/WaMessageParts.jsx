@@ -67,7 +67,7 @@ export function WaButtons({ buttons }) {
         const type = String(b.type || '').toUpperCase();
         const Icon = copied === i ? FiCheck : ICON[type] || FiCornerUpLeft;
         const inside = <><Icon aria-hidden="true" /><span>{copied === i ? 'Copied' : b.text || LABEL[type] || 'Reply'}</span></>;
-        const href = type === 'URL' && /^https?:\/\//i.test(String(b.url || '')) ? b.url
+        const href = type === 'URL' && /^https?:\/\/[^{]+$/i.test(String(b.url || '')) ? b.url
           : type === 'PHONE_NUMBER' && b.phone_number ? `tel:${String(b.phone_number).replace(/[^+\d]/g, '')}` : null;
         if (href) return <a key={i} className="wa-button" href={href} {...(type === 'URL' ? { target: '_blank', rel: 'noopener noreferrer' } : {})} onClick={(e) => e.stopPropagation()}>{inside}</a>;
         if (b.code) return <button key={i} type="button" className="wa-button" onClick={(e) => { e.stopPropagation(); copy(i, b.code); }}>{inside}</button>;

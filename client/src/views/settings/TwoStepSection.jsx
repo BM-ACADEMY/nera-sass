@@ -5,9 +5,9 @@ import { Card, CardContent } from '@/components/ui/card';
 // Two-step verification: the on/off switch and the methods (authenticator app,
 // email codes, WhatsApp codes), with a default method (TwoStepMethods).
 export const TwoStepSection = ({ me, onSaved }) => (
-  <div className="max-w-3xl">
+  <div>
     <SettingsPageHeader section="two-step" />
-    <Card>
+    <Card className="rounded-2xl shadow-xs">
       <CardContent>
         <TwoStepMethods me={me} onChanged={onSaved} />
       </CardContent>

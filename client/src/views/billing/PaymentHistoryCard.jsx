@@ -29,7 +29,7 @@ const InvoiceButton = ({ order }) => (order.invoice_id ? (
 /** Payments of the workspace (GET /api/billing/orders): a table, or cards on a phone. */
 export default function PaymentHistoryCard({ orders, onRetry }) {
   return (
-    <Card className="gap-3">
+    <Card className="min-w-0 gap-3 rounded-2xl shadow-xs">
       <CardHeader className="block">
         <CardTitle>Payment history</CardTitle>
         <CardDescription className="mt-1">Your latest payments. Amounts include GST.</CardDescription>

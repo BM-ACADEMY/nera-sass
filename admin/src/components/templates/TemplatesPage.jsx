@@ -9,6 +9,7 @@ import ConfirmDialog from '../ConfirmDialog';
 import TemplateEditor, { EMPTY_FORM, LANGUAGES } from './TemplateEditor';
 import TemplatePreview, { toEditorShape } from './TemplatePreview';
 import ReviewTime from './ReviewTime';
+import { PageHeader } from '../layout/PageKit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -201,6 +202,7 @@ const TemplatesPage = ({ itemId, basePath, canManage }) => {
 
   return (
     <div className="flex flex-col gap-5">
+      <PageHeader title="Templates" text="Message templates of Getnera and of every client." />
       {/* Admin WhatsApp number */}
       <Card className="flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-green-50 text-[#25D366]"><FaWhatsapp size={22} /></span>

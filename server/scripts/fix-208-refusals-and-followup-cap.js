@@ -13,7 +13,7 @@
 const { connectMongo } = require('../db/mongo');
 const { Leads, Conversations, Messages } = require('../models');
 const { runAsSystem } = require('../services/tenantContext');
-const { isRefusal } = require('../services/optOutKeywords');
+const { optOutIntent } = require('../services/optOutKeywords');
 const ai = require('../services/aiAutomation');
 
 const APPLY = process.argv.includes('--apply');
@@ -31,9 +31,10 @@ async function main() {
     if (!ai.optedOut(lead)) {
       const conversationIds = await sys(() => Conversations.distinct('id', { lead_id: lead.id }));
       const last = conversationIds.length
-        ? await sys(() => Messages.findOne({ conversation_id: { $in: conversationIds }, direction: 'inbound' }, { _id: 0, content: 1 }).sort({ sent_at: -1, id: -1 }).lean())
+        ? await sys(() => Messages.findOne({ conversation_id: { $in: conversationIds }, direction: 'inbound' }, { _id: 0, id: 1, content: 1 }).sort({ sent_at: -1, id: -1 }).lean())
         : null;
-      refused = Boolean(last && isRefusal(last.content));
+      const replyingTo = last ? await sys(() => ai.replyingTo({ leadId: lead.id, conversationIds, beforeId: last.id })) : null;
+      refused = Boolean(last && optOutIntent(last.content, replyingTo));
     }
     if (refused) {
       stats.refusals += 1;

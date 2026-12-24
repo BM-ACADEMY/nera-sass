@@ -12,7 +12,7 @@ export default function OtpPricing({ onPlan }) {
           <header className="otpp-head">
             <p className="eyebrow"><span className="dot" /> Messaging API</p>
             <h2 id="otp-pricing-title">WhatsApp OTP pricing</h2>
-            <p>WhatsApp OTP from Rs 299 plus GST per month for 10,000 messages (Meta's own per-message fee is paid to Meta).</p>
+            <p>WhatsApp OTP from ₹299 plus GST per month for 10,000 messages (Meta's own per-message fee is paid to Meta).</p>
           </header>
 
           <div className="otpp-grid" role="list" aria-label="WhatsApp Messaging API monthly plans">

@@ -7,6 +7,7 @@ const { PlatformWaContacts, PlatformWaMessages, MetaWhatsappPhoneNumbers, Client
 const { escapeRegex } = require('../db/mongo');
 const inbox = require('../services/platformInbox');
 const mediaStore = require('../services/mediaStore');
+const { addMissingParts } = require('../services/templateText');
 const multer = require('multer');
 
 const fileUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024, files: 1 } });
@@ -89,6 +90,9 @@ const staffOf = (req) => ({ id: req.user.id, name: req.user.name || req.user.ema
 
 // Messages with the messages they quote.
 async function presentMessages(rows) {
+  if (rows.some((m) => m.type === 'template' && !m.template_snapshot)) {
+    await addMissingParts(rows, { wabaId: await inbox.platformWabaId() }).catch(() => {});
+  }
   const ids = [...new Set(rows.map((m) => m.reply_to_wa_id).filter(Boolean))];
   const quotes = ids.length
     ? new Map((await PlatformWaMessages.find({ wa_message_id: { $in: ids } }, { _id: 0 }).lean()).map((q) => [q.wa_message_id, q]))

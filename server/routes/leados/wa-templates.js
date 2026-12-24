@@ -3,7 +3,7 @@
  * linked to this workspace (its brand's WABA) and nothing else. Same features
  * as the admin panel; Meta calls use the brand's own credential.
  */
-const { runAsSystem } = require('../../services/tenantContext');
+const { runAsSystem, runAsTenant } = require('../../services/tenantContext');
 const { requirePermission, can, requireSection } = require('../../services/permissions');
 const { createTemplateApi, replyError, upload, TemplateApiError } = require('../../services/metaTemplateApi');
 const alerts = require('../../services/alerts');
@@ -116,7 +116,8 @@ module.exports = function registerWaTemplateRoutes(app, ctx) {
 
   app.post('/api/wa-templates-media', auth, requireSection('templates'), manage, upload.single('file'), async (req, res) => {
     try {
-      const c = await context();
+      // The file upload step drops the signed-in workspace, so set it again from the user.
+      const c = await runAsTenant(req.user.tenant_id, context, { userId: req.user.id });
       return res.json(await api.uploadMedia(c, req.file, req.body?.format));
     } catch (error) {
       return reply(res, error);

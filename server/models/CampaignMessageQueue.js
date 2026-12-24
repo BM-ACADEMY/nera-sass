@@ -18,6 +18,8 @@ module.exports = defineModel('campaign_message_queue', {
   template_header_format: { type: String },
   template_footer: { type: String },
   template_buttons: { type: Mixed },
+  header_format: { type: String },
+  header_media_id: { type: String },
   template_parameters: { type: Mixed, default: () => ({}) },
   recipient_parameters: { type: Mixed, default: () => ({}) },
   recipient_data: { type: Mixed, default: () => ({}) },
@@ -38,8 +40,10 @@ module.exports = defineModel('campaign_message_queue', {
   next_attempt_at: { type: Date },
   last_attempt_at: { type: Date },
   error_message: { type: String },
+  // Meta's error code of the last failure (131049, 131026...), when Meta gave one.
+  error_code: { type: Number },
   skip_reason: { type: String },
   wa_message_id: { type: String },
   created_at: { type: Date, default: Date.now },
   processed_at: { type: Date },
-}, { autoId: true, indexes: [['campaign_id'], ['lead_id'], ['status', 'next_attempt_at'], ['phone']] });
+}, { autoId: true, indexes: [['campaign_id'], ['lead_id'], ['status', 'next_attempt_at'], ['phone'], ['wa_message_id']] });

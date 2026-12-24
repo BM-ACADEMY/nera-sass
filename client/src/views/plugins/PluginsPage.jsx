@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { FiCheckCircle, FiAlertTriangle, FiRefreshCw, FiSettings } from 'react-icons/fi';
 import { api } from '../../services/api.js';
+import { PageHeader } from '../../components/layout/PageKit.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -106,11 +107,8 @@ const PluginsPage = () => {
     : meetOn ? <Badge variant="success"><FiCheckCircle /> On</Badge> : <Badge variant="muted">Off</Badge>;
 
   return (
-    <div className="space-y-5 p-4 md:p-8">
-      <div>
-        <h2 className="text-lg font-bold">Plugins</h2>
-        <p className="text-sm text-muted-foreground">Switch on what your WhatsApp AI can do. Each plugin uses your own account.</p>
-      </div>
+    <div className="space-y-5 mx-auto w-full max-w-[86rem] p-4 sm:p-6 xl:p-8">
+      <PageHeader title="Plugins" text="Switch on what your WhatsApp AI can do. Each plugin uses your own account." />
 
       <div className="grid gap-4 md:grid-cols-2">
         <PluginCard

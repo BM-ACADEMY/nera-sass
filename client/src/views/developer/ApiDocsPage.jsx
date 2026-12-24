@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { FiCheck, FiCopy, FiDownload, FiBookOpen } from 'react-icons/fi';
+import { FiCheck, FiCopy, FiDownload } from 'react-icons/fi';
+import { Page, PageHeader } from '../../components/layout/PageKit.jsx';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -63,7 +64,7 @@ function CodeTabs({ item }) {
         <div className="flex" role="tablist">
           {LANGS.map(([id, name]) => (
             <button key={id} type="button" role="tab" aria-selected={lang === id} onClick={() => setLang(id)}
-              className={`px-3 py-2 text-xs font-medium ${lang === id ? 'border-b-2 border-blue-400 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+              className={`cursor-pointer px-3 py-2 text-xs font-medium ${lang === id ? 'border-b-2 border-teal-400 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
               {name}
             </button>
           ))}
@@ -153,22 +154,18 @@ export default function ApiDocsPage() {
   const account = endpoint('account');
 
   return (
-    <div className="mx-auto max-w-6xl p-4 md:p-6">
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-foreground"><FiBookOpen className="text-blue-600" /> Messaging API docs</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Send WhatsApp one-time codes and notifications from your own app or website.</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={downloadPostman}><FiDownload /> Download Postman collection</Button>
-      </div>
+    <Page>
+      <PageHeader title="API Docs" text="Send WhatsApp one-time codes and notifications from your own app or website.">
+        <Button variant="outline" className="bg-card" onClick={downloadPostman}><FiDownload /> Postman collection</Button>
+      </PageHeader>
 
-      <div className="flex flex-col gap-6 md:flex-row">
-        <nav className="md:sticky md:top-4 md:h-fit md:w-48 md:shrink-0" aria-label="API docs sections">
-          <ul className="flex gap-1 overflow-x-auto md:flex-col">
+      <div className="flex flex-col gap-5 lg:flex-row lg:gap-8">
+        <nav className="sticky top-0 z-[5] -mx-4 bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:top-6 lg:mx-0 lg:h-fit lg:w-48 lg:shrink-0 lg:p-0" aria-label="API docs sections">
+          <ul className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col">
             {NAV.map(([id, label]) => (
               <li key={id}>
                 <button type="button" onClick={() => go(id)}
-                  className={`w-full whitespace-nowrap rounded-md px-3 py-1.5 text-left text-sm ${active === id ? 'bg-brand-50 font-semibold text-brand-700' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                  className={`w-full cursor-pointer rounded-md px-3 py-2 text-left text-sm whitespace-nowrap transition-colors ${active === id ? 'bg-brand-50 font-semibold text-brand-700' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
                   {label}
                 </button>
               </li>
@@ -176,8 +173,8 @@ export default function ApiDocsPage() {
           </ul>
         </nav>
 
-        <Card className="min-w-0 flex-1 py-5">
-          <CardContent className="flex flex-col gap-8">
+        <Card className="min-w-0 flex-1 rounded-2xl py-5 shadow-xs sm:py-6">
+          <CardContent className="flex flex-col gap-8 px-4 sm:px-6">
             <Section id="getting-started" title="Getting started">
               <p>The Messaging API sends WhatsApp messages from your approved business number: one-time codes for sign-in and verification, and utility notifications such as order updates. Every request is JSON over HTTPS.</p>
               <ol className="list-decimal space-y-1 pl-5">
@@ -238,6 +235,6 @@ export default function ApiDocsPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </Page>
   );
 }

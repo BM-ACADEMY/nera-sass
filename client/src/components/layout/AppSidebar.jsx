@@ -6,7 +6,7 @@ import { FaWhatsapp } from 'react-icons/fa';
 import getneraLogo from '../../assets/gn-logo-light.png';
 import {
   BrainIcon, CalendarIcon, CampaignsIcon, DashboardIcon, DeliveryIcon, DocsIcon, KeysIcon, LeadsIcon, NumbersIcon,
-  PluginsIcon, ReportsIcon, TasksIcon, TemplatesIcon, UsageIcon, UsersIcon,
+  PluginsIcon, ReportsIcon, SupportIcon, TasksIcon, TemplatesIcon, UsageIcon, UsersIcon,
 } from './NavIcons.jsx';
 import { api } from '../../services/api.js';
 import { roleLabel } from '../../views/settings/settingsPolicy.js';
@@ -66,6 +66,8 @@ export const SECTIONS = [
       { path: '/developer/docs', icon: DocsIcon, label: 'API Docs', permission: 'developer' },
     ],
   },
+  // For everyone in the workspace.
+  { label: 'Help', items: [{ path: '/support', icon: SupportIcon, label: 'Support' }] },
 ];
 
 const AppSidebar = ({ onLogout, workspace }) => {
@@ -150,7 +152,7 @@ const AppSidebar = ({ onLogout, workspace }) => {
                         <span className="getnera-nav-label">{item.label}</span>
                       </SidebarMenuButton>
                       {badge > 0 && (
-                        <SidebarMenuBadge className="top-1/2! right-2 -translate-y-1/2 rounded-full bg-blue-600 text-white peer-data-[active=true]/menu-button:text-white">{badge > 99 ? '99+' : badge}</SidebarMenuBadge>
+                        <SidebarMenuBadge className="top-1/2! right-2 -translate-y-1/2 rounded-full bg-teal-300 text-teal-950 peer-data-[active=true]/menu-button:text-teal-950">{badge > 99 ? '99+' : badge}</SidebarMenuBadge>
                       )}
                     </SidebarMenuItem>
                   );
@@ -167,7 +169,7 @@ const AppSidebar = ({ onLogout, workspace }) => {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="lg" isActive={isActive('/settings') || isActive('/billing')} className="getnera-account-button group-data-[collapsible=icon]:size-9! data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-800">
                     {user?.name ? user.name.trim()[0].toUpperCase() : 'U'}
                   </span>
                   <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">

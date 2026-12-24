@@ -108,7 +108,7 @@ function taxSplit({ gstPaise, buyerStateCode, sellerStateCode }) {
 const INVOICED_PURPOSES = ['subscription', 'api_plan'];
 const titleCase = (code) => (code ? code.charAt(0).toUpperCase() + code.slice(1) : 'Plan');
 function lineDescription(order) {
-  if (order.purpose === 'api_plan') return `${titleCase(order.plan_code)} API plan: Getnera Messaging API (${order.meta?.api_plan_days || 30} days)`;
+  if (order.purpose === 'api_plan') return `${order.meta?.upgrade ? 'Upgrade to ' : ''}${titleCase(order.plan_code)} API plan: Getnera Messaging API (${order.meta?.upgrade ? 'pro rata for the rest of the paid period' : `${order.meta?.api_plan_days || 30} days`})`;
   const upgrade = Boolean(order.meta?.upgrade);
   return `${upgrade ? 'Upgrade to ' : ''}${titleCase(order.plan_code)} plan: WhatsApp CRM subscription${upgrade ? ' (pro rata for the rest of the paid period)' : ' (one month)'}`;
 }
@@ -244,6 +244,13 @@ async function getInvoice(id) {
   return invoice;
 }
 
+/** Any workspace's invoice, for platform staff (the caller checks platform.billing.view). */
+const getInvoiceForStaff = (id) => runAsSystem(async () => {
+  const invoice = await Invoices.findOne({ id: Number(id), invoice_number: { $type: 'string' } }, { _id: 0 }).lean();
+  if (!invoice) throw new InvoiceError(404, 'Invoice not found');
+  return invoice;
+}, 'admin:invoice');
+
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = (paise) => `₹${(Number(paise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -267,4 +274,14 @@ function renderHtml(inv) {
 <p class="muted">Paid online through Razorpay (payment ${esc(inv.razorpay_payment_id || '')}). This is a computer-generated invoice.</p></body></html>`;
 }
 
-module.exports = { InvoiceError, financialYear, cleanProfile, billingProfile, saveBillingProfile, ensureForOrder, issueMissing, listInvoices, getInvoice, renderHtml, publicInvoice, seller };
+// Headers of the printable page (customer and admin routes). It has its own
+// inline style and no script.
+const PAGE_HEADERS = Object.freeze({
+  'Content-Type': 'text/html; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+});
+
+module.exports = { PAGE_HEADERS, InvoiceError, financialYear, cleanProfile, billingProfile, saveBillingProfile, ensureForOrder, issueMissing, listInvoices, getInvoice, getInvoiceForStaff, renderHtml, publicInvoice, seller };

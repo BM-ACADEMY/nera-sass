@@ -8,6 +8,10 @@ const campaignAudience = require('../../services/campaignAudience');
 const campaignStats = require('../../services/campaignStats');
 const campaignSchedule = require('../../services/campaignSchedule');
 const campaignUpload = require('../../services/campaignUpload');
+const campaignRetry = require('../../services/campaignRetry');
+const sendQueue = require('../../services/whatsappSendQueue');
+const consent = require('../../services/consent');
+const { Users } = require('../../models');
 const activity = require('../../services/activity');
 const leadLabels = require('../../services/leadLabels');
 
@@ -24,14 +28,31 @@ const LABEL_NOT_FOUND = { error: 'This label was not found. Choose another label
 
 const campaignTime = (at, timezone) => new Date(at).toLocaleString('en-IN', { timeZone: timezone || 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const multer = require('multer');
+const { runAsTenant } = require('../../services/tenantContext');
+
+// A file upload (multer) drops the signed-in workspace for larger files, so the
+// route after it runs inside the user's workspace again.
+const inWorkspace = (req, next) => (req.user?.tenant_id != null ? runAsTenant(req.user.tenant_id, () => next(), { userId: req.user.id }) : next());
 
 const listUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 const LIST_UPLOAD_ERROR = 'We could not read this file. Upload a .csv or .xlsx file up to 5 MB.';
 // Accepts one file under "file"; any multer problem becomes a plain message.
 const acceptList = (req, res, next) => listUpload.single('file')(req, res, (err) => {
-  if (!err) return next();
+  if (!err) return inWorkspace(req, next);
   return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'This file is larger than 5 MB. Split it into smaller lists.' : LIST_UPLOAD_ERROR, code: 'LIST_INVALID' });
 });
+// Header file for image/video/document templates: uploaded once to the brand's
+// number on Meta, and its media id is sent in every message of the campaign.
+const { MEDIA_HEADER_FORMATS } = require('../../services/campaignTemplates');
+const waMedia = require('../../services/waMedia');
+const HEADER_MEDIA_MB = { IMAGE: 5, VIDEO: 16, DOCUMENT: 100 };
+const headerUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024, files: 1 } });
+const acceptHeaderFile = (req, res, next) => headerUpload.single('file')(req, res, (err) => {
+  if (!err) return inWorkspace(req, next);
+  return res.status(400).json({ error: 'We could not read this file. Choose it again.', code: 'HEADER_MEDIA_INVALID' });
+});
+const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
+
 const parseMappings = (value) => {
   if (!value) return {};
   if (typeof value === 'object') return value;
@@ -54,6 +75,8 @@ const {
   deleteCascade,
   executeCampaign,
   internalAuth,
+  io,
+  phoneTailRegex,
   rateLimiter,
   validateCampaignParameterMappings,
   validateCampaignTemplate,
@@ -169,6 +192,68 @@ app.post('/api/campaigns/audience/upload', auth, requireSection('campaigns'), ma
   }
 });
 
+// "Select leads" picker: the brand's leads with search and filters.
+app.get('/api/campaigns/audience/leads', auth, requireSection('campaigns'), manage, async (req, res) => {
+  try {
+    const brand = req.query.client_id ? await Clients.findOne({ id: Number(req.query.client_id) }, { _id: 0, id: 1 }).lean() : null;
+    if (!brand) return res.status(400).json({ error: 'Choose a brand first.' });
+    res.json(await campaignAudience.searchLeads({
+      clientId: brand.id, q: req.query.q, status: req.query.status, labelId: req.query.label_id || null,
+      page: req.query.page, pageSize: req.query.page_size,
+    }));
+  } catch (err) {
+    console.error('Campaign lead search error:', err.message);
+    res.status(500).json({ error: 'Could not load your leads. Please try again.' });
+  }
+});
+
+// Saves the picked leads as the campaign's audience; returns its batch id.
+app.post('/api/campaigns/audience/selected', auth, requireSection('campaigns'), manage, async (req, res) => {
+  try {
+    const brand = req.body?.client_id ? await Clients.findOne({ id: Number(req.body.client_id) }, { _id: 0, id: 1 }).lean() : null;
+    if (!brand) return res.status(400).json({ error: 'Choose a brand first.' });
+    const saved = await campaignAudience.saveSelectedLeads({ clientId: brand.id, leadIds: req.body.lead_ids });
+    if (!saved.count) return res.status(400).json({ error: 'Select at least one lead.', code: 'NO_LEADS_SELECTED' });
+    res.json(saved);
+  } catch (err) {
+    console.error('Campaign selected leads error:', err.message);
+    res.status(500).json({ error: 'Could not save the selected leads. Please try again.' });
+  }
+});
+
+// Uploads the header image/video/document of a media-header template to the
+// brand's WhatsApp number and returns the Meta media id for the campaign.
+app.post('/api/campaigns/header-media', auth, requireSection('campaigns'), manage, acceptHeaderFile, async (req, res) => {
+  try {
+    const format = String(req.body.format || '').toUpperCase();
+    if (!MEDIA_HEADER_FORMATS.includes(format)) return res.status(400).json({ error: 'Unknown header type.', code: 'HEADER_MEDIA_INVALID' });
+    if (!req.file?.buffer?.length) return res.status(400).json({ error: 'Choose a file.', code: 'HEADER_MEDIA_INVALID' });
+    const kind = format.toLowerCase();
+    if (req.file.size > HEADER_MEDIA_MB[format] * 1024 * 1024) return res.status(400).json({ error: `A header ${kind} can be at most ${HEADER_MEDIA_MB[format]} MB.`, code: 'HEADER_MEDIA_INVALID' });
+    if (!waMedia.fitsKind(kind, req.file.mimetype, req.file.size)) {
+      return res.status(400).json({ error: format === 'IMAGE' ? 'Use a JPG or PNG image up to 5 MB.' : `This file cannot be sent as a ${kind} on WhatsApp.`, code: 'HEADER_MEDIA_INVALID' });
+    }
+    const brand = req.body.client_id ? await Clients.findOne({ id: Number(req.body.client_id) }, { _id: 0, id: 1, phone_number_id: 1, wa_access_token: 1 }).lean() : null;
+    if (!brand) return res.status(400).json({ error: 'Choose a brand first.', code: 'HEADER_MEDIA_INVALID' });
+    if (!brand.phone_number_id || !brand.wa_access_token) return res.status(400).json({ error: 'Connect WhatsApp for this brand in Settings first.', code: 'WHATSAPP_NOT_CONNECTED' });
+    const form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('file', new Blob([req.file.buffer], { type: req.file.mimetype }), String(req.file.originalname || `header.${kind}`).slice(0, 120));
+    const response = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${brand.phone_number_id}/media`, {
+      method: 'POST', headers: { Authorization: `Bearer ${brand.wa_access_token}` }, body: form,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.id) {
+      console.warn('Campaign header media upload failed:', response.status, data?.error?.code);
+      return res.status(502).json({ error: 'WhatsApp did not accept this file. Try another file.', code: 'HEADER_MEDIA_UPLOAD_FAILED' });
+    }
+    res.json({ media_id: String(data.id) });
+  } catch (err) {
+    console.error('Campaign header media error:', err.message);
+    res.status(500).json({ error: 'Could not upload the file. Please try again.' });
+  }
+});
+
 // Preview before sending: who gets it, who is left out and why, example messages,
 // the number's limits and the schedule. Nothing is queued or sent.
 app.post('/api/campaigns/preview', auth, requireSection('campaigns'), manage, async (req, res) => {
@@ -192,7 +277,7 @@ app.post('/api/campaigns/preview', auth, requireSection('campaigns'), manage, as
 
 app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req, res) => {
   try {
-    const { name, client_id, template_id, target_status, scheduled_at, template_parameters = {}, preview_confirmed, send_rest_later } = req.body;
+    const { name, client_id, template_id, target_status, scheduled_at, template_parameters = {}, preview_confirmed, send_rest_later, header_media_id } = req.body;
     // A label audience must be one of this workspace's labels.
     const audience = await audienceLabel(req.body);
     if (audience.missing) return res.status(404).json(LABEL_NOT_FOUND);
@@ -228,7 +313,7 @@ app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req
 
     const selectedTemplate = await Templates.findOne(
       { id: template_id },
-      { _id: 0, id: 1, name: 1, status: 1, body: 1, header: 1, client_id: 1, parameter_definitions: 1 }
+      { _id: 0, id: 1, name: 1, status: 1, body: 1, header: 1, header_format: 1, client_id: 1, parameter_definitions: 1 }
     ).lean();
     if (!selectedTemplate) {
       return res.status(404).json({ error: 'Template not found.' });
@@ -245,6 +330,12 @@ app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req
     }
     const parameterError = validateCampaignParameterMappings(selectedTemplate, template_parameters);
     if (parameterError) return res.status(400).json({ error: parameterError });
+    const headerFormat = String(selectedTemplate.header_format || '').toUpperCase();
+    const mediaHeader = MEDIA_HEADER_FORMATS.includes(headerFormat);
+    const headerMediaId = mediaHeader ? String(header_media_id || '').trim() : '';
+    if (mediaHeader && !/^\d{1,32}$/.test(headerMediaId)) {
+      return res.status(400).json({ error: `This template has a header ${headerFormat.toLowerCase()}. Upload it before sending.`, code: 'HEADER_MEDIA_REQUIRED' });
+    }
     const usesExcelParameters = ['header', 'body'].some((section) =>
       Object.values(template_parameters?.[section] || {}).some((mapping) => mapping?.source === 'excel_parameter')
     );
@@ -259,6 +350,7 @@ app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req
       name: String(name).trim().slice(0, 120), client_id: Number(client_id), template_id: Number(template_id), target_status: target_status || 'all',
       target_label_id: audience.id, target_tag_id: null, scheduled_at: runAt, status: 'scheduled', timezone,
       send_rest_later: Boolean(preview.sending?.over_limit), created_by: req.user.id, created_at: new Date(), template_parameters,
+      header_format: mediaHeader ? headerFormat : null, header_media_id: headerMediaId || null,
     })).toObject();
 
     if (!runAt) {
@@ -282,6 +374,70 @@ app.post('/api/campaigns', auth, requireSection('campaigns'), manage, async (req
   } catch (err) {
     console.error('Create campaign error:', err);
     res.status(500).json({ error: 'Could not create the campaign. Please try again.' });
+  }
+});
+
+// "Send a test": the chosen template with the current values to one number, now.
+// Nothing is saved as a campaign. A refusal is a normal answer (ok: false) with
+// Meta's code, so the page can say what to do.
+const testResult = (row) => ({ id: row.id, ok: row.status === 'sent', error_code: row.error_code ?? null, error_message: row.status === 'sent' ? null : row.error_message || row.skip_reason || null });
+app.post('/api/campaigns/test-send', auth, requireSection('campaigns'), manage, async (req, res) => {
+  try {
+    const { client_id, template_id, template_parameters = {}, header_media_id, name } = req.body || {};
+    const { phone, problem } = campaignUpload.normalisePhone(req.body?.phone);
+    if (problem) return res.status(400).json({ error: 'Enter a valid WhatsApp number with its country code.', code: 'INVALID_PHONE' });
+    const brand = client_id ? await Clients.findOne({ id: Number(client_id) }, { _id: 0, id: 1, name: 1, phone_number_id: 1 }).lean() : null;
+    if (!brand) return res.status(400).json({ error: 'Choose a brand first.' });
+    if (!brand.phone_number_id) return res.status(400).json({ error: 'Connect WhatsApp for this brand in Settings first.', code: 'WHATSAPP_NOT_CONNECTED' });
+    const template = template_id ? await Templates.findOne({ id: Number(template_id) }, NO_ID).lean() : null;
+    if (!template || (template.client_id && Number(template.client_id) !== brand.id)) return res.status(400).json({ error: 'Choose a template of this brand.' });
+    if (!['approved', 'active'].includes(String(template.status).toLowerCase())) return res.status(400).json({ error: 'Only Meta-approved templates can be sent.' });
+    const templateError = validateCampaignTemplate(template) || validateCampaignParameterMappings(template, template_parameters);
+    if (templateError) return res.status(400).json({ error: templateError });
+    const headerFormat = String(template.header_format || '').toUpperCase();
+    const mediaHeader = MEDIA_HEADER_FORMATS.includes(headerFormat);
+    if (mediaHeader && !/^\d{1,32}$/.test(String(header_media_id || ''))) {
+      return res.status(400).json({ error: `This template has a header ${headerFormat.toLowerCase()}. Upload it before sending.`, code: 'HEADER_MEDIA_REQUIRED' });
+    }
+
+    const key = consent.phoneKeyOf(phone);
+    const [lead, people] = await Promise.all([
+      Leads.findOne({ phone: phoneTailRegex(phone) }, NO_ID).sort({ created_at: -1 }).lean(),
+      Users.find({ tenant_id: req.user.tenant_id, is_active: { $ne: false }, removed_at: null, phone: { $nin: [null, ''] } }, { _id: 0, id: 1, name: 1, phone: 1 }).lean(),
+    ]);
+    const person = people.find((user) => consent.phoneKeyOf(user.phone) === key);
+    // A test has no file row, and a number that is not a lead has no lead
+    // details: Meta refuses empty values, so those show a sample text.
+    const fromFile = {};
+    for (const section of ['header', 'body']) {
+      fromFile[section] = Object.fromEntries(Object.entries(template_parameters?.[section] || {}).map(([number, mapping]) => [number, String(mapping?.column || 'Sample')]));
+    }
+    const row = await sendQueue.sendTest({
+      lead_id: lead?.id ?? null, phone, name: lead?.name || person?.name || '',
+      template_name: template.name, template_language: template.language || 'en', template_body: template.body || '', template_header: template.header || '',
+      header_format: headerFormat, header_media_id: mediaHeader ? String(header_media_id) : '',
+      template_parameters, recipient_parameters: fromFile,
+      recipient_data: {
+        recipient_email: lead?.email || 'name@example.com', lead_status: lead?.status || 'new', lead_source: lead?.source || 'Sample source',
+        lead_interest: lead?.interest || 'Sample interest', lead_score: lead?.score ?? '0',
+      },
+      campaign_name: String(name || '').trim().slice(0, 120) || 'Test campaign', brand_name: brand.name || '', phone_number_id: brand.phone_number_id,
+    }, { io, ownNumber: Boolean(person) });
+    res.json({ test: testResult(row) });
+  } catch (err) {
+    console.error('Campaign test send error:', err.message);
+    res.status(500).json({ error: 'Could not send the test. Please try again.' });
+  }
+});
+
+// Meta can refuse a message seconds after accepting it: the page asks again.
+app.get('/api/campaigns/test-send/:id', auth, requireSection('campaigns'), async (req, res) => {
+  try {
+    const row = await CampaignMessageQueue.findOne({ id: Number(req.params.id), source: 'campaign_test' }, NO_ID).lean();
+    if (!row) return res.status(404).json({ error: 'This test was not found.' });
+    res.json({ test: testResult(row) });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not check the test.' });
   }
 });
 
@@ -449,6 +605,26 @@ app.post('/api/campaigns/:id/retry', auth, requireSection('campaigns'), manage, 
   }
 });
 
+// Sends only the failed messages of a finished campaign again (services/campaignRetry.js).
+app.post('/api/campaigns/:id/retry-failed', auth, requireSection('campaigns'), manage, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const campaign = await Campaigns.findOne({ id }, NO_ID).lean();
+    if (!campaign) return res.status(404).json({ error: 'This campaign was not found.' });
+    const result = await campaignRetry.retryFailed(campaign, { headerMediaId: req.body?.header_media_id });
+    if (!result.ok) return res.status(result.status).json(result.body);
+    await activity.log(req, activity.EVENTS.CAMPAIGN_RETRIED, {
+      targetType: 'campaign', targetId: id,
+      summary: `Retried ${result.queued} failed message${result.queued === 1 ? '' : 's'} of campaign "${campaign.name || `#${id}`}"`,
+      meta: { queued: result.queued, waiting: result.waiting, opted_out: result.opted_out },
+    });
+    res.json({ success: true, queued: result.queued, waiting: result.waiting, opted_out: result.opted_out });
+  } catch (err) {
+    console.error('Campaign retry failed messages error:', err.message);
+    res.status(500).json({ error: 'Could not retry the failed messages. Please try again in a few minutes.' });
+  }
+});
+
 // GET /api/campaigns/:id/queue - Get queue status for specific campaign
 app.get('/api/campaigns/:id/queue', auth, requireSection('campaigns'), async (req, res) => {
   try {
@@ -523,13 +699,18 @@ app.get('/api/campaigns/:id/logs', auth, requireSection('campaigns'), async (req
   try {
     const { id } = req.params;
     const logRows = await CampaignLogs.find({ campaign_id: Number(id) }, NO_ID).lean();
+    const campaign = await Campaigns.findOne({ id: Number(id) }, NO_ID).lean();
+    const failed = campaign ? await campaignRetry.failures(campaign.id) : null;
     const logLeads = new Map((await Leads.find({ id: { $in: logRows.map((l) => l.lead_id) } }, { id: 1, name: 1, phone: 1 }).lean()).map((l) => [l.id, l]));
     const rows = logRows
       .filter((log) => logLeads.has(log.lead_id))
       // PostgreSQL DESC puts NULL sent_at first.
       .sort((a, b) => (a.sent_at == null ? Infinity : new Date(a.sent_at).getTime()) < (b.sent_at == null ? Infinity : new Date(b.sent_at).getTime()) ? 1 : -1)
-      .map((log) => ({ ...log, name: logLeads.get(log.lead_id).name, phone: logLeads.get(log.lead_id).phone }));
-    res.json({ logs: rows });
+      .map((log) => ({
+        ...log, name: logLeads.get(log.lead_id).name, phone: logLeads.get(log.lead_id).phone,
+        ...(log.status === 'failed' ? { error_code: campaignRetry.codeOf(log), retry_after: failed?.retryAfter.get(log.lead_id) || null } : {}),
+      }));
+    res.json({ logs: rows, retry: campaign ? campaignRetry.summary(campaign, failed) : null });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }

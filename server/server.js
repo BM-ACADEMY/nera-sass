@@ -319,12 +319,14 @@ async function verifyClientWhatsApp(client) {
     // 2. Register only assets that Meta has not already connected.
     const graphBase = `https://graph.facebook.com/${META_GRAPH_VERSION}`;
     if (String(phone.status || '').toUpperCase() !== 'CONNECTED') {
-      if (!process.env.WA_REGISTRATION_PIN) {
+      // A number the customer connected themselves has its own PIN.
+      const pin = client.wa_two_step_pin_enc ? cryptoHelper.decrypt(client.wa_two_step_pin_enc) : process.env.WA_REGISTRATION_PIN;
+      if (!pin) {
         throw Object.assign(new Error('WA_REGISTRATION_PIN is required to register this phone number with Cloud API'), { status: 400 });
       }
       await axios.post(
         `${graphBase}/${metaConfig.phoneId}/register`,
-        { messaging_product: 'whatsapp', pin: process.env.WA_REGISTRATION_PIN },
+        { messaging_product: 'whatsapp', pin },
         { headers: { Authorization: `Bearer ${metaConfig.token}` } }
       );
     }
@@ -348,10 +350,13 @@ async function verifyClientWhatsApp(client) {
       console.warn('[WhatsApp webhook subscription]', webhookError);
     }
 
+    // Embedded Signup numbers count as connected only once inbound works too.
+    const held = client.wa_connection_source === 'embedded_signup' && !webhookSubscribed;
     const verified = await Clients.findOneAndUpdate(
       { id: client.id },
       { $set: {
-        whatsapp_status: 'verified', whatsapp_verified_at: new Date(), whatsapp_verification_error: null,
+        whatsapp_status: held ? 'verification_pending' : 'verified', whatsapp_verified_at: held ? null : new Date(),
+        whatsapp_verification_error: held ? `Incoming messages could not be turned on: ${webhookError}` : null,
         whatsapp_webhook_subscribed: webhookSubscribed, whatsapp_webhook_error: webhookError, updated_at: new Date(),
       } },
       { new: true, projection: NO_ID }
@@ -488,11 +493,15 @@ async function syncMetaWhatsAppInventory() {
     // connection and are never written here; the filter matches only while the
     // brand still uses this exact number.
     for (const phone of await MetaWhatsappPhoneNumbers.find({ client_id: { $ne: null } }).lean()) {
-      const verified = String(phone.connection_status ?? '').toUpperCase() === 'CONNECTED'
-        || String(phone.verification_status ?? '').toUpperCase() === 'VERIFIED';
+      const online = String(phone.connection_status ?? '').toUpperCase() === 'CONNECTED';
       const sameIdentity = { id: phone.client_id, phone_number_id: phone.phone_number_id, wa_business_id: phone.waba_id };
-      const linkedClient = await Clients.findOne(sameIdentity, { whatsapp_verified_at: 1 }).lean();
+      const linkedClient = await Clients.findOne(sameIdentity, { whatsapp_verified_at: 1, wa_connection_source: 1, whatsapp_webhook_subscribed: 1 }).lean();
       if (!linkedClient) continue;
+      // An Embedded Signup number also needs registration and our webhook
+      // subscription, so a sync never marks an unfinished signup as verified.
+      const verified = linkedClient.wa_connection_source === 'embedded_signup'
+        ? online && linkedClient.whatsapp_webhook_subscribed === true
+        : online || String(phone.verification_status ?? '').toUpperCase() === 'VERIFIED';
       await Clients.updateOne(sameIdentity, { $set: {
         whatsapp_status: verified ? 'verified' : 'verification_pending',
         whatsapp_verified_at: verified ? (linkedClient.whatsapp_verified_at ?? new Date()) : null,
@@ -537,7 +546,7 @@ const sendQueue = require('./services/whatsappSendQueue');
 const campaignAudience = require('./services/campaignAudience');
 const numberHealth = require('./services/numberHealth');
 const {
-  getTemplateVariableNumbers, validateCampaignTemplate, resolveCampaignParameter, validateCampaignParameterMappings,
+  getTemplateVariableNumbers, validateCampaignTemplate, resolveCampaignParameter, validateCampaignParameterMappings, MEDIA_HEADER_FORMATS,
 } = require('./services/campaignTemplates');
 const rateLimiter = sendQueue.rateLimiter;
 
@@ -630,6 +639,8 @@ app.use('/api/public/waitlist', require('./routes/publicWaitlist'));
 app.use('/api/public/otp-demo', require('./routes/publicOtpDemo'));
 // Theme of the Customer and Admin panels, loaded by both apps at startup.
 app.use('/api/public/appearance', require('./routes/publicAppearance'));
+// Public support form on getnera.in/customer-support: opens a ticket, replies go by email.
+app.use('/api/public/support', require('./routes/publicSupport'));
 // Settings > API keys (owner login): create, list, revoke Getnera API keys.
 app.use('/api/api-keys', require('./routes/apiKeys'));
 // Getnera API for customers' own systems: an API key, not a login, with a
@@ -663,6 +674,10 @@ app.post('/webhook/razorpay/billing', async (req, res) => {
 });
 // Customer data rights: contact/workspace CSV export, delete on request, reply webhook.
 app.use('/api', require('./routes/dataRights'));
+// Support tickets raised in the customer panel.
+app.use('/api/support', require('./routes/support'));
+// Getnera AI, the assistant in the customer panel (the admin one is in routes/admin.js).
+app.post('/api/assistant/ask', require('./middleware/authMiddleware').auth, require('./services/assistant').handler('client'));
 // Platform admin panel API: platform staff only.
 // The SalesOS maintenance routes POST /api/admin/{cleanup,retry,refresh-embeddings}
 // share this prefix. They pass through to SalesOS, which requires the internal
@@ -1097,6 +1112,7 @@ async function executeCampaign(campaign_id) {
       template_header_format: campaignTemplate.header_format, template_footer: campaignTemplate.footer,
       template_buttons: Array.isArray(campaignTemplate.buttons) ? campaignTemplate.buttons : [],
       template_language: campaignTemplate.language, brand_name: campaignClient?.name ?? null,
+      header_format: String(campaignTemplate.header_format || '').toUpperCase(),
       wa_access_token: campaignClient?.wa_access_token ?? null, phone_number_id: campaignClient?.phone_number_id ?? null,
       whatsapp_status: campaignClient?.whatsapp_status ?? null,
     };
@@ -1117,6 +1133,12 @@ async function executeCampaign(campaign_id) {
     if (parameterError) {
       await Campaigns.updateOne({ id: campaign_id }, { $set: { status: 'failed' } });
       console.error(`Campaign ${campaign_id}: ${parameterError}`);
+      return;
+    }
+
+    if (MEDIA_HEADER_FORMATS.includes(campaign.header_format) && !campaign.header_media_id) {
+      await Campaigns.updateOne({ id: campaign_id }, { $set: { status: 'failed' } });
+      console.error(`Campaign ${campaign_id}: the template needs a header ${campaign.header_format.toLowerCase()} and none was uploaded`);
       return;
     }
 
@@ -1201,6 +1223,8 @@ async function executeCampaign(campaign_id) {
       template_header_format: campaign.template_header_format,
       template_footer: campaign.template_footer,
       template_buttons: campaign.template_buttons,
+      header_format: campaign.header_format,
+      header_media_id: campaign.header_media_id,
       template_parameters: campaign.template_parameters,
       campaign_name: campaign.name,
       brand_name: campaign.brand_name,
@@ -1405,6 +1429,13 @@ if (jobsEnabled()) scheduleJob('*/15 * * * *', () => {
   require('./services/billing/invoices').issueMissing()
     .then((result) => { if (result.issued || result.failed) console.log(`[Billing] Invoices issued late: ${result.issued}, failed: ${result.failed}`); })
     .catch((error) => console.error('[Billing] Invoice sweep failed:', error.message));
+});
+
+// Support: tickets resolved 7 days ago with no customer reply are closed.
+if (jobsEnabled()) scheduleJob('15 1 * * *', () => {
+  require('./services/supportTickets').closeStale()
+    .then((result) => { if (result.closed) console.log(`[Support] ${result.closed} resolved ticket(s) closed`); })
+    .catch((error) => console.error('[Support] Auto-close failed:', error.message));
 });
 
 // Tenant lifecycle (plan U6): stores each workspace's state daily and archives

@@ -8,13 +8,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 
 const STATUS_TAGS = {
   active: { variant: 'success', label: 'Active' },
-  suspended: { variant: 'danger', label: 'Suspended (No Login)' },
+  suspended: { variant: 'danger', label: 'Suspended' },
   deleted: { variant: 'muted', label: 'Deleted' },
 };
 
 
 const TenantsList = ({
   tenants,
+  emptyText,
   loading,
   onConfigureWhatsApp,
   onSuspendTenant,
@@ -29,12 +30,10 @@ const TenantsList = ({
       sorter: (a, b) => String(a.name || '').localeCompare(String(b.name || '')),
       render: (tenant) => (
         <div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => onViewTenant && onViewTenant(tenant)} className="cursor-pointer text-left text-sm font-bold hover:text-primary hover:underline">
-              {tenant.name || 'Unnamed Workspace'}
-            </button>
-          </div>
-          <div className="text-[11.5px] text-slate-400">
+          <button type="button" onClick={() => onViewTenant && onViewTenant(tenant)} className="cursor-pointer text-left text-sm font-semibold text-slate-900 hover:text-primary hover:underline">
+            {tenant.name || 'Unnamed workspace'}
+          </button>
+          <div className="text-xs text-muted-foreground">
             ID: #{tenant.id} · Brand: {tenant.brand?.name || tenant.name}
           </div>
         </div>
@@ -46,12 +45,12 @@ const TenantsList = ({
       render: (tenant) => {
         const owner = tenant.owner;
         if (!owner) {
-          return <span className="text-[12.5px] text-slate-400 italic">Pending Invitation</span>;
+          return <span className="text-[13px] text-muted-foreground">Pending invitation</span>;
         }
         return (
           <div>
-            <div className="text-[13px] font-semibold text-slate-700">{owner.name}</div>
-            <div className="text-[11.5px] text-slate-400">{owner.email}</div>
+            <div className="text-[13px] font-medium text-slate-700">{owner.name}</div>
+            <div className="text-xs break-all text-muted-foreground">{owner.email}</div>
           </div>
         );
       },
@@ -85,7 +84,7 @@ const TenantsList = ({
             ) : (
               <Badge variant="muted"><FaWhatsapp />Not connected</Badge>
             )}
-            {connected && num && <div className="mt-0.5 text-[11.5px] text-muted-foreground">+{String(num).replace(/^\+/, '')}</div>}
+            {connected && num && <div className="mt-0.5 text-xs text-muted-foreground">+{String(num).replace(/^\+/, '')}</div>}
           </button>
         );
       },
@@ -109,11 +108,11 @@ const TenantsList = ({
     },
     {
       key: 'actions',
-      title: 'Actions',
+      title: '',
       render: (tenant) => {
         const isSuspended = tenant.status === 'suspended';
         return (
-          <div className="flex items-center justify-end gap-1">
+          <div className="flex items-center gap-1 md:justify-end">
           <Button size="sm" variant="outline" className="h-8" onClick={() => onViewTenant && onViewTenant(tenant)}>
             Manage
           </Button>
@@ -138,11 +137,11 @@ const TenantsList = ({
               <DropdownMenuSeparator />
               {isSuspended ? (
                 <DropdownMenuItem onSelect={() => onReinstateTenant && onReinstateTenant(tenant)}>
-                  <FiCheckCircle /> Reinstate Workspace
+                  <FiCheckCircle /> Reinstate workspace
                 </DropdownMenuItem>
               ) : (
                 <DropdownMenuItem variant="destructive" onSelect={() => onSuspendTenant && onSuspendTenant(tenant)}>
-                  <FiSlash /> Suspend Workspace
+                  <FiSlash /> Suspend workspace
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -153,7 +152,7 @@ const TenantsList = ({
     },
   ];
 
-  return <DataTable columns={columns} data={tenants} loading={loading} pageSize={10} emptyText="No workspaces found." />;
+  return <DataTable columns={columns} data={tenants} loading={loading} pageSize={10} emptyText={emptyText} />;
 };
 
 export default TenantsList;

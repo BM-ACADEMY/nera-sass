@@ -117,6 +117,8 @@ const STAFF_PERMISSIONS = {
   // prices and adjusting wallets for the Admin (Owner) only.
   'platform.billing.view': ['founder', 'ops'],
   'platform.billing.manage': ['founder'],
+  // Customer support tickets (admin panel Support Tickets).
+  'platform.support': ['founder', 'ops'],
 };
 
 // Customer roles that must set up two-step verification before their first

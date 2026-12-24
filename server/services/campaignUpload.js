@@ -40,17 +40,19 @@ function sheetVariables(mappings = {}) {
   const out = [];
   for (const section of ['header', 'body']) {
     for (const [number, mapping] of Object.entries(mappings?.[section] || {})) {
-      if (mapping?.source === 'excel_parameter') out.push({ section, number: String(number) });
+      if (mapping?.source === 'excel_parameter') out.push({ section, number: String(number), column: clean(mapping.column) || null });
     }
   }
   return out.sort((a, b) => (a.section === b.section ? Number(a.number) - Number(b.number) : a.section === 'header' ? -1 : 1));
 }
 
-const columnLabel = ({ section, number }) => `${section === 'header' ? 'Header' : 'Body'} {{${number}}}`;
+// A variable fills from the column the user picked in the file, or else from
+// the sample file's "Body {{n}}" column.
+const columnLabel = ({ section, number, column }) => column || `${section === 'header' ? 'Header' : 'Body'} {{${number}}}`;
 
 /** The columns of the sample file for a template's mappings. */
 function sampleColumns(mappings = {}) {
-  return ['phone', 'name', 'whatsapp_opt_in', ...sheetVariables(mappings).map(columnLabel)];
+  return ['phone', 'name', 'whatsapp_opt_in', ...[...new Set(sheetVariables(mappings).map(columnLabel))]];
 }
 
 /** A sample workbook (xlsx buffer) with the phone column stored as text. */
@@ -135,7 +137,13 @@ function parseList(buffer, filename, { mappings = {} } = {}) {
   const optInAt = index(OPT_IN_COLUMNS);
   const variableAt = new Map();
   headers.forEach((h, i) => { const v = variableColumn(h); if (v) variableAt.set(`${v.section}:${v.number}`, i); });
+  // A variable mapped to a named column reads that column (any name in row 1).
   const required = sheetVariables(mappings);
+  for (const v of required) {
+    if (!v.column) continue;
+    const at = headers.findIndex((h) => key(h) === key(v.column));
+    if (at !== -1) variableAt.set(`${v.section}:${v.number}`, at);
+  }
   const missing = required.filter((v) => !variableAt.has(`${v.section}:${v.number}`));
   if (missing.length) {
     throw new ListError(`The file needs a column for ${missing.map(columnLabel).join(', ')}. Download the sample file for this template.`);
@@ -171,6 +179,9 @@ function parseList(buffer, filename, { mappings = {} } = {}) {
       rows: rows.length, ready: contacts.length, skipped_count: skipped.length, skipped: skipped.slice(0, SKIPPED_SHOWN),
       added_country_code: addedCountryCode, opted_in: contacts.filter((c) => c.opted_in).length,
       has_opt_in_column: optInAt !== -1,
+      // The file's own columns (besides phone, name and opt-in), offered as
+      // values for the template's {{n}} on the campaign page.
+      columns: headers.filter((h, i) => h && ![phoneAt, nameAt, optInAt].includes(i)).slice(0, 50),
     },
   };
 }

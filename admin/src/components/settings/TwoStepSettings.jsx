@@ -441,22 +441,22 @@ const TwoStepSettings = ({ account, onChanged }) => {
 
   if (!account) {
     return (
-      <div className="max-w-6xl">
+      <div>
         <SettingsPageHeader section="two-step" />
-        <div className="grid gap-4 md:grid-cols-3"><Skeleton className="h-60 rounded-xl" /><Skeleton className="h-60 rounded-xl" /><Skeleton className="h-60 rounded-xl" /></div>
+        <div role="status" aria-label="Loading" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"><Skeleton className="h-60 rounded-2xl" /><Skeleton className="h-60 rounded-2xl" /><Skeleton className="h-60 rounded-2xl" /></div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <SettingsPageHeader section="two-step" />
 
       {/* Status */}
-      <Card className={cn('mb-5 flex-row items-center gap-5 px-6 py-5', hasMfa ? 'bg-gradient-to-r from-emerald-50 to-white' : 'bg-gradient-to-r from-red-50 to-white')}>
+      <Card className={cn('mb-5 flex-row items-center gap-5 px-5 py-5 sm:px-6', !hasMfa && 'border-red-200 bg-red-50')}>
         <ShieldArt className="hidden h-24 w-auto shrink-0 sm:block" />
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-base font-extrabold">
+          <div className="flex items-center gap-2 font-semibold text-slate-900">
             {hasMfa ? <FiCheckCircle className="text-emerald-600" /> : <FiAlertTriangle className="text-red-600" />}
             Two-step verification is {hasMfa ? 'on' : 'off'}
           </div>
@@ -468,7 +468,7 @@ const TwoStepSettings = ({ account, onChanged }) => {
         </div>
       </Card>
 
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {[
           { method: 'totp', text: 'Google Authenticator makes a new code every 30 seconds, even offline.', detail: 'Recommended: works without email or phone signal.', onEnable: turnOnApp },
           { method: 'email', text: 'A 6-digit code is emailed to you at each sign-in.', detail: `Codes go to ${account.email}`, onEnable: turnOnEmail },
@@ -497,9 +497,9 @@ const TwoStepSettings = ({ account, onChanged }) => {
 
       {hasMfa && (
         <Card className="mt-5 flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><FiKey size={20} /></span>
+          <FiKey aria-hidden="true" className="size-5 shrink-0 text-slate-500" />
           <div className="min-w-0 flex-1">
-            <div className="font-bold">Recovery codes</div>
+            <div className="font-semibold text-slate-900">Recovery codes</div>
             <p className="text-[13px] text-muted-foreground">
               {account.recovery_codes_left || 0} of 10 left. Use one if you can’t get a code from any method.
             </p>

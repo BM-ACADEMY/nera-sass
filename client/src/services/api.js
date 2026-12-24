@@ -6,7 +6,9 @@
 import { isInvalidMfaCode, sessionEndedFor, NOTICE_KEY, NOTICES, USER_KEY, USER_UPDATED_EVENT, PASSWORD_CHANGE_REQUIRED } from './session.js';
 import { toApiError } from '../utils/friendlyError.js';
 import { collectClientHints } from './sessionFormat.js';
+import { ticketForm } from '../views/support/supportPolicy.js';
 import { clearWizard } from '../utils/twoStepWizard.js';
+import { clearSignedInCookie } from './signedInCookie.js';
 
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3601').replace(/\/+$/, '');
 
@@ -71,6 +73,7 @@ class LeadOSAPI {
   clearToken() {
     this.token = null;
     localStorage.removeItem('leados_token');
+    clearSignedInCookie();
     clearWizard(); // a half-done two-step setup ends with the sign-in
   }
 
@@ -620,6 +623,87 @@ class LeadOSAPI {
     return this.request(`/api/templates/${id}`, {
       method: 'DELETE',
     });
+  }
+
+  // ─── SUPPORT TICKETS ──────────────────────
+  async getSupportTickets(page, limit) {
+    return this.get(`/support/tickets?page=${page}&limit=${limit}`);
+  }
+
+  async getSupportTicket(id) {
+    return this.get(`/support/tickets/${encodeURIComponent(id)}`);
+  }
+
+  // Multipart posts set their own content type, so they skip request().
+  async postSupportForm(path, fields, files) {
+    const response = await safeFetch(`${API_URL}/api/support${path}`, {
+      method: 'POST',
+      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+      body: ticketForm(fields, files),
+    });
+    if (!response.ok) throw await errorFromResponse(response, 'support');
+    return response.json();
+  }
+
+  async createSupportTicket(fields, files) {
+    return this.postSupportForm('/tickets', fields, files);
+  }
+
+  async replySupportTicket(id, body, files) {
+    return this.postSupportForm(`/tickets/${id}/messages`, { body }, files);
+  }
+
+  // Getnera AI: the last messages in, the answer text out.
+  async askAssistant(messages) {
+    return (await this.post('/assistant/ask', { messages })).reply;
+  }
+
+  // The signed-in person's own WhatsApp number for ticket updates: { phone, enabled }.
+  async getSupportPhone() {
+    return this.get('/support/phone');
+  }
+
+  async saveSupportPhone(phone) {
+    return this.post('/support/phone', { phone });
+  }
+
+  // Support chatbot: each call answers { session }.
+  async getSupportChat() {
+    return this.get('/support/chat');
+  }
+
+  async sendSupportChat(sessionId, body, team) {
+    return this.post(`/support/chat${sessionId ? `/${sessionId}` : ''}/messages`, { body, team });
+  }
+
+  async rateSupportChat(sessionId, messageId, rating) {
+    return this.post(`/support/chat/${sessionId}/rating`, { message_id: messageId, rating });
+  }
+
+  async handOffSupportChat(sessionId) {
+    return this.post(`/support/chat/${sessionId}/handoff`, {});
+  }
+
+  // One step of the questions before a ticket (server/services/supportChat.js, intakeStep).
+  async supportChatIntake(sessionId, step, files) {
+    return this.postSupportForm(`/chat/${sessionId}/intake`, step, files);
+  }
+
+  async closeSupportChat(sessionId) {
+    return this.post(`/support/chat/${sessionId}/close`, {});
+  }
+
+  async downloadSupportFile(ticketId, file) {
+    const response = await safeFetch(`${API_URL}/api/support/tickets/${ticketId}/files/${file.id}`, {
+      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+    });
+    if (!response.ok) throw await errorFromResponse(response, 'support-file');
+    const url = URL.createObjectURL(await response.blob());
+    const link = Object.assign(document.createElement('a'), { href: url, download: file.name });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async uploadTemplateMedia(file, clientId) {

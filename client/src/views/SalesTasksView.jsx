@@ -618,7 +618,7 @@ export const SalesTasksView = () => {
   // ── Loading and error states ──
   if (!loaded && loading) {
     return (
-      <div className="space-y-4 p-4 md:p-8">
+      <div className="space-y-4 mx-auto w-full max-w-[86rem] p-4 sm:p-6 xl:p-8">
         <div className="flex flex-wrap gap-3"><Skeleton className="h-9 w-32" /><Skeleton className="h-9 w-32" /><Skeleton className="h-9 w-32" /></div>
         <Skeleton className="h-16 w-full rounded-xl" />
         <Skeleton className="h-80 w-full rounded-xl" />
@@ -645,7 +645,7 @@ export const SalesTasksView = () => {
   ];
 
   return (
-    <div className="space-y-4 p-4 md:p-8">
+    <div className="space-y-4 mx-auto w-full max-w-[86rem] p-4 sm:p-6 xl:p-8">
       {/* Summary and actions */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
@@ -688,7 +688,7 @@ export const SalesTasksView = () => {
             )}
           </div>
           <Select value={filters.status} onValueChange={(value) => setFilter('status', value)}>
-            <SelectTrigger className="h-9 w-full" aria-label="Status"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-full [&_[data-slot=select-value]]:flex [&_[data-slot=select-value]]:items-center [&_[data-slot=select-value]]:gap-2" aria-label="Status"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="open"><FiCircle className="text-blue-600" /> Open tasks</SelectItem>
               <SelectItem value="pending"><FiClock className="text-amber-600" /> To do</SelectItem>
@@ -698,7 +698,7 @@ export const SalesTasksView = () => {
             </SelectContent>
           </Select>
           <Select value={String(filters.assignee)} onValueChange={(value) => setFilter('assignee', value)}>
-            <SelectTrigger className="h-9 w-full" aria-label="Assigned to"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-full [&_[data-slot=select-value]]:flex [&_[data-slot=select-value]]:items-center [&_[data-slot=select-value]]:gap-2" aria-label="Assigned to"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all"><FiUser className="text-muted-foreground" /> Anyone</SelectItem>
               {me != null && <SelectItem value="me"><FiUser className="text-blue-600" /> Assigned to me</SelectItem>}
@@ -707,7 +707,7 @@ export const SalesTasksView = () => {
             </SelectContent>
           </Select>
           <Select value={filters.due} onValueChange={(value) => setFilter('due', value)}>
-            <SelectTrigger className="h-9 w-full" aria-label="Due"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-full [&_[data-slot=select-value]]:flex [&_[data-slot=select-value]]:items-center [&_[data-slot=select-value]]:gap-2" aria-label="Due"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all"><FiCalendar className="text-muted-foreground" /> Any due date</SelectItem>
               <SelectItem value="overdue"><FiAlertTriangle className="text-red-600" /> Overdue</SelectItem>
@@ -717,7 +717,7 @@ export const SalesTasksView = () => {
             </SelectContent>
           </Select>
           <Select value={filters.tag ? String(filters.tag) : 'any'} onValueChange={(value) => setFilter('tag', value === 'any' ? '' : value)}>
-            <SelectTrigger className="h-9 w-full" aria-label="Lead label"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-full [&_[data-slot=select-value]]:flex [&_[data-slot=select-value]]:items-center [&_[data-slot=select-value]]:gap-2" aria-label="Lead label"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="any">Any label</SelectItem>
               {tags.map((tag) => <SelectItem key={tag.id} value={String(tag.id)}>{tag.name}</SelectItem>)}

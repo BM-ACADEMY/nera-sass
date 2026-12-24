@@ -54,7 +54,7 @@ test('Template snapshots', async (t) => {
     header: 'Hello Ravi $& Co', body: 'Your code for Demo is ready. Pay ₹100.', footer: 'Getnera',
     buttons: [
       { type: 'QUICK_REPLY', text: 'OK' }, { type: 'URL', text: 'Open', url: 'https://getnera.in/d/abc' },
-      { type: 'PHONE_NUMBER', text: 'Call', phone_number: '+911234567890' }, { type: 'COPY_CODE', text: '', code: 'SAVE10' },
+      { type: 'PHONE_NUMBER', text: 'Call', phone_number: '+911234567890' }, { type: 'COPY_CODE', text: 'Copy offer code', code: 'SAVE10' },
     ],
   };
 

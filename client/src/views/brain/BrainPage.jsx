@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import BrainGuide from './BrainGuide.jsx';
 import { AddBrandDialog, DeleteBrandDialog } from './BrandDialogs.jsx';
 
 // ABM's own server keeps its multi-brand editor.
@@ -64,7 +65,7 @@ function StatusCard({ brain, busy, onToggle, brandName }) {
   return (
     <Card className="flex-row flex-wrap items-center justify-between gap-4 p-5">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><FiCpu className="size-5" /></span>
+        <FiCpu className="mt-0.5 size-5 shrink-0 text-teal-700" />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-bold">{brandName ? `AI replies for ${brandName}` : 'AI replies'}</span>
@@ -431,6 +432,11 @@ export default function BrainPage() {
   const [brain, setBrain] = useState(null);
   const [form, setForm] = useState({});
   const [tab, setTab] = useState('business');
+  const tabsRef = useRef(null);
+  const openTab = (id) => {
+    setTab(id);
+    tabsRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState('');
@@ -548,8 +554,9 @@ export default function BrainPage() {
         </div>
       )}
       <StatusCard brain={brain} busy={toggling} onToggle={toggle} brandName={currentBrand?.name} />
+      <BrainGuide missing={brain.missing} enabled={Boolean(brain.ai_enabled)} onTab={openTab} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div ref={tabsRef} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1" role="tablist">
           {TABS.map(([id, label, Icon]) => (
             <button

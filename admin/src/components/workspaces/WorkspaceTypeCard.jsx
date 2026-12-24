@@ -99,7 +99,7 @@ const WorkspaceTypeCard = ({ tenantId, type, onChanged }) => {
       <CardHeader className="px-4 sm:px-6">
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2 text-[15px]">
-            <FiLayers className="text-primary" /> Workspace type
+            <FiLayers className="text-slate-500" /> Workspace type
           </CardTitle>
           <CardDescription className="mt-1 text-xs">Decides which pages the customer sees in the app. Changing it asks for your password.</CardDescription>
         </div>
@@ -128,7 +128,7 @@ const WorkspaceTypeCard = ({ tenantId, type, onChanged }) => {
                 )}
               </div>
               <div>
-                <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Customer sees</div>
+                <div className="mb-1.5 text-xs font-medium text-muted-foreground">Customer sees</div>
                 <div className="flex flex-wrap gap-1.5">
                   {t.pages.map((p) => (
                     <span key={p} className={`rounded-md px-2 py-0.5 text-xs ${active ? 'bg-background text-foreground ring-1 ring-border' : 'bg-muted/60 text-muted-foreground'}`}>{p}</span>
@@ -169,7 +169,7 @@ const WorkspaceTypeCard = ({ tenantId, type, onChanged }) => {
           {step === 'password' && next && (
             <>
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2"><FiLock className="text-primary" /> Enter your password</DialogTitle>
+                <DialogTitle className="flex items-center gap-2"><FiLock className="text-slate-500" /> Enter your password</DialogTitle>
                 <DialogDescription className="leading-relaxed">
                   To switch this workspace to {TYPES[next].title}, confirm it is you.
                 </DialogDescription>

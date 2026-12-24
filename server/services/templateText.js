@@ -150,6 +150,61 @@ function placeholderName(content) {
 // template sends as text); a bare word with "_" in a text row is just text.
 const bracketName = (content) => (/^\s*\[template/i.test(String(content || '')) ? placeholderName(content) : null);
 
+// True when `text` is `pattern` with every {{variable}} replaced by some value.
+function filledFrom(pattern, text) {
+  const pieces = pattern.split(/\{\{\s*[a-z0-9_]+\s*\}\}/i);
+  if (pieces.length === 1) return text === pattern;
+  const last = pieces.pop();
+  const first = pieces.shift();
+  if (!text.startsWith(first) || !text.endsWith(last)) return false;
+  const end = text.length - last.length;
+  let at = first.length;
+  for (const piece of pieces) {
+    const found = text.indexOf(piece, at);
+    if (found < 0) return false;
+    at = found + piece.length;
+  }
+  return at <= end;
+}
+
+/**
+ * The parts of a template message stored before snapshots, as one joined text.
+ * Only when that text is exactly the definition with values filled in; null
+ * otherwise (edited template, other language), and the chat shows plain text.
+ */
+function partsFromText(def, content) {
+  if (!def?.body) return null;
+  const clean = (v) => String(v || '').replace(/\r\n/g, '\n').trim();
+  const footer = clean(def.footer);
+  let body = clean(content);
+  let header = '';
+  if (clean(def.header)) {
+    const cut = body.indexOf('\n\n');
+    header = cut < 0 ? '' : body.slice(0, cut);
+    if (!header || !filledFrom(clean(def.header), header)) return null;
+    body = body.slice(cut + 2);
+  }
+  if (footer) {
+    if (!body.endsWith(`\n\n${footer}`)) return null;
+    body = body.slice(0, -footer.length - 2);
+  }
+  if (!filledFrom(clean(def.body), body)) return null;
+  return { header, body, footer, buttons: def.buttons || [] };
+}
+
+/** Adds the parts to stored template messages that have no snapshot (rows with template_name and text or content). */
+async function addMissingParts(rows, scope = {}) {
+  const cache = new Map();
+  for (const row of rows) {
+    if ((row.type || row.msg_type) !== 'template' || row.template_snapshot || !row.template_name) continue;
+    const key = `${row.template_name}\u0000${row.template_language || ''}`;
+    if (!cache.has(key)) cache.set(key, await findDefinition(row.template_name, row.template_language || null, scope).catch(() => null));
+    const parts = partsFromText(cache.get(key), row.content ?? row.text);
+    if (parts) row.template_snapshot = parts;
+  }
+  return rows;
+}
+
 /**
  * For messages already stored: swaps a placeholder for the template text,
  * marks n8n template rows as templates, and adds the template's buttons.
@@ -178,7 +233,7 @@ async function resolvePlaceholders(rows, scope = {}) {
     if (placeholder) row.content = shown.text;
     if (shown.buttons?.length) row.template_buttons = shown.buttons;
   }
-  return rows;
+  return addMissingParts(rows, scope);
 }
 
-module.exports = { cleanButtons, snapshotOfPayload, renderTemplate, renderTemplateText, resolvePlaceholders, placeholderName, findDefinition, wabaOf };
+module.exports = { addMissingParts, partsFromText, cleanButtons, snapshotOfPayload, renderTemplate, renderTemplateText, resolvePlaceholders, placeholderName, findDefinition, wabaOf };

@@ -2,6 +2,7 @@ import { Bell, BellOff, CheckCheck, CircleAlert, Info, RefreshCw, TriangleAlert 
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useNotices } from '../../hooks/useNotices.js';
 import './NotificationBell.css';
 
@@ -17,10 +18,10 @@ export default function NotificationBell() {
     <DropdownMenu modal={false} onOpenChange={shown => { if (shown) reload(); }}>
       <DropdownMenuTrigger asChild>
         <button type="button" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-          className="notice-bell relative ml-auto grid size-10 shrink-0 place-items-center rounded-full text-slate-600 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-[color:var(--brand-text,var(--color-teal-600))] data-[state=open]:bg-[color:var(--brand-50,var(--color-teal-50))] data-[state=open]:text-[color:var(--brand-text,var(--color-teal-800))] md:ml-1">
-          <Bell size={20} />
+          className="notice-bell relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-background text-slate-600 transition-colors duration-200 outline-none hover:border-slate-300 hover:bg-card hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[color:var(--brand-text,var(--color-teal-600))] data-[state=open]:border-teal-200 data-[state=open]:bg-[color:var(--brand-50,var(--color-teal-50))] data-[state=open]:text-[color:var(--brand-text,var(--color-teal-800))]">
+          <Bell size={18} />
           {unread > 0 && (
-            <span className="absolute top-0 right-0 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] leading-4 font-bold text-white ring-2 ring-white">
+            <span key={unread} className="notice-count absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] leading-4 font-bold text-white ring-2 ring-white">
               {unread > 99 ? '99+' : unread}
             </span>
           )}
@@ -40,7 +41,16 @@ export default function NotificationBell() {
           )}
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain">
-          {loading && <div role="status" className="p-8 text-center text-sm text-muted-foreground">Loading notifications…</div>}
+          {loading && (
+            <div role="status" aria-label="Loading notifications" className="divide-y divide-border">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex gap-3 px-4 py-4">
+                  <Skeleton className="size-9 rounded-full" />
+                  <div className="flex flex-1 flex-col gap-2 pt-1"><Skeleton className="h-3.5 w-1/2" /><Skeleton className="h-3 w-full" /></div>
+                </div>
+              ))}
+            </div>
+          )}
           {failed && (
             <DropdownMenuItem className="justify-center gap-2 py-5 text-sm" onSelect={event => {
               event.preventDefault();
@@ -62,7 +72,7 @@ export default function NotificationBell() {
               <DropdownMenuItem key={notice.id} onSelect={event => {
                 if (!notice.action_path) event.preventDefault();
                 open(notice);
-              }} style={{ animationDelay: `${Math.min(index, 5) * 35}ms` }}
+              }} style={{ animationDelay: `${Math.min(index, 5) * 45}ms` }}
                 className={`notice-row items-start gap-3 rounded-none border-b border-border px-4 py-4 last:border-0 focus:bg-slate-100 ${notice.read ? '' : 'bg-teal-50/40'}`}>
                 <span className={`grid size-9 shrink-0 place-items-center rounded-full ${color}`}><Icon /></span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">

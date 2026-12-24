@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useParams, Navigate } from 'react-router-dom';
-import { FiChevronRight, FiRefreshCw, FiAlertTriangle } from 'react-icons/fi';
+import { Link, useParams, Navigate } from 'react-router-dom';
+import { FiArrowLeft, FiChevronRight } from 'react-icons/fi';
 import { api } from '../services/api.js';
 import { settingsSections, settingsLoadState, findSection, roleLabel } from './settings/settingsPolicy.js';
 import { syncCurrentUser } from '../hooks/useAuth.js';
 import { NOTICE_KEY, NOTICES, USER_KEY } from '../services/session.js';
+import { HeaderSkeleton, LoadError, Page, PageHeader } from '../components/layout/PageKit.jsx';
 import { SectionIcon, Callout } from './settings/SettingsKit.jsx';
 import { ProfileSection } from './settings/ProfileSection.jsx';
 import { BrandProfileSection } from './settings/BrandProfileSection.jsx';
@@ -13,12 +14,11 @@ import { PasswordSection } from './settings/PasswordSection.jsx';
 import { ActivitySection } from './settings/ActivitySection.jsx';
 import { IntegrationsSection } from './settings/IntegrationsSection.jsx';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 
-// Customer Settings, laid out like the admin panel's: a summary banner and a
-// hub of cards, each opening /settings/<section>. Everything is read from the
+// Customer Settings, a list of sections with the open one beside it
+// (/settings/<section>); on a phone the list comes first. Everything is read from the
 // signed-in user's own workspace (the server decides which one from the
 // session); what can be edited follows the permission flags in GET
 // /api/tenant, and the server checks every change again.
@@ -26,7 +26,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 // WhatsApp Number page.
 export const SettingsView = () => {
   const { section } = useParams();
-  const navigate = useNavigate();
   const [tenantInfo, setTenantInfo] = useState(null);
   const [brand, setBrand] = useState(null);
   const [me, setMe] = useState(null);
@@ -67,97 +66,67 @@ export const SettingsView = () => {
   const view = settingsLoadState({ loaded, error });
   if (view === 'loading') {
     return (
-      <div className="flex max-w-6xl flex-col gap-5 p-4 md:p-8">
-        <Skeleton className="h-28 rounded-2xl" />
-        <div className="grid gap-4 md:grid-cols-2"><Skeleton className="h-24 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
-      </div>
+      <Page>
+        <HeaderSkeleton />
+        <div role="status" aria-label="Loading" className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
+          <Skeleton className="h-80 rounded-2xl" />
+          <div className="hidden flex-col gap-5 lg:flex"><Skeleton className="h-72 rounded-2xl" /><Skeleton className="h-48 rounded-2xl" /></div>
+        </div>
+      </Page>
     );
   }
-  if (view === 'error') {
-    // Nothing loaded: show the problem and a retry, never empty forms.
-    return (
-      <div className="p-4 md:p-8">
-        <Card className="max-w-xl items-center gap-3 px-6 py-12 text-center">
-          <FiAlertTriangle className="size-7 text-amber-500" />
-          <div className="font-semibold">Settings could not be loaded</div>
-          <p className="text-sm text-muted-foreground">{error}</p>
-          <Button variant="outline" onClick={load}><FiRefreshCw /> Try again</Button>
-        </Card>
-      </div>
-    );
-  }
-
-  const stale = view === 'ready-with-error' && (
-    <Callout tone="error" className="mb-4">Could not refresh settings ({error}). Showing the last loaded values.</Callout>
-  );
+  // Nothing loaded: show the problem and a retry, never empty forms.
+  if (view === 'error') return <LoadError title="Settings could not be loaded" error={error} onRetry={load} />;
 
   const props = { tenantInfo, brand, me, onSaved: load };
-  // A section this person may not open (for example Activity for an agent).
-  if (section && !settingsSections(tenantInfo?.permissions, tenantInfo?.tenant?.workspace_type === 'api_only').some((s) => s.key === section)) return <Navigate to="/settings" replace />;
-  if (section) {
-    return (
-      <div className="p-4 md:p-8">
-        {stale}
-        {section === 'profile' && <ProfileSection key={version} {...props} />}
-        {section === 'brand' && <BrandProfileSection key={version} {...props} />}
-        {section === 'two-step' && <TwoStepSection key={version} {...props} />}
-        {section === 'password' && <PasswordSection key={version} {...props} onSignedOutEverywhere={signedOutEverywhere} />}
-        {section === 'activity' && <ActivitySection {...props} />}
-        {section === 'integrations' && <IntegrationsSection key={version} />}
-      </div>
-    );
-  }
-
   const tenant = tenantInfo?.tenant || {};
-  const status = {
-    profile: tenant.name,
-    brand: brand?.name || 'Not set up yet',
-    'two-step': me?.mfa_enabled ? <Badge variant="success">On</Badge> : <Badge variant="danger">Off</Badge>,
-    password: null,
-  };
+  const sections = settingsSections(tenantInfo?.permissions, tenant.workspace_type === 'api_only');
+  // A section this person may not open (for example Activity for an agent).
+  if (section && !sections.some((s) => s.key === section)) return <Navigate to="/settings" replace />;
+  // /settings is the list on a phone; a wide screen opens the first section beside it.
+  const open = section || 'profile';
 
   return (
-    <div className="max-w-6xl p-4 md:p-8">
-      {stale}
-      {/* Account summary */}
-      <div className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-gradient-to-r from-blue-600 to-indigo-600 p-5 text-white shadow-sm sm:p-6">
-        <div className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-white/10" />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-xl font-extrabold text-blue-700 shadow-md">
-            {me?.name ? me.name.trim()[0].toUpperCase() : 'U'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-xl font-extrabold">{me?.name || 'Your account'}</div>
-            <div className="truncate text-sm text-blue-100">{me?.email}</div>
+    <Page>
+      <PageHeader title="Settings" text="Your account and how this workspace works." />
+      {view === 'ready-with-error' && <Callout tone="error">Could not refresh settings ({error}). Showing the last loaded values.</Callout>}
+
+      <div className="grid items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
+        <aside className={cn('overflow-hidden rounded-2xl border border-border bg-card shadow-xs lg:sticky lg:top-6 lg:block', section && 'hidden')}>
+          <div className="flex items-center gap-3 border-b border-border p-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#064b4d] font-semibold text-white">{me?.name ? me.name.trim()[0].toUpperCase() : 'U'}</span>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold text-slate-900">{me?.name || 'Your account'}</div>
+              <div className="truncate text-xs text-muted-foreground">{[roleLabel(me?.role), tenant.name].filter(Boolean).join(', ')}</div>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {tenant.name && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold ring-1 ring-white/25">{tenant.name}</span>}
-            {roleLabel(me?.role) && <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold ring-1 ring-white/25">{roleLabel(me?.role)}</span>}
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${me?.mfa_enabled ? 'bg-emerald-400/20 ring-emerald-200/40' : 'bg-red-400/25 ring-red-200/40'}`}>
-              {me?.mfa_enabled ? '2-step on' : '2-step off'}
-            </span>
-          </div>
+          <nav aria-label="Settings" className="flex flex-col p-2">
+            {sections.map((s) => (
+              <Link key={s.key} to={`/settings/${s.key}`} aria-current={s.key === section ? 'page' : undefined}
+                className={cn('group flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring lg:py-2.5',
+                  s.key === open ? 'text-slate-700 lg:bg-[color:var(--brand-50,var(--color-teal-50))] lg:font-semibold lg:text-[color:var(--brand-text,var(--color-teal-900))]' : 'text-slate-700 hover:bg-muted')}>
+                <SectionIcon section={s.key} className="text-slate-500 lg:group-aria-[current=page]:text-[color:var(--brand-text,var(--color-teal-800))]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{s.title}</span>
+                  <span className="block truncate text-xs font-normal text-muted-foreground lg:hidden">{s.text}</span>
+                </span>
+                {s.key === 'two-step' && <Badge variant={me?.mfa_enabled ? 'success' : 'danger'}>{me?.mfa_enabled ? 'On' : 'Off'}</Badge>}
+                <FiChevronRight className="shrink-0 text-slate-400 lg:hidden" />
+              </Link>
+            ))}
+          </nav>
+        </aside>
+
+        <div key={open} className={cn('page-enter min-w-0', !section && 'hidden lg:block')}>
+          <Link to="/settings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-[color:var(--brand-text,var(--color-teal-800))] lg:hidden"><FiArrowLeft /> All settings</Link>
+          {open === 'profile' && <ProfileSection key={version} {...props} />}
+          {open === 'brand' && <BrandProfileSection key={version} {...props} />}
+          {open === 'two-step' && <TwoStepSection key={version} {...props} />}
+          {open === 'password' && <PasswordSection key={version} {...props} onSignedOutEverywhere={signedOutEverywhere} />}
+          {open === 'activity' && <ActivitySection {...props} />}
+          {open === 'integrations' && <IntegrationsSection key={version} />}
         </div>
       </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {settingsSections(tenantInfo?.permissions, tenantInfo?.tenant?.workspace_type === 'api_only').map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            onClick={() => navigate(`/settings/${s.key}`)}
-            className="group flex cursor-pointer items-start gap-4 rounded-2xl border border-border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
-          >
-            <SectionIcon section={s.key} size={22} className="size-12" />
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold text-slate-900">{s.title}</span>
-              <span className="mt-0.5 block text-[13px] text-muted-foreground">{s.text}</span>
-              {status[s.key] && <span className="mt-2.5 block text-xs text-slate-500">{status[s.key]}</span>}
-            </span>
-            <FiChevronRight className="mt-1 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-          </button>
-        ))}
-      </div>
-    </div>
+    </Page>
   );
 };

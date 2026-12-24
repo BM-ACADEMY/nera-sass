@@ -146,3 +146,12 @@ export const DocsIcon = () => (
     <path className="ni-draw" pathLength="1" d="M13.5 4.5l-3 15" />
   </Svg>
 );
+
+// Support: a life ring turning.
+export const SupportIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="3.5" />
+    <path className="ni-spin" d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9" />
+  </Svg>
+);

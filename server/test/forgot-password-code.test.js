@@ -97,6 +97,27 @@ test('Forgot password by email code', async (t) => {
     await verify('ops@nera.test', code).expect(400);
   });
 
+  await t.test('F7. Customer login (audience app) emails customers, never staff, without the word admin', async () => {
+    await seed();
+    await request(app).post('/api/auth/password/forgot-code').send({ email: 'owner@shop.test', audience: 'app' }).expect(200);
+    await request(app).post('/api/auth/password/forgot-code').send({ email: 'ops@nera.test', audience: 'app' }).expect(200);
+    assert.deepStrictEqual(notify.outbox().map((m) => m.to), ['owner@shop.test']);
+    const mail = notify.outbox()[0];
+    assert.ok(!mail.html.includes('admin password'));
+    assert.ok(mail.html.includes('email-logo.png'));
+    const ok = await verify('owner@shop.test', codeOf(mail)).expect(200);
+    await request(app).post('/api/auth/password/reset').send({ token: ok.body.token, password: NEW_PASSWORD }).expect(200);
+  });
+
+  await t.test('F8. Emails carry Reply-To when EMAIL_REPLY_TO is set', async () => {
+    await seed();
+    process.env.EMAIL_REPLY_TO = 'support@getnera.in';
+    try {
+      await askCode('ops@nera.test');
+      assert.strictEqual(notify.outbox()[0].replyTo, 'support@getnera.in');
+    } finally { delete process.env.EMAIL_REPLY_TO; }
+  });
+
   await t.test('F6. An expired code fails', async () => {
     await seed();
     await askCode('ops@nera.test');

@@ -44,7 +44,7 @@ export const ENDPOINTS = [
     ],
     response: { request_id: 1042, expires_in_seconds: LIMITS.otpTtlSeconds, resend_after_seconds: LIMITS.otpResendSeconds },
     testResponse: { request_id: 1043, expires_in_seconds: LIMITS.otpTtlSeconds, resend_after_seconds: LIMITS.otpResendSeconds, test: true, code: '482913' },
-    errors: ['INVALID_PHONE', 'COUNTRY_NOT_ALLOWED', 'SENDER_NOT_APPROVED', 'WHATSAPP_NOT_CONNECTED', 'WHATSAPP_NOT_VERIFIED', 'SEND_BLOCKED', 'INVALID_TEMPLATE', 'TEMPLATE_NOT_FOUND', 'TEMPLATE_NOT_APPROVED', 'TEMPLATE_NOT_ALLOWED', 'RESEND_TOO_SOON', 'DAILY_LIMIT', 'SEND_FAILED'],
+    errors: ['INVALID_PHONE', 'COUNTRY_NOT_ALLOWED', 'SENDER_NOT_APPROVED', 'WHATSAPP_NOT_CONNECTED', 'WHATSAPP_NOT_VERIFIED', 'SEND_BLOCKED', 'INVALID_TEMPLATE', 'TEMPLATE_NOT_FOUND', 'TEMPLATE_NOT_APPROVED', 'TEMPLATE_NOT_ALLOWED', 'RESEND_TOO_SOON', 'DAILY_LIMIT', 'PLAN_LIMIT', 'SEND_FAILED'],
   },
   {
     id: 'verify-otp',
@@ -78,7 +78,7 @@ export const ENDPOINTS = [
     ],
     response: { status: 'sent', message_id: 'wamid.HBgMOTE5ODc2NTQzMjEwFQIAERgS...' },
     testResponse: { status: 'accepted', message_id: 'test_5f2c9a0e4b7d1c3a8e6f9b2d', test: true },
-    errors: ['INVALID_PHONE', 'INVALID_PARAMETERS', 'COUNTRY_NOT_ALLOWED', 'SENDER_NOT_APPROVED', 'WHATSAPP_NOT_CONNECTED', 'WHATSAPP_NOT_VERIFIED', 'SEND_BLOCKED', 'INVALID_TEMPLATE', 'TEMPLATE_NOT_FOUND', 'TEMPLATE_NOT_APPROVED', 'TEMPLATE_NOT_ALLOWED', 'RECIPIENT_OPTED_OUT', 'DAILY_LIMIT', 'SEND_FAILED'],
+    errors: ['INVALID_PHONE', 'INVALID_PARAMETERS', 'COUNTRY_NOT_ALLOWED', 'SENDER_NOT_APPROVED', 'WHATSAPP_NOT_CONNECTED', 'WHATSAPP_NOT_VERIFIED', 'SEND_BLOCKED', 'INVALID_TEMPLATE', 'TEMPLATE_NOT_FOUND', 'TEMPLATE_NOT_APPROVED', 'TEMPLATE_NOT_ALLOWED', 'RECIPIENT_OPTED_OUT', 'DAILY_LIMIT', 'PLAN_LIMIT', 'SEND_FAILED'],
   },
   {
     id: 'usage',
@@ -133,6 +133,7 @@ export const ERRORS = [
   { code: 'RECIPIENT_OPTED_OUT', status: 403, when: 'The number replied STOP. Nothing was sent.' },
   { code: 'RESEND_TOO_SOON', status: 429, when: `A code went to this number less than ${LIMITS.otpResendSeconds} seconds ago.`, extra: 'retry_after_seconds' },
   { code: 'DAILY_LIMIT', status: 429, when: 'This number reached its daily limit (India day).' },
+  { code: 'PLAN_LIMIT', status: 429, when: 'Your API plan\'s messages for this month are used up. Upgrade, or wait for next month (India time).' },
   { code: 'SEND_FAILED', status: 502, when: 'WhatsApp refused or could not take the message.', extra: 'meta_code' },
   { code: 'INVALID_REQUEST', status: 400, when: `Verify needs request_id, to and a ${LIMITS.otpDigits}-digit code.` },
   { code: 'OTP_INCORRECT', status: 400, when: 'The code is wrong.', extra: 'attempts_left' },

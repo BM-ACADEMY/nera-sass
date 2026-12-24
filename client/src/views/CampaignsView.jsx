@@ -2,14 +2,19 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Plus, Upload, Send, Clock, Trash2, Download, RefreshCw, FileSpreadsheet, CheckCircle2, AlertTriangle, X, Users,
   Gauge, ShieldCheck, Pencil, Ban, BarChart3, Info,
+  ListChecks,
 } from 'lucide-react';
+import { LeadPicker } from './campaigns/LeadPicker.jsx';
+import { ValuePicker } from './campaigns/ValuePicker.jsx';
+import { TestSendModal } from './campaigns/TestSendModal.jsx';
 import toast from 'react-hot-toast';
-import { BRAND, C } from '../constants/theme.js';
+import { PANEL as C, PANEL_BRAND as BRAND } from '../constants/theme.js';
 import { api } from '../services/api.js';
+import { TableSkeleton } from '../components/layout/PageKit.jsx';
 import { campaignsApi } from '../services/campaignsApi.js';
 import {
-  DEFAULT_TZ, getTemplateVariables, getCampaignTemplateError, createDefaultParameterMappings, SOURCE_LABELS, renderPreview,
-  isMarketing, nowInZone, toZoneInput, formatInZone, formatLocalInput, formatNumber, TIER_TEXT, friendlyError, plainReason, STATUS_META, statusOf,
+  DEFAULT_TZ, getTemplateVariables, getCampaignTemplateError, createDefaultParameterMappings, SOURCE_LABELS, SOURCE_GROUPS, SOURCE_HINTS, renderPreview,
+  isMarketing, nowInZone, toZoneInput, formatInZone, formatLocalInput, formatNumber, TIER_TEXT, friendlyError, plainReason, failureAdvice, STATUS_META, statusOf,
 } from './campaigns/helpers.js';
 
 // ── small presentational pieces ─────────────────────────────
@@ -58,7 +63,7 @@ const Field = ({ label, hint, children, action }) => (
 const inputStyle = { width: '100%', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, padding: '9px 11px', fontSize: 13, outline: 'none' };
 const linkButton = { background: 'transparent', border: 'none', color: BRAND.text, fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0 };
 const secondaryButton = { background: C.surface, border: `1px solid ${C.border}`, color: C.text, padding: '9px 14px', borderRadius: 8, fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
-const primaryButton = { background: BRAND.fill, border: 'none', color: BRAND.onFill, padding: '10px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
+const primaryButton = { whiteSpace: 'nowrap', flexShrink: 0, background: BRAND.fill, border: 'none', color: BRAND.onFill, padding: '10px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
 
 const Modal = ({ label, children, maxWidth = 560 }) => (
   <div role="dialog" aria-label={label} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: 16 }}>
@@ -83,7 +88,7 @@ const ModalHeader = ({ title, subtitle, onClose, extra }) => (
 
 const Stat = ({ label, value, tone = 'grey', big }) => (
   <div style={{ background: TONES[tone].bg, border: `1px solid ${TONES[tone].border}`, borderRadius: 10, padding: big ? '12px 14px' : '10px 12px', minWidth: 0 }}>
-    <div className="cmp-count" key={String(value)} style={{ fontSize: big ? 24 : 18, fontWeight: 800, color: TONES[tone].fg, lineHeight: 1.1 }}>{value}</div>
+    <div className="cmp-count" key={String(value)} style={{ fontSize: big ? 24 : 18, fontWeight: 700, color: TONES[tone].fg, lineHeight: 1.1 }}>{value}</div>
     <div style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>{label}</div>
   </div>
 );
@@ -108,15 +113,18 @@ const PAGE_CSS = `
 .cmp-spin { animation: cmp-spin .9s linear infinite; }
 .cmp-fly { animation: cmp-fly 1.6s ease-in-out infinite; }
 .cmp-stripes > div:first-child { background-image: linear-gradient(45deg, rgba(255,255,255,.25) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.25) 50%, rgba(255,255,255,.25) 75%, transparent 75%, transparent) !important; background-size: 28px 28px; animation: cmp-stripes 1s linear infinite; }
+@media (max-width: 520px) { .cmp-audience { grid-template-columns: 1fr !important; } }
 .cmp-drop:hover { border-color: ${C.accent} !important; background: ${C.accentDim} !important; }
 .cmp-create { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 960px) { .cmp-create { grid-template-columns: 1fr; } }
 `;
 
+const HEADER_ACCEPT = { IMAGE: 'image/jpeg,image/png', VIDEO: 'video/mp4', DOCUMENT: 'application/pdf' };
 const AUDIENCE_TAG = 'tag';
 // This workspace's lead labels with counts (audience-counts `labels`; older servers sent `tags`).
 const audienceLabels = (audience) => audience?.labels || audience?.tags || [];
 const AUDIENCE_LIST = 'custom_csv';
+const AUDIENCE_PICK = 'picked_leads';
 
 export const CampaignsView = () => {
   const [tab, setTab] = useState('list');
@@ -136,15 +144,24 @@ export const CampaignsView = () => {
   const syncedBrandIds = useRef(new Set());
   const [audience, setAudience] = useState(null); // { total, statuses, tags }
   const [targetStatus, setTargetStatus] = useState('');
+  // Who gets it: '' (not chosen yet) | 'pick' | 'list' | 'label' | 'status'. Nothing is chosen for the user.
+  const [audienceMode, setAudienceMode] = useState('');
+  const [pickedLeads, setPickedLeads] = useState([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const savedPick = useRef(null); // { key, batchId }
   const [tagId, setTagId] = useState('');
   const [sendType, setSendType] = useState('now');
   const [scheduledAt, setScheduledAt] = useState('');
   const [limit, setLimit] = useState(null);
+  // Header file for image/video/document templates: { name, url, mediaId, uploading, error }
+  const [headerMedia, setHeaderMedia] = useState(null);
+  const headerInput = useRef(null);
 
   // Custom list
   const [listFile, setListFile] = useState(null);
   const [listCheck, setListCheck] = useState(null); // { summary } | { error, summary? }
   const [checkingList, setCheckingList] = useState(false);
+  const [fileColumns, setFileColumns] = useState([]); // the uploaded file's own columns, offered for {{n}}
   const [dragOver, setDragOver] = useState(false);
   const savedList = useRef(null); // { key, batchId } so a re-review does not store the list twice
   const fileInput = useRef(null);
@@ -159,6 +176,10 @@ export const CampaignsView = () => {
   const [campaignLogs, setCampaignLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [reportFilter, setReportFilter] = useState('all');
+  const [retryInfo, setRetryInfo] = useState(null); // { ready, waiting, retry_at, needs_header_media }
+  const [retrying, setRetrying] = useState(false);
+  const retryMediaInput = useRef(null);
+  const [testOpen, setTestOpen] = useState(false);
   const [deleteModal, setDeleteModal] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [editModal, setEditModal] = useState(null); // { campaign, name, scheduledAt, saving, error }
@@ -166,6 +187,8 @@ export const CampaignsView = () => {
 
   const selectedBrand = clients.find((c) => String(c.id) === String(clientId));
   const selectedTemplate = templates.find((t) => String(t.id) === String(templateId));
+  const headerFormat = String(selectedTemplate?.header_format || '').toUpperCase();
+  const needsHeaderMedia = ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(headerFormat);
   const isBrandConnected = (brand) => Boolean(brand?.wa_token_configured && brand?.wa_business_id);
 
   // ── data loading ──────────────────────────────────────────
@@ -250,8 +273,17 @@ export const CampaignsView = () => {
   useEffect(() => {
     if (!audience) return;
     const valid = new Set([...(audience.statuses || []).map((s) => s.value), ...(audience.total > 0 ? ['all'] : []), AUDIENCE_LIST, ...(audienceLabels(audience).some((l) => l.lead_count > 0) ? [AUDIENCE_TAG] : [])]);
-    if (!targetStatus || !valid.has(targetStatus)) setTargetStatus(audience.statuses?.[0]?.value || (audience.total > 0 ? 'all' : AUDIENCE_LIST));
+    // Never pick an audience for the user: only clear a choice that no longer exists.
+    if (audienceMode === 'status' && targetStatus && !valid.has(targetStatus)) setTargetStatus('');
   }, [audience]);
+
+  const chooseMode = (mode) => {
+    setAudienceMode(mode);
+    setTargetStatus(mode === 'pick' ? AUDIENCE_PICK : mode === 'list' ? AUDIENCE_LIST : mode === 'label' ? AUDIENCE_TAG : '');
+    if (mode === 'pick' && !pickedLeads.length) setPickerOpen(true);
+  };
+  // Picked leads belong to one brand.
+  useEffect(() => { setPickedLeads([]); savedPick.current = null; }, [clientId]);
 
   const campaignTemplates = templates
     .filter((t) => t.status === 'approved' || t.status === 'active')
@@ -277,6 +309,7 @@ export const CampaignsView = () => {
     try {
       const data = await campaignsApi.uploadList({ file, clientId, templateParameters: mappings, save: false });
       setListCheck({ summary: data.summary });
+      if (Array.isArray(data.summary?.columns)) setFileColumns(data.summary.columns);
     } catch (err) {
       setListCheck({ error: friendlyError(err, 'Could not read this list. Please try again.'), summary: err.response?.data?.summary });
     } finally {
@@ -287,6 +320,7 @@ export const CampaignsView = () => {
   const pickFile = (file) => {
     if (!file) return;
     setListFile(file);
+    setFileColumns([]);
     savedList.current = null;
     checkList(file);
   };
@@ -296,6 +330,23 @@ export const CampaignsView = () => {
   useEffect(() => {
     if (listFile && targetStatus === AUDIENCE_LIST) checkList(listFile);
   }, [mappingKey, clientId]);
+
+  // The header file goes to the brand's number now; the campaign keeps its media id.
+  const pickHeaderFile = async (file) => {
+    if (!file) return;
+    if (!clientId) { setHeaderMedia({ error: 'Choose a brand first.' }); return; }
+    const url = headerFormat === 'DOCUMENT' ? null : URL.createObjectURL(file); // shown in the preview
+    setHeaderMedia({ name: file.name, url, uploading: true });
+    try {
+      const data = await campaignsApi.uploadHeaderMedia({ file, clientId, format: headerFormat });
+      setHeaderMedia({ name: file.name, url, mediaId: data.media_id });
+    } catch (err) {
+      setHeaderMedia({ name: file.name, error: friendlyError(err, 'Could not upload the file. Please try again.') });
+    }
+  };
+  useEffect(() => () => { if (headerMedia?.url) URL.revokeObjectURL(headerMedia.url); }, [headerMedia?.url]);
+  // A media id belongs to one brand's number: choose the file again for another brand.
+  useEffect(() => { setHeaderMedia(null); }, [clientId]);
 
   const downloadSample = async () => {
     try {
@@ -308,18 +359,19 @@ export const CampaignsView = () => {
   // ── audience estimate (before the server preview) ─────────
   const estimate = useMemo(() => {
     if (!audience) return null;
+    if (targetStatus === AUDIENCE_PICK) return pickedLeads.length || null;
     if (targetStatus === AUDIENCE_LIST) return listCheck?.summary?.ready ?? null;
     if (targetStatus === AUDIENCE_TAG) return audienceLabels(audience).find((t) => String(t.id) === String(tagId))?.lead_count ?? null;
     if (targetStatus === 'all') return audience.total;
     return audience.statuses?.find((s) => s.value === targetStatus)?.count ?? null;
-  }, [audience, targetStatus, tagId, listCheck]);
+  }, [audience, targetStatus, tagId, listCheck, pickedLeads]);
 
   const limitLeft = limit && !limit.error && limit.connected ? limit.remaining_today : null;
   const overToday = sendType === 'now' && limitLeft != null && estimate != null && estimate > limitLeft;
 
   // ── submit: preview, then confirm ─────────────────────────
-  const validateForm = () => {
-    if (!name.trim()) return 'Give the campaign a name.';
+  // What both a test and the campaign need: brand, template, its values and header file.
+  const validateMessage = () => {
     if (!clientId) return 'Choose a brand.';
     if (!templateId) return 'Choose an approved template.';
     const templateError = getCampaignTemplateError(selectedTemplate);
@@ -328,11 +380,22 @@ export const CampaignsView = () => {
       for (const number of getTemplateVariables(selectedTemplate?.[section])) {
         const mapping = templateParameters[section]?.[String(number)];
         if (!mapping || (mapping.source === 'custom' && !mapping.value?.trim())) return `Fill in the value for {{${number}}} in the ${section === 'header' ? 'header' : 'message'}.`;
-        if (mapping.source === 'excel_parameter' && targetStatus !== AUDIENCE_LIST) return `{{${number}}} takes its value from an uploaded list. Choose "Upload Custom List" or pick another value.`;
       }
     }
+    if (needsHeaderMedia) {
+      if (headerMedia?.uploading) return 'The header file is still uploading. One moment.';
+      if (!headerMedia?.mediaId) return `This template has a header ${headerFormat.toLowerCase()}. Upload it before sending.`;
+    }
+    return '';
+  };
+  const validateForm = () => {
+    if (!name.trim()) return 'Give the campaign a name.';
+    const messageProblem = validateMessage();
+    if (messageProblem) return messageProblem;
+    if (usesListValues && targetStatus !== AUDIENCE_LIST) return 'This message takes a value from an uploaded list. Choose "Upload a list" or pick another value.';
     if (!targetStatus) return 'Choose who should receive it.';
     if (targetStatus === AUDIENCE_TAG && !tagId) return 'Choose a label.';
+    if (targetStatus === AUDIENCE_PICK && !pickedLeads.length) return 'Select at least one lead.';
     if (targetStatus === AUDIENCE_LIST) {
       if (!listFile) return 'Upload your contact list.';
       if (checkingList) return 'Your list is still being checked. One moment.';
@@ -345,6 +408,12 @@ export const CampaignsView = () => {
     return '';
   };
 
+  const openTest = () => {
+    const problem = validateMessage();
+    setFormError(problem);
+    if (!problem) setTestOpen(true);
+  };
+
   const handleReview = async (e) => {
     e.preventDefault();
     const problem = validateForm();
@@ -353,6 +422,14 @@ export const CampaignsView = () => {
     setSubmitting(true);
     try {
       let finalTarget = targetStatus === AUDIENCE_TAG ? 'all' : targetStatus;
+      if (targetStatus === AUDIENCE_PICK) {
+        const key = `${clientId}:${pickedLeads.map((l) => l.id).sort((a, b) => a - b).join(',')}`;
+        if (savedPick.current?.key !== key) {
+          const saved = await campaignsApi.saveSelectedLeads({ clientId, leadIds: pickedLeads.map((l) => l.id) });
+          savedPick.current = { key, batchId: saved.batch_id };
+        }
+        finalTarget = savedPick.current.batchId;
+      }
       if (targetStatus === AUDIENCE_LIST) {
         if (savedList.current?.key !== listKey) {
           const saved = await campaignsApi.uploadList({ file: listFile, clientId, templateParameters, save: true });
@@ -366,6 +443,7 @@ export const CampaignsView = () => {
         // A wall-clock time: the server reads it in the workspace's time zone.
         scheduled_at: sendType === 'later' ? scheduledAt : null,
         template_parameters: templateParameters,
+        ...(needsHeaderMedia ? { header_media_id: headerMedia?.mediaId } : {}),
       };
       const { preview } = await api.previewCampaign(payload);
       setSendRestLater(false);
@@ -408,10 +486,16 @@ export const CampaignsView = () => {
     setName('');
     setTemplateId('');
     setTemplateParameters({ body: {}, header: {} });
+    setHeaderMedia(null);
     setTagId('');
     setListFile(null);
     setListCheck(null);
+    setFileColumns([]);
     savedList.current = null;
+    setAudienceMode('');
+    setTargetStatus('');
+    setPickedLeads([]);
+    savedPick.current = null;
     setSendType('now');
     setScheduledAt('');
     setFormError('');
@@ -450,10 +534,12 @@ export const CampaignsView = () => {
   const handleViewReport = async (c) => {
     setReportModal(c);
     setReportFilter('all');
+    setRetryInfo(null);
     setLoadingLogs(true);
     try {
       const res = await api.getCampaignLogs(c.id);
       setCampaignLogs(res.logs || []);
+      setRetryInfo(res.retry || null);
     } catch (err) {
       setCampaignLogs([]);
       toast.error(friendlyError(err, 'Could not load the report.'));
@@ -462,7 +548,28 @@ export const CampaignsView = () => {
     }
   };
 
+  // Only the failed messages go again. Meta deletes a header file after 30 days,
+  // so `file` replaces it first.
+  const handleRetryFailed = async (file) => {
+    const c = reportModal;
+    setRetrying(true);
+    try {
+      const media = file ? await campaignsApi.uploadHeaderMedia({ file, clientId: c.client_id, format: c.header_format }) : null;
+      const res = await campaignsApi.retryFailed(c.id, media?.media_id);
+      toast.success(`Retrying ${formatNumber(res.queued)} message${res.queued === 1 ? '' : 's'}`);
+      setReportModal(null);
+      setProgressView({ id: c.id, name: c.name, expected: 0, progress: null });
+      fetchCampaigns({ quiet: true });
+    } catch (err) {
+      toast.error(friendlyError(err, 'Could not retry the failed messages. Please try again in a few minutes.'));
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   const handleRetry = async (c) => {
+    // Messages were tried and failed: the report says why and retries only those.
+    if (Number(c.failed_count) > 0) { handleViewReport(c); return; }
     try {
       await api.retryCampaign(c.id);
       toast.success('Campaign restarted');
@@ -529,6 +636,7 @@ export const CampaignsView = () => {
   const filteredLogs = { success: successLogs, failed: failedLogs, skipped: skippedLogs }[reportFilter] || campaignLogs;
 
   const audienceLabel = (c) => {
+    if (String(c.target_status || '').startsWith('csv_sel_')) return 'Selected leads';
     if (String(c.target_status || '').startsWith('csv_')) return 'Uploaded list';
     if (c.target_label_id != null) return c.tag_name ? `Label: ${c.tag_name}` : 'Labelled contacts';
     if (c.target_tag_id != null) return 'Tagged contacts';
@@ -538,11 +646,11 @@ export const CampaignsView = () => {
 
   // ── render ────────────────────────────────────────────────
   return (
-    <div className="p-mobile" style={{ padding: 26, overflowY: 'auto', height: '100%' }}>
+    <div className="mx-auto max-w-[86rem] p-4 sm:p-6 xl:p-8">
       <style>{PAGE_CSS}</style>
       <div className="flex-col-mobile" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 20 }}>
         <div>
-          <h1 style={{ fontSize: 21, fontWeight: 800, color: C.text }}>Bulk Campaigns</h1>
+          <h1 style={{ fontSize: 21, fontWeight: 700, color: C.text }}>Bulk Campaigns</h1>
           <p style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>Send an approved WhatsApp template to many contacts at once, now or later.</p>
         </div>
         {tab === 'list' && (
@@ -558,7 +666,7 @@ export const CampaignsView = () => {
 
       {tab === 'list' ? (
         <>
-          <div className="grid-responsive" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginBottom: 18 }}>
+          <div className="mb-[18px] grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[['Campaigns', formatNumber(campaigns.length), C.accent], ['Scheduled', formatNumber(upcoming), C.blue], ['Messages sent', formatNumber(totalSent), C.green], ['Read rate', readRate, C.purple]].map(([label, value, color]) => (
               <div key={label} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 11, padding: '14px 18px' }}>
                 <p style={{ fontSize: 11, color: C.muted, marginBottom: 5 }}>{label}</p>
@@ -571,7 +679,7 @@ export const CampaignsView = () => {
 
           <div className="table-responsive" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, overflow: 'hidden' }}>
             {loading && !campaigns.length ? (
-              <p style={{ padding: 24, color: C.muted, fontSize: 13 }}>Loading campaigns…</p>
+              <TableSkeleton />
             ) : !campaigns.length ? (
               <div style={{ padding: 36, textAlign: 'center' }}>
                 <Send size={28} color={C.dim} style={{ margin: '0 auto 10px' }} />
@@ -655,29 +763,73 @@ export const CampaignsView = () => {
             </Field>
 
             <Field label="Brand" hint={clients.length === 1 ? 'Your workspace brand is selected.' : undefined}>
-              <select value={clientId} onChange={(e) => { setClientId(e.target.value); setTemplateId(''); setTemplateParameters({ body: {}, header: {} }); }} style={inputStyle}>
-                {!clients.length && <option value="">No brand yet</option>}
-                {clients.length > 1 && !clientId && <option value="">Select a brand</option>}
-                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}{isBrandConnected(c) ? '' : ' (WhatsApp not connected)'}</option>)}
-              </select>
+              <ValuePicker
+                fullWidth
+                label="Brand"
+                placeholder={clients.length ? 'Select a brand' : 'No brand yet'}
+                disabled={!clients.length}
+                value={clientId}
+                onChange={(id) => { setClientId(String(id)); setTemplateId(''); setTemplateParameters({ body: {}, header: {} }); }}
+                options={[{ group: '', items: clients.map((c) => ({ value: String(c.id), label: c.name, hint: isBrandConnected(c) ? 'WhatsApp connected' : 'WhatsApp not connected' })) }]}
+              />
             </Field>
 
-            <Field label="Target audience" hint={audience?.error || (audience && !audience.total ? 'You have no contacts yet. Upload a list to send to new people.' : 'Only groups that have contacts are shown.')}>
-              <select value={targetStatus} onChange={(e) => setTargetStatus(e.target.value)} style={inputStyle} disabled={!audience}>
-                {!audience && <option value="">Counting contacts…</option>}
-                {audience?.statuses?.map((s) => <option key={s.value} value={s.value}>{s.label} ({formatNumber(s.count)})</option>)}
-                {audience?.total > 0 && <option value="all">All contacts ({formatNumber(audience.total)})</option>}
-                {audienceLabels(audience).some((l) => l.lead_count > 0) && <option value={AUDIENCE_TAG}>Contacts with a label</option>}
-                {audience && <option value={AUDIENCE_LIST}>Upload Custom List</option>}
-              </select>
+            <Field label="Who gets this message?" hint={audience?.error || (!audienceMode ? 'Choose one. Nobody is selected until you choose.' : undefined)}>
+              <ValuePicker
+                fullWidth
+                label="Who gets this message?"
+                placeholder={audience ? 'Choose who gets it' : 'Counting contacts…'}
+                disabled={!audience}
+                value={audienceMode}
+                onChange={chooseMode}
+                options={[{ group: '', items: [
+                  { value: 'pick', label: 'Select leads', hint: 'Pick people one by one' },
+                  { value: 'list', label: 'Upload a list', hint: 'Numbers from your Excel / CSV' },
+                  { value: 'label', label: 'By label', hint: 'Everyone with a label, e.g. VIP', disabled: !audienceLabels(audience).some((l) => l.lead_count > 0) },
+                  { value: 'status', label: 'By lead stage', hint: audience?.total ? `New, Warm, Hot… (${formatNumber(audience.total)} contacts)` : 'No contacts yet', disabled: !(audience?.total > 0) },
+                ] }]}
+              />
             </Field>
+
+            {audienceMode === 'pick' && (
+              <Field label="Selected leads" action={<button type="button" onClick={() => setPickerOpen(true)} style={linkButton}><ListChecks size={13} /> {pickedLeads.length ? 'Change' : 'Select leads'}</button>}>
+                {pickedLeads.length ? (
+                  <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 12px', background: C.surface }}>
+                    <p style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{formatNumber(pickedLeads.length)} lead{pickedLeads.length === 1 ? '' : 's'} selected</p>
+                    <p style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{pickedLeads.slice(0, 6).map((l) => l.name || l.phone).join(', ')}{pickedLeads.length > 6 ? ` and ${formatNumber(pickedLeads.length - 6)} more` : ''}</p>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setPickerOpen(true)} style={{ ...secondaryButton, width: '100%' }}><ListChecks size={14} /> Select leads</button>
+                )}
+              </Field>
+            )}
+
+            {audienceMode === 'status' && (
+              <Field label="Which leads?">
+                <ValuePicker
+                  fullWidth
+                  label="Which leads?"
+                  placeholder="Choose a lead stage"
+                  value={targetStatus}
+                  onChange={(v) => setTargetStatus(String(v))}
+                  options={[{ group: '', items: [...(audience?.statuses || []), ...(audience?.total > 0 ? [{ value: 'all', label: 'Everyone', count: audience.total }] : [])]
+                    .map((st) => ({ value: st.value, label: st.label, hint: `${formatNumber(st.count)} contact${st.count === 1 ? '' : 's'}` })) }]}
+                />
+                {targetStatus && <p style={{ fontSize: 12, color: TONES.amber.fg, marginTop: 6 }}>These are real customers. Everyone in this group who agreed to messages will get it.</p>}
+              </Field>
+            )}
 
             {targetStatus === AUDIENCE_TAG && (
               <Field label="Label" hint="Your workspace's labels, with how many contacts of this brand carry each. Add labels on the Leads page.">
-                <select value={tagId} onChange={(e) => setTagId(e.target.value)} style={inputStyle}>
-                  <option value="">Select a label</option>
-                  {audienceLabels(audience).map((tag) => <option key={tag.id} value={tag.id} disabled={!tag.lead_count}>{tag.name} ({formatNumber(tag.lead_count)})</option>)}
-                </select>
+                <ValuePicker
+                  fullWidth
+                  searchable
+                  label="Label"
+                  placeholder="Select a label"
+                  value={tagId}
+                  onChange={(id) => setTagId(String(id))}
+                  options={[{ group: '', items: audienceLabels(audience).map((tag) => ({ value: String(tag.id), label: tag.name, hint: `${formatNumber(tag.lead_count)} contact${tag.lead_count === 1 ? '' : 's'}`, disabled: !tag.lead_count })) }]}
+                />
               </Field>
             )}
 
@@ -723,17 +875,31 @@ export const CampaignsView = () => {
                 </button>
               )}
             >
-              <select value={templateId} onChange={(e) => {
-                const template = templates.find((item) => String(item.id) === String(e.target.value));
-                setTemplateId(e.target.value);
-                setTemplateParameters(createDefaultParameterMappings(template));
-              }} style={inputStyle}>
-                <option value="">{campaignTemplates.length ? 'Select a template' : 'No approved templates'}</option>
-                {campaignTemplates.map((t) => {
-                  const problem = getCampaignTemplateError(t);
-                  return <option key={t.id} value={t.id} disabled={Boolean(problem)}>{t.name} · {isMarketing(t) ? 'Marketing' : String(t.category || 'Utility').charAt(0) + String(t.category || 'utility').slice(1).toLowerCase()}{problem ? ' (cannot be used)' : ''}</option>;
-                })}
-              </select>
+              <ValuePicker
+                fullWidth
+                searchable
+                label="Approved template"
+                placeholder={campaignTemplates.length ? 'Select a template' : 'No approved templates'}
+                disabled={!campaignTemplates.length}
+                value={templateId}
+                onChange={(id) => {
+                  const template = templates.find((item) => String(item.id) === String(id));
+                  setTemplateId(String(id));
+                  setTemplateParameters(createDefaultParameterMappings(template));
+                  setHeaderMedia(null);
+                }}
+                options={['MARKETING', 'UTILITY', 'AUTHENTICATION', 'OTHER'].map((cat) => ({
+                  group: { MARKETING: 'Marketing (offers, needs opt-in)', UTILITY: 'Utility (orders, updates)', AUTHENTICATION: 'Authentication (codes)', OTHER: 'Other' }[cat],
+                  items: campaignTemplates
+                    .filter((t) => { const c = String(t.category || 'UTILITY').toUpperCase(); return cat === 'OTHER' ? !['MARKETING', 'UTILITY', 'AUTHENTICATION'].includes(c) : c === cat; })
+                    .map((t) => {
+                      const problem = getCampaignTemplateError(t);
+                      const head = String(t.header_format || '').toUpperCase();
+                      const bits = [['IMAGE', 'VIDEO', 'DOCUMENT'].includes(head) ? `${head.charAt(0)}${head.slice(1).toLowerCase()} header` : null, t.language || null, problem ? 'Cannot be used' : null].filter(Boolean);
+                      return { value: String(t.id), label: t.name, hint: bits.join(' · ') || (String(t.body || '').slice(0, 60)), disabled: Boolean(problem) };
+                    }),
+                }))}
+              />
               {!campaignTemplates.length && (
                 <p style={{ color: C.muted, fontSize: 12, marginTop: 6 }}>
                   {syncingTemplates ? 'Syncing templates from Meta…'
@@ -755,8 +921,29 @@ export const CampaignsView = () => {
                     Marketing messages go only to contacts who agreed to receive offers on WhatsApp. Everyone else is skipped automatically, and you are not charged for them.
                   </p>
                 )}
-                <TemplatePreview template={selectedTemplate} mappings={templateParameters} campaignName={name} brandName={selectedBrand?.name} />
+                <TemplatePreview template={selectedTemplate} mappings={templateParameters} campaignName={name} brandName={selectedBrand?.name} media={headerMedia} />
               </div>
+            )}
+
+            {selectedTemplate && needsHeaderMedia && (
+              <Field
+                label={`Header ${headerFormat.toLowerCase()}`}
+                hint={headerFormat === 'IMAGE' ? 'JPG or PNG, up to 5 MB. Everyone in this campaign gets this image.' : headerFormat === 'VIDEO' ? 'MP4, up to 16 MB.' : 'PDF, up to 100 MB.'}
+              >
+                <input
+                  ref={headerInput}
+                  type="file"
+                  accept={HEADER_ACCEPT[headerFormat]}
+                  onChange={(e) => { pickHeaderFile(e.target.files?.[0]); e.target.value = ''; }}
+                  style={{ display: 'none' }}
+                />
+                <button type="button" onClick={() => headerInput.current?.click()} disabled={headerMedia?.uploading} style={{ ...secondaryButton, width: '100%' }}>
+                  {headerMedia?.uploading ? <RefreshCw size={14} className="cmp-spin" /> : <Upload size={14} />}
+                  {headerMedia?.uploading ? 'Uploading…' : headerMedia?.name ? `${headerMedia.name} · change` : `Choose ${headerFormat.toLowerCase()}`}
+                </button>
+                {headerMedia?.mediaId && <p style={{ fontSize: 12, color: TONES.green.fg, marginTop: 6 }}>Ready to send.</p>}
+                {headerMedia?.error && <p role="alert" style={{ fontSize: 12, color: TONES.red.fg, marginTop: 6 }}>{headerMedia.error}</p>}
+              </Field>
             )}
 
             {selectedTemplate && ['header', 'body'].map((section) => {
@@ -765,7 +952,7 @@ export const CampaignsView = () => {
               return (
                 <div key={section} style={{ background: '#f8fafc', border: `1px solid ${C.border}`, borderRadius: 10, padding: 12, marginBottom: 16 }}>
                   <p style={{ fontSize: 12, color: C.text, fontWeight: 700 }}>{section === 'header' ? 'Header values' : 'Message values'}</p>
-                  <p style={{ fontSize: 11, color: C.muted, margin: '2px 0 10px' }}>Fill each {'{{n}}'} in the template.</p>
+                  <p style={{ fontSize: 11, color: C.muted, margin: '2px 0 10px' }}>Your message has blanks like {'{{1}}'}. Choose what goes in each blank. Upload a list to use your own Excel columns.</p>
                   {variables.map((number) => {
                     const mapping = templateParameters[section]?.[String(number)] || { source: 'custom', value: '', section, number };
                     const update = (next) => setTemplateParameters((current) => ({ ...current, [section]: { ...current[section], [String(number)]: { ...mapping, ...next } } }));
@@ -773,15 +960,34 @@ export const CampaignsView = () => {
                     return (
                       <div key={number} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, .6fr) minmax(0, 1.2fr) minmax(0, 1.4fr)', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                         <span style={{ color: C.accent, fontSize: 12, fontWeight: 700 }}>{`{{${number}}}`}{label && <small style={{ display: 'block', color: C.muted, fontSize: 10, fontWeight: 500 }}>{label}</small>}</span>
-                        <select aria-label={`Value source for {{${number}}}`} value={mapping.source} onChange={(e) => update({ source: e.target.value, value: e.target.value === 'custom' ? mapping.value : '' })} style={{ ...inputStyle, padding: '7px 8px', fontSize: 12 }}>
-                          {Object.entries(SOURCE_LABELS).map(([value, text]) => (
-                            <option key={value} value={value} disabled={value === 'excel_parameter' && targetStatus !== AUDIENCE_LIST}>{text}{value === 'excel_parameter' && targetStatus !== AUDIENCE_LIST ? ' (needs a list)' : ''}</option>
-                          ))}
-                        </select>
+                        <ValuePicker
+                          label={`What goes in {{${number}}}`}
+                          value={mapping.source === 'excel_parameter' ? (mapping.column ? `col:${mapping.column}` : 'excel_parameter') : mapping.source}
+                          onChange={(choice) => {
+                            if (choice.startsWith('col:')) update({ source: 'excel_parameter', column: choice.slice(4), value: '' });
+                            else update({ source: choice, column: undefined, value: choice === 'custom' ? mapping.value : '' });
+                          }}
+                          options={[
+                            ...SOURCE_GROUPS.map(([group, sources]) => ({
+                              group,
+                              items: sources.map((value) => ({ value, label: SOURCE_LABELS[value], hint: value === 'custom' ? 'Same text for everyone, e.g. Diwali Offer' : SOURCE_HINTS[value] })),
+                            })),
+                            {
+                              group: 'Columns in your file',
+                              items: [
+                                ...(targetStatus === AUDIENCE_LIST ? fileColumns.map((column) => ({ value: `col:${column}`, label: column, hint: 'Each person gets their own value from this column' })) : []),
+                                ...(mapping.source === 'excel_parameter' && mapping.column && !(targetStatus === AUDIENCE_LIST && fileColumns.includes(mapping.column)) ? [{ value: `col:${mapping.column}`, label: `${mapping.column} (not in this file)` }] : []),
+                                ...((mapping.source === 'excel_parameter' && !mapping.column) || (targetStatus === AUDIENCE_LIST && !fileColumns.length)
+                                  ? [{ value: 'excel_parameter', label: `Column "${section === 'header' ? 'Header' : 'Body'} {{${number}}}"`, hint: 'From the sample file', disabled: targetStatus !== AUDIENCE_LIST }] : []),
+                              ],
+                              note: targetStatus !== AUDIENCE_LIST ? 'Choose "Upload a list" above to use your Excel columns here.' : (!fileColumns.length ? 'Upload your file above; its columns show here.' : ''),
+                            },
+                          ]}
+                        />
                         {mapping.source === 'custom' ? (
                           <input aria-label={`Text for {{${number}}}`} value={mapping.value || ''} onChange={(e) => update({ value: e.target.value })} placeholder="Type the text" style={{ ...inputStyle, padding: '7px 8px', fontSize: 12, borderColor: mapping.value?.trim() ? C.border : '#fca5a5' }} />
                         ) : (
-                          <span style={{ color: C.muted, fontSize: 11 }}>{mapping.source === 'excel_parameter' ? `Column “${section === 'header' ? 'Header' : 'Body'} {{${number}}}”` : 'Filled for each contact'}</span>
+                          <span style={{ color: C.muted, fontSize: 11 }}>{mapping.source === 'excel_parameter' ? `Each person gets the value from the “${mapping.column || `${section === 'header' ? 'Header' : 'Body'} {{${number}}}`}” column` : SOURCE_HINTS[mapping.source] || 'Filled for each contact'}</span>
                         )}
                       </div>
                     );
@@ -826,6 +1032,7 @@ export const CampaignsView = () => {
             {formError && <p role="alert" style={{ marginTop: 14, fontSize: 13, color: TONES.red.fg, background: TONES.red.bg, border: `1px solid ${TONES.red.border}`, padding: '9px 11px', borderRadius: 8 }}>{formError}</p>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
               <button type="button" onClick={() => { resetForm(); setTab('list'); }} style={secondaryButton}>Cancel</button>
+              <button type="button" onClick={openTest} style={secondaryButton}><Send size={14} /> Send a test</button>
               <button type="submit" disabled={submitting || checkingList} style={{ ...primaryButton, opacity: submitting || checkingList ? 0.7 : 1, minWidth: 200 }}>
                 {submitting ? <><RefreshCw size={14} className="cmp-spin" /> Preparing…</> : <>{sendType === 'now' ? <Send size={14} /> : <Clock size={14} />} Review before {sendType === 'now' ? 'sending' : 'scheduling'}</>}
               </button>
@@ -835,6 +1042,29 @@ export const CampaignsView = () => {
       )}
 
       {/* ── Review before sending ── */}
+      {pickerOpen && clientId && (
+        <LeadPicker
+          clientId={clientId}
+          statuses={audience?.statuses || []}
+          labels={audienceLabels(audience)}
+          marketing={!selectedTemplate || isMarketing(selectedTemplate)}
+          initial={pickedLeads}
+          onClose={() => setPickerOpen(false)}
+          onDone={(leads) => { setPickedLeads(leads); setPickerOpen(false); }}
+        />
+      )}
+
+      {testOpen && (
+        <TestSendModal
+          message={{
+            name: name.trim(), client_id: clientId, template_id: templateId, template_parameters: templateParameters,
+            ...(needsHeaderMedia ? { header_media_id: headerMedia?.mediaId } : {}),
+          }}
+          ui={{ Modal, ModalHeader, Field, TONES, inputStyle, primaryButton, secondaryButton }}
+          onClose={() => { setTestOpen(false); loadBrandData(); }}
+        />
+      )}
+
       {previewState && (() => {
         const p = previewState.data;
         const left = p.audience?.left_out || {};
@@ -960,7 +1190,9 @@ export const CampaignsView = () => {
                           <td style={{ padding: '9px 12px', fontSize: 12, color: C.muted }}>{log.phone ? `+${String(log.phone).replace(/^\+/, '')}` : '—'}</td>
                           <td style={{ padding: '9px 12px' }}>
                             <Pill tone={tone} style={{ textTransform: 'capitalize' }}>{log.status}</Pill>
-                            {log.error_message && <div style={{ color: C.muted, fontSize: 11, marginTop: 4 }}>{plainReason(log.error_message)}</div>}
+                            {log.status === 'failed'
+                              ? <FailureNote log={log} timezone={timezone} />
+                              : log.error_message && <div style={{ color: C.muted, fontSize: 11, marginTop: 4 }}>{plainReason(log.error_message)}</div>}
                           </td>
                           <td style={{ padding: '9px 12px', fontSize: 12, color: C.muted, whiteSpace: 'nowrap' }}>{log.sent_at ? formatInZone(log.sent_at, timezone) : '—'}</td>
                         </tr>
@@ -971,8 +1203,28 @@ export const CampaignsView = () => {
               </div>
             )}
           </div>
-          <div style={{ padding: '12px 20px', borderTop: `1px solid ${C.border}`, display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ padding: '12px 20px', borderTop: `1px solid ${C.border}`, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {retryInfo?.waiting > 0 && (
+              <span style={{ fontSize: 12, color: C.muted }}>{formatNumber(retryInfo.waiting)} more: can retry after {formatInZone(retryInfo.retry_at, timezone)}</span>
+            )}
+            {retryInfo?.ready > 0 && retryInfo.needs_header_media && (
+              <>
+                <span style={{ fontSize: 12, color: TONES.amber.fg }}>The header {String(reportModal.header_format).toLowerCase()} is older than 30 days. Choose it again to retry.</span>
+                <input
+                  ref={retryMediaInput}
+                  type="file"
+                  accept={HEADER_ACCEPT[reportModal.header_format]}
+                  onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) handleRetryFailed(file); }}
+                  style={{ display: 'none' }}
+                />
+              </>
+            )}
             <button type="button" onClick={() => setReportModal(null)} style={secondaryButton}>Close</button>
+            {retryInfo?.ready > 0 && (
+              <button type="button" disabled={retrying} onClick={() => (retryInfo.needs_header_media ? retryMediaInput.current?.click() : handleRetryFailed())} style={{ ...primaryButton, opacity: retrying ? 0.7 : 1 }}>
+                <RefreshCw size={14} className={retrying ? 'cmp-spin' : undefined} /> {retrying ? 'Retrying…' : `Retry failed (${formatNumber(retryInfo.ready)})`}
+              </button>
+            )}
           </div>
         </Modal>
       )}
@@ -1090,15 +1342,23 @@ const ListSummary = ({ check }) => {
   );
 };
 
-const TemplatePreview = ({ template, mappings, campaignName, brandName }) => {
+/** The chosen header file as the customer sees it; a grey box until one is chosen. */
+const HeaderPreview = ({ format, media }) => {
+  const box = { display: 'block', width: '100%', maxHeight: 260, borderRadius: 8, marginBottom: 8 };
+  if (media?.url && format === 'IMAGE') return <img src={media.url} alt="Header" style={{ ...box, objectFit: 'cover' }} />;
+  if (media?.url && format === 'VIDEO') return <video src={media.url} controls muted style={box} />;
+  return <div style={{ background: '#e2e8f0', borderRadius: 8, padding: 16, textAlign: 'center', fontSize: 11, color: C.muted, marginBottom: 8, overflowWrap: 'anywhere' }}>{(!media?.error && media?.name) || `${format.toLowerCase()} header`}</div>;
+};
+
+const TemplatePreview = ({ template, mappings, campaignName, brandName, media }) => {
   const context = { campaignName, brandName };
   const headerText = String(template.header_format || 'TEXT').toUpperCase() === 'TEXT' ? template.header : '';
   const buttons = Array.isArray(template.buttons) ? template.buttons.filter((b) => b?.text) : [];
   return (
     <div style={{ background: '#efeae2', borderRadius: 12, padding: 14 }}>
       <div style={{ background: '#fff', borderRadius: '4px 12px 12px 12px', padding: '10px 12px', maxWidth: 360, boxShadow: '0 1px 1px rgba(0,0,0,.08)' }}>
-        {template.header_format && String(template.header_format).toUpperCase() !== 'TEXT' && (
-          <div style={{ background: '#e2e8f0', borderRadius: 8, padding: 16, textAlign: 'center', fontSize: 11, color: C.muted, marginBottom: 8 }}>{String(template.header_format).toLowerCase()} header</div>
+        {['IMAGE', 'VIDEO', 'DOCUMENT'].includes(String(template.header_format || '').toUpperCase()) && (
+          <HeaderPreview format={String(template.header_format).toUpperCase()} media={media} />
         )}
         {headerText && <p style={{ fontSize: 13, fontWeight: 700, color: '#111b21', marginBottom: 4 }}>{renderPreview(headerText, 'header', mappings, context)}</p>}
         <p style={{ fontSize: 13, color: '#111b21', lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{renderPreview(template.body, 'body', mappings, context)}</p>
@@ -1109,6 +1369,17 @@ const TemplatePreview = ({ template, mappings, campaignName, brandName }) => {
           </div>
         )}
       </div>
+    </div>
+  );
+};
+
+/** A failed message in the report: the reason, then what to do (or when). */
+const FailureNote = ({ log, timezone }) => {
+  const { reason, action } = failureAdvice(log);
+  return (
+    <div style={{ color: C.muted, fontSize: 11, marginTop: 4, lineHeight: 1.5 }}>
+      {reason}
+      <div style={{ color: C.text, fontWeight: 600 }}>{log.retry_after ? `Can retry after ${formatInZone(log.retry_after, timezone)}` : action}</div>
     </div>
   );
 };
@@ -1178,7 +1449,7 @@ const ProgressModal = ({ view, timezone, onClose, onReport }) => {
               </p>
             )}
             {done && p.skipped > 0 && <p style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>Skipped contacts had not agreed to marketing messages, had asked you to stop, or had an invalid number.</p>}
-            {done && phase === 'failed' && <p style={{ fontSize: 12, color: TONES.red.fg, marginTop: 8 }}>No message could be sent. Open the report to see why, fix it, and use Retry from the list.</p>}
+            {done && phase === 'failed' && <p style={{ fontSize: 12, color: TONES.red.fg, marginTop: 8 }}>No message could be sent. Open the report to see why, fix it, and retry the failed messages.</p>}
           </>
         )}
         {view.pollError && <p style={{ fontSize: 12, color: TONES.amber.fg, marginTop: 10 }}>{view.pollError}</p>}

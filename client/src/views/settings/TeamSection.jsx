@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-  FiUserPlus, FiUsers, FiMoreVertical, FiEdit2, FiKey, FiLogOut, FiSlash, FiCheckCircle, FiTrash2, FiSend, FiX, FiShield, FiRefreshCw, FiAlertTriangle,
+  FiUserPlus, FiMoreVertical, FiEdit2, FiKey, FiLogOut, FiSlash, FiCheckCircle, FiTrash2, FiSend, FiX, FiShield, FiAlertTriangle,
 } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import { timeAgo } from '../../services/sessionFormat.js';
@@ -12,9 +12,9 @@ import {
   SHARE_HINT, addedNotice, resentNotice, SECTIONS, SECTION_KEYS, defaultSections,
 } from './teamPolicy.js';
 import { FormRow, Callout } from './SettingsKit.jsx';
+import { ErrorCard, PageHeader, Panel, TableSkeleton } from '../../components/layout/PageKit.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogCancel,
@@ -22,7 +22,6 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useApiOnly } from '../developer/ApiOnlyContext.js';
 import { cn } from '@/lib/utils';
@@ -354,14 +353,8 @@ const Row = ({ avatar, title, subtitle, role, status, twoStep, lastSeen, actions
   </li>
 );
 
-const TeamHeader = () => (
-  <div className="mb-6 flex items-center gap-3.5">
-    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-4 ring-sky-100"><FiUsers size={20} /></span>
-    <div className="min-w-0">
-      <h2 className="text-lg font-extrabold tracking-tight">Team</h2>
-      <p className="text-[13px] text-muted-foreground">Add the people who work in this workspace and choose what they can do.</p>
-    </div>
-  </div>
+const TeamHeader = ({ children }) => (
+  <PageHeader title="Team" text="Add the people who work in this workspace and choose what they can do.">{children}</PageHeader>
 );
 
 // The Team page (/team): everyone in the workspace, pending invitations, seats,
@@ -401,19 +394,10 @@ export const TeamSection = ({ tenantInfo, me }) => {
 
   if (!team) {
     return (
-      <div className="max-w-6xl">
+      <>
         <TeamHeader />
-        {error ? (
-          <Card className="items-center gap-3 px-6 py-10 text-center">
-            <FiAlertTriangle className="size-6 text-amber-500" />
-            <div className="font-semibold">The team could not be loaded</div>
-            <p className="text-sm text-muted-foreground">{error}</p>
-            <Button variant="outline" onClick={load}><FiRefreshCw /> Try again</Button>
-          </Card>
-        ) : (
-          <div className="flex flex-col gap-4"><Skeleton className="h-24 rounded-2xl" /><Skeleton className="h-64 rounded-2xl" /></div>
-        )}
-      </div>
+        {error ? <ErrorCard title="The team could not be loaded" error={error} onRetry={load} /> : <Panel><TableSkeleton /></Panel>}
+      </>
     );
   }
 
@@ -505,47 +489,41 @@ export const TeamSection = ({ tenantInfo, me }) => {
   };
 
   return (
-    <div className="max-w-6xl">
-      <TeamHeader />
+    <>
+      <TeamHeader>
+        {canManage && (
+          <Button onClick={() => setAdding(true)} disabled={seats.full} title={seats.full ? 'All seats are in use' : undefined}><FiUserPlus /> Add person</Button>
+        )}
+      </TeamHeader>
       <div className="flex flex-col gap-5">
         {/* Seats */}
-        <Card className="gap-3">
-          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-slate-900">{seats.text}</div>
-              <div className="mt-2 h-2 w-full max-w-sm overflow-hidden rounded-full bg-slate-100">
-                <div className={cn('h-full rounded-full', seats.full ? 'bg-amber-500' : 'bg-blue-600')} style={{ width: `${percent}%` }} />
+        <Panel>
+          <div className="grid items-center gap-x-8 gap-y-4 p-5 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+            <div>
+              <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
+                <span className="font-semibold text-slate-900">{seats.text}</span>
+                {seats.full && <span className="text-xs font-medium text-amber-700">No seats left</span>}
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">Everyone with a login and every pending invitation uses a seat. Disabled people do not.</p>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className={cn('bar-grow h-full rounded-full', seats.full ? 'bg-amber-500' : 'bg-teal-600')} style={{ width: `${percent}%` }} />
+              </div>
             </div>
-            {canManage && (
-              <Button onClick={() => setAdding(true)} disabled={seats.full} title={seats.full ? 'All seats are in use' : undefined}>
-                <FiUserPlus /> Add person
-              </Button>
-            )}
-          </CardContent>
+            <p className="text-[13px] text-muted-foreground">Everyone with a login and every pending invitation uses a seat. Disabled people do not.</p>
+          </div>
           {seats.full && canManage && (
-            <CardContent>
-              <Callout tone="warn" className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <span>All seats are in use. To add someone, buy an extra seat or move to a bigger plan, or disable someone who no longer needs a login.</span>
-                <Button size="sm" variant="outline" className="shrink-0 bg-white" onClick={() => navigate('/billing')}>Go to Billing</Button>
-              </Callout>
-            </CardContent>
+            <div className="flex flex-col gap-3 rounded-b-2xl border-t border-amber-200 bg-amber-50 px-5 py-3.5 text-[13px] text-amber-900 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <span>To add someone, buy an extra seat, move to a bigger plan, or disable someone who no longer needs a login.</span>
+              <Button size="sm" variant="outline" className="shrink-0 border-amber-300 bg-white" onClick={() => navigate('/billing')}>Go to Billing</Button>
+            </div>
           )}
-        </Card>
+        </Panel>
 
         {/* People */}
-        <Card className="gap-0 py-0">
-          <CardHeader className="block px-4 py-4 sm:px-6">
-            <CardTitle>People</CardTitle>
-            <CardDescription className="mt-1">
-              {canManage ? 'Everyone who can sign in to this workspace.' : 'Everyone who can sign in to this workspace. Only Owners and Admins can make changes.'}
-            </CardDescription>
-          </CardHeader>
-          <div className="hidden border-y border-border bg-slate-50 px-6 py-2 text-[11px] font-semibold tracking-wide text-slate-500 uppercase md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_40px] md:gap-4">
+        <Panel title="People" className="overflow-hidden" text={canManage ? 'Everyone who can sign in to this workspace.' : 'Everyone who can sign in to this workspace. Only Owners and Admins can make changes.'}>
+          <div className="mt-4 hidden border-y border-border bg-slate-50 px-6 py-2 text-[11px] font-semibold tracking-wide text-slate-500 uppercase md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_40px] md:gap-4">
             <span>Name</span><span>Role</span><span>Status</span><span>2-step</span><span>Last sign-in</span><span />
           </div>
-          <ul className="divide-y divide-border border-t border-border md:border-t-0">
+          <ul className="mt-4 divide-y divide-border border-t border-border md:mt-0 md:border-t-0">
             {users.map((m) => {
               const status = memberStatus(m);
               return (
@@ -579,13 +557,13 @@ export const TeamSection = ({ tenantInfo, me }) => {
               );
             })}
           </ul>
-        </Card>
+        </Panel>
       </div>
 
       {canManage && adding && <AddMemberDialog open onClose={() => setAdding(false)} myRole={myRole} grantable={grantable} onAdded={load} />}
       {editing && <EditMemberDialog key={editing.id} member={editing} onClose={() => setEditing(null)} myRole={myRole} grantable={grantable} onSaved={load} />}
       {resetting && <ResetPasswordDialog key={resetting.id} member={resetting} onClose={() => setResetting(null)} onDone={load} />}
       <ConfirmAction confirm={confirm} onClose={() => setConfirm(null)} />
-    </div>
+    </>
   );
 };

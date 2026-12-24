@@ -30,7 +30,7 @@ export const CouldNotLoad = ({ children, onRetry }) => (
 /** GST invoices (GET /api/billing/invoices), each opening its printable page. */
 export function InvoicesCard({ invoices, onRetry }) {
   return (
-    <Card className="min-w-0 gap-3">
+    <Card className="min-w-0 gap-3 rounded-2xl shadow-xs">
       <CardHeader className="block">
         <CardTitle>Invoices</CardTitle>
         <CardDescription className="mt-1">GST tax invoices for plan payments. Open one to print or save it as a PDF.</CardDescription>
@@ -91,7 +91,7 @@ export function InvoiceDetails({ details, manage, onSaved, onRetry }) {
   );
 
   return (
-    <Card className="min-w-0 gap-3">
+    <Card className="min-w-0 gap-3 rounded-2xl shadow-xs">
       <CardHeader className="block">
         <CardTitle>Invoice details</CardTitle>
         <CardDescription className="mt-1">The business name and GSTIN printed on your invoices.</CardDescription>
