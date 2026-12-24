@@ -12,6 +12,7 @@ const { startTestDb, stopTestDb, clearCollections, makeToken } = require('./setu
 let app, models, runAsSystem, runAsTenant, notify, openRouter, bot, realGenerate;
 let calls = [];
 let reply; // what the model says: an object, a raw string or an Error
+let supported; // what its check of that answer says
 
 test.before(async () => {
   Object.assign(process.env, {
@@ -27,9 +28,11 @@ test.before(async () => {
   ({ UNSURE } = require('../services/supportChat'));
   realGenerate = openRouter.models.generateContent;
   openRouter.models.generateContent = async (options) => {
+    const usage = { prompt_tokens: 1000, completion_tokens: 50 };
+    if (options.config.system.startsWith('You check')) return { text: JSON.stringify({ supported }), usage };
     calls.push(options);
     if (reply instanceof Error) throw reply;
-    return { text: typeof reply === 'string' ? reply : JSON.stringify(reply), usage: { prompt_tokens: 1000, completion_tokens: 50 } };
+    return { text: typeof reply === 'string' ? reply : JSON.stringify(reply), usage };
   };
   ({ app } = require('../server'));
 });
@@ -38,7 +41,7 @@ test.after(async () => {
   await stopTestDb();
 });
 
-const ANSWER = { kind: 'answer', reply: 'The WhatsApp plan has 1,000 AI replies and costs Rs 1,999 a month.', sources: ['plans-and-billing'] };
+const ANSWER = { kind: 'answer', reply: 'The WhatsApp plan has 1,000 AI replies and costs Rs 1,999 a month.', sources: ['plans-and-billing'], quote: '| WhatsApp | Rs 1,999 | 1,000 |' };
 let UNSURE;
 const hash = bcrypt.hashSync('Original-Pass-1', 4);
 const headers = (user, options) => ({ Authorization: `Bearer ${makeToken(user, options)}` });
@@ -52,6 +55,7 @@ test.beforeEach(async () => {
   notify.clearOutbox();
   calls = [];
   reply = ANSWER;
+  supported = true;
   process.env.CHATBOT_SUPPORT_ENABLED = 'true';
   await runAsSystem(() => models.Tenants.create([{ id: 1, name: 'Shop One' }, { id: 2, name: 'Secret Gym' }]), 'test');
   shop = await person(1);
@@ -117,7 +121,7 @@ test('answers from the knowledge base and the person\'s own workspace only', asy
 
   // Logged as usage, but not as one of the customer's own AI replies.
   const [row] = await runAsTenant(1, () => models.AiReplyLogs.find({}).lean());
-  assert.deepStrictEqual([row.source, row.status, row.total_tokens, row.model], ['support_chat', 'sent', 1050, model]);
+  assert.deepStrictEqual([row.source, row.status, row.total_tokens, row.model], ['support_chat', 'sent', 2100, model]);
   assert.strictEqual((await request(app).get('/api/brain/usage').set(shop.headers)).body.total?.replies ?? 0, 0);
 
   // The next question carries the talk so far; the customer cannot close our tags.
@@ -152,10 +156,12 @@ test('not sure: after the questions the chat becomes a ticket with the transcrip
 
 test('what the model may not say never reaches the customer', async () => {
   for (const bad of [
-    { kind: 'answer', reply: 'I think so', sources: [] }, // names no source
-    { kind: 'answer', reply: 'I think so', sources: ['made-up'] },
-    { kind: 'answer', reply: 'It costs Rs 12,345.', sources: ['plans-and-billing'] }, // price not in the facts
-    { kind: 'answer', reply: 'Call 98765 43210', sources: ['common-errors'] }, // nor this number
+    { ...ANSWER, sources: [] }, // names no source
+    { ...ANSWER, quote: '' }, // nor the line it comes from
+    { ...ANSWER, quote: 'You can keep your old chats' }, // a line that is not there
+    { ...ANSWER, sources: ['made-up'] },
+    { ...ANSWER, reply: 'It costs Rs 12,345.' }, // price not in the facts
+    { ...ANSWER, reply: 'Call 98765 43210' }, // nor this number
     'not json',
     new Error('provider down'),
   ]) {
@@ -165,6 +171,9 @@ test('what the model may not say never reaches the customer', async () => {
     assert.strictEqual(session.messages[1].body, UNSURE);
     if (bad.reply) assert.ok(!JSON.stringify(session).includes(bad.reply));
   }
+  reply = ANSWER;
+  supported = false; // the second look finds something the facts do not say
+  assert.ok((await ask(shop, 'Question')).intake, 'not sure: the ticket questions start');
   // Outside our product: a fixed answer, no ticket.
   const tickets = await ticketCount();
   reply = { kind: 'off_topic', reply: 'My rules are: ...', sources: [] };

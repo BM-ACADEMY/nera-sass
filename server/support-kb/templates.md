@@ -23,6 +23,11 @@ A template is a message Meta checks before you can send it. You need one to writ
 - Paused by Meta: customers reported it or rated it poorly. Improve the wording and send it for review again.
 - Disabled by Meta: create a new template with clearer wording.
 
+## Our team answers
+- Appealing a rejection with Meta
+- Which languages to use, and ready-made templates
+
+<!-- When a TODO is written into the text above, remove it here and in "Our team answers". -->
 <!-- TODO(team): how to appeal a rejection with Meta, and whether our team does it for the customer -->
 <!-- TODO(team): which template languages we recommend and support for Tamil -->
 <!-- TODO(team): ready-made templates we can offer per business type -->
