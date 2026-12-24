@@ -434,6 +434,55 @@ test('D. Campaign builder', async (t) => {
   });
 });
 
+test('D-sel. Select leads picker: search, consent state, saved audience, other brand ignored', async () => {
+  const s = await seedAudience();
+  const other = await seedAudience(2);
+  const all = await request(app).get(`/api/campaigns/audience/leads?client_id=${s.brand.id}`).set(s.headers);
+  assert.strictEqual(all.status, 200, JSON.stringify(all.body));
+  assert.strictEqual(all.body.total, 4);
+  const byName = Object.fromEntries(all.body.leads.map((l) => [l.name, l.consent]));
+  assert.deepStrictEqual(byName, { Asha: 'opted_in', Bala: 'opted_out', Chitra: 'none', Dev: 'invalid_phone' });
+  const found = await request(app).get(`/api/campaigns/audience/leads?client_id=${s.brand.id}&q=asha`).set(s.headers);
+  assert.deepStrictEqual(found.body.leads.map((l) => l.name), ['Asha']);
+  const byPhone = await request(app).get(`/api/campaigns/audience/leads?client_id=${s.brand.id}&q=0000003`).set(s.headers);
+  assert.deepStrictEqual(byPhone.body.leads.map((l) => l.name), ['Chitra']);
+
+  const empty = await request(app).post('/api/campaigns/audience/selected').set(s.headers).send({ client_id: s.brand.id, lead_ids: [other.yes.id + 999] });
+  assert.strictEqual(empty.status, 400);
+  const saved = await request(app).post('/api/campaigns/audience/selected').set(s.headers).send({ client_id: s.brand.id, lead_ids: [s.yes.id, s.stopped.id] });
+  assert.strictEqual(saved.status, 200, JSON.stringify(saved.body));
+  assert.strictEqual(saved.body.count, 2);
+  assert.match(saved.body.batch_id, /^csv_sel_/);
+  const p = (await request(app).post('/api/campaigns/preview').set(s.headers)
+    .send({ name: 'Pick', client_id: s.brand.id, template_id: s.template.id, target_status: saved.body.batch_id, template_parameters: s.params })).body.preview;
+  assert.strictEqual(p.audience.kind, 'selected_leads');
+  assert.strictEqual(p.audience.total, 2);
+  assert.strictEqual(p.audience.will_send, 1);
+  assert.strictEqual(p.audience.left_out.opted_out, 1);
+});
+
+test('D-img. Header image upload keeps the workspace for a large file and returns the Meta media id', async () => {
+  const s = await seedAudience();
+  const realFetch = global.fetch;
+  const seen = [];
+  global.fetch = async (url, options) => {
+    seen.push({ url: String(url), auth: options?.headers?.Authorization });
+    return { ok: true, json: async () => ({ id: '424242' }) };
+  };
+  try {
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.alloc(2 * 1024 * 1024, 7)]);
+    const res = await request(app).post('/api/campaigns/header-media').set(s.headers)
+      .field('client_id', String(s.brand.id)).field('format', 'IMAGE')
+      .attach('file', png, { filename: 'logo.png', contentType: 'image/png' });
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    assert.strictEqual(res.body.media_id, '424242');
+    assert.match(seen[0].url, /\/PN1\/media$/);
+    assert.strictEqual(seen[0].auth, 'Bearer test-dummy-token-1');
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
 test('E. Delivered, read and reply counts', async (t) => {
   await t.test('E1. Receipts only move forward; counts are cumulative; a reply counts once for the latest campaign', async () => {
     const s = await seedAudience();

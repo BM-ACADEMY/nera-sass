@@ -82,6 +82,15 @@ const Notifications = ({ rows }) => (
   </div>
 );
 
+const Details = ({ title, rows }) => (
+  <div className="border-t border-border pt-5">
+    <h3 className="mb-3 text-sm font-semibold">{title}</h3>
+    <dl className="flex flex-col gap-3 text-sm">
+      {rows.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}
+    </dl>
+  </div>
+);
+
 const person = (p) => p && `${p.name} (${p.email})`;
 
 const TicketDetail = ({ ticketId, onBack }) => {
@@ -165,8 +174,11 @@ const TicketDetail = ({ ticketId, onBack }) => {
   const assignees = { none: 'Not assigned', ...Object.fromEntries(staff.map((s) => [String(s.id), s.name])) };
   // Someone who has since left still shows as the assignee.
   if (ticket.assigned_to && !assignees[ticket.assigned_to]) assignees[ticket.assigned_to] = ticket.assigned_name || 'Former team member';
-  const plan = tenant.plan ? `${tenant.plan}${tenant.plan_status === 'ended' ? ' (ended)' : ''}` : 'No plan';
-  const info = [['Workspace', tenant.name], ['Plan', plan], ['Phone', tenant.phone], ['Raised by', person(tenant.raised_by)], ['Owner', person(tenant.owner)]];
+  const plan = tenant?.plan ? `${tenant.plan}${tenant.plan_status === 'ended' ? ' (ended)' : ''}` : 'No plan';
+  const info = tenant && [['Workspace', tenant.name], ['Plan', plan], ['Phone', tenant.phone], ['Raised by', person(tenant.raised_by)], ['Owner', person(tenant.owner)]];
+  // What a visitor typed in the form on getnera.in.
+  const { contact } = ticket;
+  const form = contact && [['Name', contact.name], ['Email', contact.email], ['Phone', contact.phone], ['Business', contact.business], ['Customer', contact.isCustomer ? 'Yes' : 'No']];
   const sendLabel = asNote ? 'Add note' : 'Send reply';
 
   return (
@@ -197,7 +209,8 @@ const TicketDetail = ({ ticketId, onBack }) => {
                 <Button type="button" size="sm" variant={asNote ? 'secondary' : 'ghost'} aria-pressed={asNote} disabled={busy} onClick={() => setInternal(true)}><FiLock /> Internal note</Button>
               </div>
               {closed && <p className="text-sm text-muted-foreground">This ticket is closed. Change its status to reply to the customer.</p>}
-              <Textarea rows={5} value={body} maxLength={10000} disabled={busy} onChange={(e) => setBody(e.target.value)} className="bg-card" aria-label={asNote ? 'Internal note' : 'Reply'} placeholder={asNote ? 'Only your team sees this note' : 'The customer gets this reply in the panel and by email'} />
+              {contact && !asNote && <p className="text-sm break-words text-muted-foreground">Replies go to <b className="font-semibold text-foreground">{contact.email}</b> by email.</p>}
+              <Textarea rows={5} value={body} maxLength={10000} disabled={busy} onChange={(e) => setBody(e.target.value)} className="bg-card" aria-label={asNote ? 'Internal note' : 'Reply'} placeholder={asNote ? 'Only your team sees this note' : contact ? 'The visitor gets this reply by email' : 'The customer gets this reply in the panel and by email'} />
               <div className="flex flex-wrap items-center gap-2">
                 <input ref={fileInput} type="file" multiple hidden accept={FILE_TYPES.join(',')} onChange={addFiles} aria-label="Attach files" />
                 <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => fileInput.current.click()}><FiPaperclip /> Attach files</Button>
@@ -217,12 +230,8 @@ const TicketDetail = ({ ticketId, onBack }) => {
           <Choice label="Status" value={ticket.status} options={STATUSES} disabled={saving} onChange={(status) => update({ status })} />
           <Choice label="Priority" value={ticket.priority} options={PRIORITIES} disabled={saving} onChange={(priority) => update({ priority })} />
           <Choice label="Assigned to" value={ticket.assigned_to ? String(ticket.assigned_to) : 'none'} options={assignees} disabled={saving} onChange={(id) => update({ assigned_to: id === 'none' ? null : Number(id) })} />
-          <div className="border-t border-border pt-5">
-            <h3 className="mb-3 text-sm font-semibold">Customer</h3>
-            <dl className="flex flex-col gap-3 text-sm">
-              {info.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words">{value || '—'}</dd></div>)}
-            </dl>
-          </div>
+          {info && <Details title="Customer" rows={info} />}
+          {form && <Details title={tenant ? 'Website form' : 'Website visitor'} rows={form} />}
           <Notifications rows={notifications} />
         </Card>
       </div>

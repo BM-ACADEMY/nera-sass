@@ -40,12 +40,31 @@ export const TemplatesIcon = () => (
   </Svg>
 );
 
+// Campaigns: a megaphone sending out waves.
+export const CampaignsIcon = () => (
+  <Svg>
+    <path d="M3 10v4a1 1 0 0 0 1 1h3l7 4.5v-15L7 9H4a1 1 0 0 0-1 1z" />
+    <path className="ni-blink" d="M17.5 9.5a4 4 0 0 1 0 5" />
+    <path className="ni-blink ni-d2" d="M20 7a8 8 0 0 1 0 10" />
+  </Svg>
+);
+
 // OpenRouter usage: a gauge with a sweeping needle.
 export const UsageIcon = () => (
   <Svg>
     <path d="M4.2 18.5a9.5 9.5 0 1 1 15.6 0" />
     <path className="ni-needle" d="M12 14l4-4.5" />
     <circle cx="12" cy="14" r="1.2" />
+  </Svg>
+);
+
+// Payments: a card whose details are being filled in.
+export const PaymentsIcon = () => (
+  <Svg>
+    <rect x="2.5" y="5" width="19" height="14" rx="2" />
+    <path d="M2.5 10h19" />
+    <path className="ni-draw" pathLength="1" d="M6.5 15h4" />
+    <path className="ni-blink ni-d2" d="M16.5 15h1" />
   </Svg>
 );
 

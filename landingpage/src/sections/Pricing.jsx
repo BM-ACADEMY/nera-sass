@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { IconCheck } from '../components/Icons'
 
-const titles = { whatsapp: 'AI WhatsApp', complete: 'Nera Complete', desk: 'Nera Desk' }
+const titles = { whatsapp: 'AI WhatsApp', complete: 'Getnera Complete', desk: 'Getnera Desk' }
 const approved = { whatsapp: 1999, complete: 3999, desk: 799 }
 const ease = [0.22, 1, 0.36, 1]
 const API = 'https://api.getnera.in/api/public/plans'
@@ -37,7 +37,7 @@ export default function Pricing({ onPlan }) {
       <div className="wrap">
         <motion.div className="section-head" initial={false} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.5 }} transition={{ duration: 0.8, ease }}>
           <p className="eyebrow"><span className="dot" /> Pricing</p>
-          <h2>Try Nera free for <em>7 days.</em> No card needed.</h2>
+          <h2>Try Getnera free for <em>7 days.</em> No card needed.</h2>
           <p className="pricing-sub">Get Complete features with 50 AI replies for the entire trial. Your trial ends automatically.</p>
         </motion.div>
         <div className="price-grid">
@@ -51,9 +51,10 @@ export default function Pricing({ onPlan }) {
               transition={{ duration: 0.8, delay: i * 0.1, ease }}
             >
               {p.code === 'whatsapp' && <span className="price-badge">{showOffer ? 'Launch offer' : 'Most popular'}</span>}
-              <div className="plan-terms"><h3>{titles[p.code] || p.name}</h3> <strong>Rs {Number(p.price_inr).toLocaleString('en-IN')}</strong> plus GST per {p.billing_cycle === 'yearly' ? 'year' : 'month'}.</div>
+              <h3>{titles[p.code] || p.name}</h3>
               <p className="price-desc">{p.description}</p>
-              {showOffer && p.code === 'whatsapp' && <p className="launch-terms">Launch prices, first 50 customers, 6 months prepaid: WhatsApp Rs 1,499 a month plus GST.</p>}
+              <p className="price-amount"><strong>₹{Number(p.price_inr).toLocaleString('en-IN')}</strong> <span>/ {p.billing_cycle === 'yearly' ? 'year' : 'month'} + GST</span></p>
+              {showOffer && p.code === 'whatsapp' && <p className="launch-terms">Launch prices, first 50 customers, 6 months prepaid: WhatsApp ₹1,499 a month plus GST.</p>}
               {p.code === 'complete' && <p className="plan-discount">Save 5% when you prepay for 3 months or 10% for 6 months.</p>}
               <ul className="price-features">
                 {(p.features || []).filter(f => !/calendar/i.test(f)).map((f) => (

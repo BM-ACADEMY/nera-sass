@@ -718,6 +718,80 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     assert.strictEqual(new Date(sub.current_period_end).getTime(), end, 'the paid period did not move');
   });
 
+  await t.test('AP1. A Messaging API plan is paid with Razorpay: refused while the API is off, 18% GST, 30 days, renewal adds days, invoiced, lapses', async () => {
+    const { owner, agent } = await workspace(51);
+    const usage = () => request(app).get('/api/api-keys/usage').set(bearer(owner));
+
+    const off = await request(app).post('/api/billing/orders').set(bearer(owner)).send({ purpose: 'api_plan', plan_code: 'growth' });
+    assert.strictEqual(off.status, 409);
+    assert.strictEqual(off.body.code, 'MESSAGING_API_NOT_ENABLED');
+    assert.strictEqual(gatewayCalls.length, 0);
+
+    await sys(() => Tenants.updateOne({ id: 51 }, { $set: { messaging_api: { enabled: true, approved_phone_number_ids: ['111111111111111'], api_plan: null } } }));
+    assert.strictEqual((await request(app).post('/api/billing/orders').set(bearer(owner)).send({ purpose: 'api_plan', plan_code: 'huge' })).status, 400);
+    assert.strictEqual((await request(app).post('/api/billing/orders').set(bearer(agent)).send({ purpose: 'api_plan', plan_code: 'growth' })).status, 403);
+    const before = await usage();
+    assert.strictEqual(before.body.payments.can_pay, true);
+    assert.strictEqual(before.body.plan, null);
+
+    const pay = async (code) => {
+      const created = await request(app).post('/api/billing/orders').set(bearer(owner)).send({ purpose: 'api_plan', plan_code: code });
+      assert.strictEqual(created.status, 201, JSON.stringify(created.body));
+      const orderId = created.body.checkout.order_id;
+      const paymentId = `pay_api_${code}_${Math.random().toString(36).slice(2, 8)}`;
+      const verified = await request(app).post('/api/billing/orders/verify').set(bearer(owner))
+        .send({ razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: checkoutSignature(orderId, paymentId) });
+      assert.strictEqual(verified.status, 200, JSON.stringify(verified.body));
+      return { created: created.body, verified: verified.body, orderId, paymentId };
+    };
+
+    const first = await pay('growth');
+    assert.strictEqual(first.created.order.amount_paise, 94282); // 799 + 18% GST
+    assert.strictEqual(first.created.order.gst_paise, 14382);
+    assert.strictEqual(first.verified.api_plan.api_plan, 'growth');
+    assert.match(first.verified.message, /API plan is active until/);
+    const until1 = new Date(first.verified.api_plan.api_plan_until).getTime();
+    assert.ok(Math.abs(until1 - (Date.now() + 30 * 86400000)) < 60000);
+    const after = await usage();
+    assert.strictEqual(after.body.plan.code, 'growth');
+    assert.ok(after.body.plan_until);
+
+    // The webhook for the same payment changes nothing more.
+    assert.strictEqual((await signedWebhook(webhookBody(first.orderId, first.paymentId, 94282))).status, 200);
+    const again = await pay('growth');
+    assert.strictEqual(new Date(again.verified.api_plan.api_plan_until).getTime(), until1 + 30 * 86400000);
+
+    const invoices = await request(app).get('/api/billing/invoices').set(bearer(owner));
+    assert.strictEqual(invoices.body.invoices.length, 2); // before the upgrade below
+    const inv = await runAsTenant(51, () => models.Invoices.findOne({}).lean());
+    assert.match(inv.lines[0].description, /Growth API plan: Getnera Messaging API \(30 days\)/);
+
+    // Upgrade while Growth runs (about 60 days left): pays the Scale-Growth difference for that time, end date kept.
+    const untilBefore = new Date((await usage()).body.plan_until).getTime();
+    const up = await pay('scale');
+    const expected = Math.round((199900 - 79900) * ((untilBefore - Date.now()) / (30 * 86400000)));
+    assert.ok(Math.abs(up.created.order.base_paise - expected) < 50, `${up.created.order.base_paise} vs ${expected}`);
+    assert.strictEqual(up.created.order.upgrade, true);
+    assert.strictEqual(new Date(up.verified.api_plan.api_plan_until).getTime(), untilBefore);
+    assert.strictEqual((await usage()).body.plan.code, 'scale');
+    // Downgrade waits for the end of the paid plan.
+    const down = await request(app).post('/api/billing/orders').set(bearer(owner)).send({ purpose: 'api_plan', plan_code: 'starter' });
+    assert.strictEqual(down.status, 409);
+    assert.strictEqual(down.body.code, 'DOWNGRADE_AT_RENEWAL');
+    const upInvoice = await runAsTenant(51, () => models.Invoices.findOne({ billing_order_id: up.created.order.id }).lean());
+    assert.match(upInvoice.lines[0].description, /^Upgrade to Scale API plan: Getnera Messaging API \(pro rata/);
+
+    // Pure quote: 15 days left on Growth -> Scale costs half the difference; staff plans (no end) pay full price.
+    const quote = billing.orders.apiPlanQuote({ settings: { api_plan: 'growth', api_plan_until: new Date(Date.now() + 15 * 86400000) }, next: { code: 'scale', price_inr: 1999 } });
+    assert.ok(Math.abs(quote.base_paise - 60000) < 5);
+    const staff = billing.orders.apiPlanQuote({ settings: { api_plan: 'growth', api_plan_until: null }, next: { code: 'starter', price_inr: 299 } });
+    assert.deepStrictEqual([staff.downgrade, staff.upgrade, staff.base_paise], [false, false, 29900]);
+
+    // A paid plan lapses at its end date.
+    await sys(() => Tenants.updateOne({ id: 51 }, { $set: { 'messaging_api.api_plan_until': new Date(Date.now() - 1000) } }));
+    assert.strictEqual((await usage()).body.plan, null);
+  });
+
   await t.test('R1. A refund or dispute on a plan payment is recorded for staff and changes nothing; staff make good with extra days', async () => {
     const ws = await workspace(1);
     const paid = await subscribe(ws.owner, 'desk');

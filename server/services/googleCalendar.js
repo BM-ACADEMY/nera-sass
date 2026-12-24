@@ -101,7 +101,11 @@ const getAuthorizationUrl = ({ userId } = {}) => {
   return createOAuthClient().generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent',
-    include_granted_scopes: true,
+    // Ask only for the calendar scopes. include_granted_scopes would add
+    // scopes this Google account gave the same client before (YouTube,
+    // Drive), which are not verified, and Google then shows the
+    // "hasn't verified this app" screen.
+    include_granted_scopes: false,
     scope: SCOPES,
     state,
   });

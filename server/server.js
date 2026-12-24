@@ -537,7 +537,7 @@ const sendQueue = require('./services/whatsappSendQueue');
 const campaignAudience = require('./services/campaignAudience');
 const numberHealth = require('./services/numberHealth');
 const {
-  getTemplateVariableNumbers, validateCampaignTemplate, resolveCampaignParameter, validateCampaignParameterMappings,
+  getTemplateVariableNumbers, validateCampaignTemplate, resolveCampaignParameter, validateCampaignParameterMappings, MEDIA_HEADER_FORMATS,
 } = require('./services/campaignTemplates');
 const rateLimiter = sendQueue.rateLimiter;
 
@@ -628,6 +628,8 @@ app.use('/api/public/plans', require('./routes/publicPlans'));
 // Public waitlist form on getnera.in (no login, opt-in required, rate-limited).
 app.use('/api/public/waitlist', require('./routes/publicWaitlist'));
 app.use('/api/public/otp-demo', require('./routes/publicOtpDemo'));
+// Public support form on getnera.in/customer-support: opens a ticket, replies go by email.
+app.use('/api/public/support', require('./routes/publicSupport'));
 // Settings > API keys (owner login): create, list, revoke Getnera API keys.
 app.use('/api/api-keys', require('./routes/apiKeys'));
 // Getnera API for customers' own systems: an API key, not a login, with a
@@ -1097,6 +1099,7 @@ async function executeCampaign(campaign_id) {
       ...campaignRow,
       template_body: campaignTemplate.body, template_header: campaignTemplate.header, template_name: campaignTemplate.name,
       template_language: campaignTemplate.language, brand_name: campaignClient?.name ?? null,
+      header_format: String(campaignTemplate.header_format || '').toUpperCase(),
       wa_access_token: campaignClient?.wa_access_token ?? null, phone_number_id: campaignClient?.phone_number_id ?? null,
       whatsapp_status: campaignClient?.whatsapp_status ?? null,
     };
@@ -1117,6 +1120,12 @@ async function executeCampaign(campaign_id) {
     if (parameterError) {
       await Campaigns.updateOne({ id: campaign_id }, { $set: { status: 'failed' } });
       console.error(`Campaign ${campaign_id}: ${parameterError}`);
+      return;
+    }
+
+    if (MEDIA_HEADER_FORMATS.includes(campaign.header_format) && !campaign.header_media_id) {
+      await Campaigns.updateOne({ id: campaign_id }, { $set: { status: 'failed' } });
+      console.error(`Campaign ${campaign_id}: the template needs a header ${campaign.header_format.toLowerCase()} and none was uploaded`);
       return;
     }
 
@@ -1198,6 +1207,8 @@ async function executeCampaign(campaign_id) {
       template_language: campaign.template_language,
       template_body: campaign.template_body,
       template_header: campaign.template_header,
+      header_format: campaign.header_format,
+      header_media_id: campaign.header_media_id,
       template_parameters: campaign.template_parameters,
       campaign_name: campaign.name,
       brand_name: campaign.brand_name,
@@ -1660,6 +1671,8 @@ function startBackgroundJobs() {
   }
   // Start campaign message queue processor
   startCampaignQueueProcessor();
+  // Campaigns from the platform's own number (admin panel Campaigns)
+  require('./services/platformCampaigns').startWorker({ ready: dbConnected, runAsSystem });
 
   // Reset any stuck publishing jobs on startup to prevent limbo states
   if (moduleEnabled('contentos')) models.PublishQueue.updateMany(

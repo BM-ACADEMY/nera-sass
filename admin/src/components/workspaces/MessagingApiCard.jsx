@@ -4,13 +4,14 @@ import { FiSend } from 'react-icons/fi';
 import axiosClient from '../../api/axiosClient';
 import ConfirmDialog from '../ConfirmDialog';
 import { FormField } from '../FormField';
+import ApiPlanDialog from './ApiPlanDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { fullDateTime } from '../../utils/time';
+import { fullDateTime, shortDate } from '../../utils/time';
 
 const apiError = (err, fallback) => err.response?.data?.error || fallback;
 // Radix Select items cannot use '' as a value.
@@ -36,6 +37,7 @@ const MessagingApiCard = ({ tenantId, workspaceType }) => {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [planDialog, setPlanDialog] = useState(null); // 'grant' | 'extend' | null
 
   const load = useCallback(async () => {
     try {
@@ -71,6 +73,12 @@ const MessagingApiCard = ({ tenantId, workspaceType }) => {
   const savedPlan = settings?.api_plan || '';
   const savedNumbers = (settings?.approved_phone_number_ids || []).join(', ');
   const dirty = Boolean(settings) && (plan !== savedPlan || parseNumbers(numbers).join(',') !== parseNumbers(savedNumbers).join(','));
+  // When the plan ends, and whether the customer paid for it.
+  const until = settings?.api_plan_until || null;
+  let planEnd = savedPlan ? 'No end date (staff plan)' : '';
+  if (until && savedPlan) planEnd = `${data.api_plan_source === 'paid' ? 'Paid' : 'Granted'} until ${shortDate(until)}`;
+  else if (until) planEnd = `Ended ${shortDate(until)}`;
+  const unsaved = dirty ? 'Save or cancel your changes first' : undefined;
   const reset = () => { setPlan(savedPlan); setNumbers(savedNumbers); setError(''); };
 
   const save = async (enabled) => {
@@ -113,7 +121,9 @@ const MessagingApiCard = ({ tenantId, workspaceType }) => {
           </CardTitle>
           <CardDescription className="mt-1 text-xs">OTP and notification sending through the API. Only approved numbers can send. Every change is audited.</CardDescription>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" disabled={!settings || saving || dirty || !until} title={unsaved || (until ? undefined : 'There is no API plan with an end date')} onClick={() => setPlanDialog('extend')}>Extend</Button>
+          <Button size="sm" variant="outline" disabled={!settings?.enabled || saving || dirty || plans.length === 0} title={unsaved || (settings?.enabled ? undefined : 'Switch the Messaging API on first')} onClick={() => setPlanDialog('grant')}>Grant API plan</Button>
           <Button size="sm" variant={settings?.enabled ? 'outline' : 'default'} disabled={!settings || saving} onClick={toggle}>
             {saving && <Spinner />} {settings?.enabled ? 'Switch off' : 'Switch on'}
           </Button>
@@ -131,13 +141,16 @@ const MessagingApiCard = ({ tenantId, workspaceType }) => {
           <>
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Stat label={`Used in ${usage.month}`}>{`${fmt(usage.used.total)} (${fmt(usage.used.otp)} OTP, ${fmt(usage.used.notification)} notifications)`}</Stat>
-              <Stat label="API plan left">{usage.plan ? `${fmt(usage.messages_left)} of ${fmt(usage.plan.messages_month)}` : null}</Stat>
+              <Stat label="API plan left">
+                {usage.plan ? `${fmt(usage.messages_left)} of ${fmt(usage.plan.messages_month)}` : <span className="text-muted-foreground">None</span>}
+                {planEnd && <div className="mt-0.5 text-xs font-normal text-muted-foreground">{planEnd}</div>}
+              </Stat>
               <Stat label="Included OTPs left">{`${fmt(usage.included_otps_left)} of ${fmt(usage.included_otps)}`}</Stat>
               <Stat label="Last changed">{settings.changed_at ? `${fullDateTime(settings.changed_at)}${settings.changed_by_name ? ` by ${settings.changed_by_name}` : settings.changed_by != null ? ` by user #${settings.changed_by}` : ''}` : 'Never'}</Stat>
             </dl>
             <div className="flex flex-col gap-4">
               <div className="grid items-start gap-4 md:grid-cols-[minmax(240px,320px)_1fr]">
-                <FormField label="API plan" htmlFor="mapi-plan" hint="Monthly messages for this workspace, + GST.">
+                <FormField label="API plan" htmlFor="mapi-plan" hint="Choosing a plan here gives it free with no end date. To let the customer pay, leave No plan.">
                   <Select value={plan || NO_PLAN} disabled={saving} onValueChange={(v) => setPlan(v === NO_PLAN ? '' : v)}>
                     <SelectTrigger id="mapi-plan" className="h-10 w-full bg-background"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -185,6 +198,17 @@ const MessagingApiCard = ({ tenantId, workspaceType }) => {
           </>
         )}
       </CardContent>
+      {planDialog && (
+        <ApiPlanDialog
+          kind={planDialog}
+          tenantId={tenantId}
+          plans={plans}
+          currentPlan={savedPlan}
+          until={until}
+          onClose={() => setPlanDialog(null)}
+          onDone={() => { setPlanDialog(null); load(); }}
+        />
+      )}
       <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />
     </Card>
   );

@@ -250,7 +250,7 @@ export default function IntegrationFlow() {
           </div>
 
           <div className="flow2-cta">
-            <a className="btn btn-green" href="https://app.getnera.in/login">Get started →</a>
+            <a className="btn btn-green" href="#contact">Get started →</a>
             <a className="flow2-link" href="#features">See all features</a>
           </div>
         </div>

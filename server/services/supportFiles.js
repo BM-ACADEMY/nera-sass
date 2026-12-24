@@ -15,7 +15,7 @@ const mediaStore = require('./mediaStore');
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_FILES = 5;
-const LOCAL_REF = /^local:\/\/(t_[1-9]\d*)\/([0-9a-f]{32})$/;
+const LOCAL_REF = /^local:\/\/(t_[1-9]\d*|platform)\/([0-9a-f]{32})$/;
 
 const filesRoot = () => path.resolve(process.env.SUPPORT_FILES_DIR || path.join(__dirname, '..', 'data', 'support-files'));
 
@@ -61,8 +61,9 @@ async function removeFiles(attachments) {
   }
 }
 
+// A website ticket without a workspace (tenantId null) keeps its files in the platform scope.
 async function saveFiles(files, tenantId) {
-  const scope = mediaStore.scopeForTenant(tenantId);
+  const scope = tenantId == null ? mediaStore.PLATFORM_SCOPE : mediaStore.scopeForTenant(tenantId);
   const saved = [];
   try {
     for (const file of files || []) {
@@ -88,16 +89,16 @@ async function saveFiles(files, tenantId) {
   return saved;
 }
 
+async function readFile(attachment) {
+  const local = LOCAL_REF.exec(attachment.ref);
+  if (!local) return mediaStore.read(attachment.ref);
+  return fs.promises.readFile(path.join(filesRoot(), local[1], local[2]))
+    .catch(() => { throw Object.assign(new Error('This file is no longer available.'), { status: 404 }); });
+}
+
 // Answers a download. `attachment` comes from a message the caller may read.
 async function sendFile(res, attachment) {
-  const local = LOCAL_REF.exec(attachment.ref);
-  let data;
-  if (local) {
-    data = await fs.promises.readFile(path.join(filesRoot(), local[1], local[2]))
-      .catch(() => { throw Object.assign(new Error('This file is no longer available.'), { status: 404 }); });
-  } else {
-    data = await mediaStore.read(attachment.ref);
-  }
+  const data = await readFile(attachment);
   res.set({
     'Content-Type': attachment.mime,
     'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
@@ -110,4 +111,4 @@ async function sendFile(res, attachment) {
 // Files kept on this server's disk for one workspace (tenant data deletion).
 const removeLocalFolder = (tenantId) => fs.promises.rm(path.join(filesRoot(), mediaStore.scopeForTenant(tenantId)), { recursive: true, force: true });
 
-module.exports = { MAX_BYTES, MAX_FILES, acceptFiles, saveFiles, removeFiles, sendFile, removeLocalFolder };
+module.exports = { MAX_BYTES, MAX_FILES, typeOf, acceptFiles, saveFiles, removeFiles, readFile, sendFile, removeLocalFolder };

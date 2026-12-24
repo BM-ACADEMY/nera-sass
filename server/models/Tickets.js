@@ -8,11 +8,14 @@ module.exports = defineModel('tickets', {
   ticket_no: { type: String },
   created_by: { type: Number }, // users.id
   subject: { type: String },
-  type: { type: String }, // billing | technical | whatsapp | account | other
+  type: { type: String }, // billing | technical | whatsapp | account | sales | other
   description: { type: String },
   status: { type: String, default: 'open' }, // open | in_progress | resolved | closed
   priority: { type: String, default: 'normal' }, // low | normal | high
-  channel: { type: String, default: 'mail' }, // mail | chatbot
+  channel: { type: String, default: 'mail' }, // mail | chatbot | website
+  // Website form only (routes/publicSupport.js): { name, email, phone, business, isCustomer }.
+  // Every reply goes to this email. Typed by a visitor, so never proof of who they are.
+  contact: { type: Mixed, default: undefined },
   assigned_to: { type: Number, default: null }, // platform staff users.id
   starred: { type: Boolean, default: false },
   last_activity_at: { type: Date, default: Date.now }, // messages and status changes, never internal notes

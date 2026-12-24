@@ -954,7 +954,16 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
   .flow2-card { padding: 20px 16px; border-radius: 22px; }
   .fv2-box { width: 92px; padding: 10px 6px; }
 }
-@media (max-width: 380px) { .nav-links a:not(.nav-cta) { display: none; } }
+@media (max-width: 350px) { .nav-links a:not(.nav-cta):not(.nav-dash) { display: none; } }
+/* signed in on app.getnera.in: name and dashboard link; small screens drop the sign-up button for them */
+.nav-me { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.nav-hi { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 700; }
+@media (max-width: 720px) {
+  .nav-links.is-signed-in .nav-cta { display: none; }
+  .nav-links .nav-dash, .nav-links .nav-dash:hover { background: var(--ink); color: #fff; }
+  .nav-hi { max-width: 5.5em; font-size: 0.88rem; }
+}
+@media (max-width: 350px) { .nav-hi { display: none; } }
 .ap-chat { min-height: 0; } .ap-msgs { min-height: 0; }
 @media (max-width: 480px) { .fv2-box { width: 84px; } .fv2-wire { min-width: 28px; } .fv2-row { gap: 8px; } }
 
@@ -1859,6 +1868,28 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 .otp-sent { background: var(--accent-soft); color: var(--ink); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; }
 .otp-note { color: var(--muted); font-size: 0.85rem; margin: 14px 0 0; }
 
+/* ---------- support form (/customer-support) ---------- */
+.cs-card { max-width: 680px; }
+.cs-card .wl-form > label, .cs-choice { margin-bottom: 18px; }
+.cs-card .wl-form select, .cs-card .wl-form textarea { width: 100%; font: inherit; font-weight: 400; font-size: 1.05rem; color: var(--ink); background: var(--paper); border: 1px solid #c9d4cd; border-radius: 12px; padding: 12px 14px; }
+.cs-card .wl-form input:not([type=checkbox]):not([type=radio]) { width: 100%; min-width: 0; }
+.cs-card .wl-form input.wl-hp { width: 1px; }
+.cs-card .wl-form input[type=file] { font-size: 0.92rem; }
+.cs-card .wl-form textarea { resize: vertical; min-height: 130px; }
+.cs-card .wl-form textarea::placeholder { color: #66766e; }
+.cs-card .wl-form select:focus, .cs-card .wl-form textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cs-card .wl-form [aria-invalid=true]:not([type=checkbox]):not([type=radio]) { border-color: #b42318; }
+.cs-card .wl-form > .wl-err { display: block; margin: 0 0 12px; }
+.cs-card .wl-grid { align-items: start; }
+.cs-choice { border: 0; padding: 0; margin-inline: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 0.92rem; }
+.cs-choice legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.cs-card .cs-choice label:not(.wl-check) { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
+.cs-choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.cs-choice .wl-err { flex-basis: 100%; }
+.cs-req { color: #b42318; }
+.cs-done { outline: none; overflow-wrap: anywhere; }
+.cs-done p { color: var(--ink-2); margin: 0 0 24px; }
+
 /* #520 public Messaging API docs (/developers) */
 .dv { max-width: 1180px; margin: 0 auto; padding: 140px 20px 80px; }
 .dv-hero { max-width: 760px; margin-bottom: 40px; }
@@ -2144,3 +2175,88 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
 }
 @media (max-width: 900px) { .dk-pin { padding: 0; } }
 @media (max-width: 700px) { .flow2-stack { padding-bottom: 44px; } .flow2-cta { margin-top: 8px; } }
+
+/* ---------- help button (landing page) ---------- */
+.help { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 60; }
+.help-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 999px; cursor: pointer;
+  font: 700 0.98rem var(--sans); color: #fff; background: var(--accent); border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 14px 34px -12px rgba(8, 19, 14, 0.6); transition: background 0.25s var(--ease);
+}
+.help-btn:hover { background: #18704a; }
+.help-btn:focus-visible, .help-panel a:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.help-x { width: 20px; font-size: 1.5rem; line-height: 1; text-align: center; }
+.help-panel {
+  position: absolute; right: 0; bottom: 60px; width: min(330px, calc(100vw - 32px)); max-height: calc(100svh - 110px); overflow-y: auto;
+  padding: 18px 10px 10px; border-radius: var(--radius); background: var(--paper); border: 1px solid var(--line);
+  box-shadow: 0 30px 70px -24px rgba(8, 19, 14, 0.5);
+}
+.help-title { margin: 0 10px 8px; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+.help-panel ul { list-style: none; margin: 0; padding: 0; }
+.help-panel a { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; color: var(--ink); text-decoration: none; }
+.help-panel a:hover { background: var(--soft); }
+.help-panel a > svg { flex: none; color: var(--muted); }
+.help-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.help-text { flex: 1; min-width: 0; line-height: 1.35; }
+.help-text strong, .help-text small { display: block; }
+.help-text small { font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .help { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); } }
+
+/* ---------- landing page polish ---------- */
+/* Menu for screens where the section links do not fit in the bar. */
+.nav-inner { position: relative; }
+.nav-toggle { display: none; }
+.nav-menu { display: none; }
+@media (max-width: 1100px) {
+  .has-menu .nav-links .nav-minor { display: none; }
+  .nav-toggle {
+    display: grid; place-content: center; gap: 6px; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(13, 27, 20, 0.06); color: var(--ink); cursor: pointer;
+  }
+  .nav-toggle i { width: 18px; height: 2px; border-radius: 2px; background: currentColor; transition: transform 0.25s var(--ease); }
+  .nav-toggle[aria-expanded=true] i:first-child { transform: translateY(4px) rotate(45deg); }
+  .nav-toggle[aria-expanded=true] i:last-child { transform: translateY(-4px) rotate(-45deg); }
+  .nav-menu {
+    position: absolute; top: calc(100% + 8px); left: 0; right: 0; display: grid; padding: 10px; border-radius: var(--radius);
+    background: var(--paper); border: 1px solid var(--line); box-shadow: 0 30px 60px -28px rgba(8, 19, 14, 0.45);
+  }
+  .nav-menu a { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 14px; color: var(--ink); font-weight: 700; text-decoration: none; }
+  .nav-menu a:hover { background: var(--soft); }
+}
+.nav-toggle:focus-visible, .nav-menu a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* On phones Login moves into the menu, so the bar keeps its space. */
+@media (max-width: 640px) { .has-menu .nav-links .nav-login { display: none; } }
+
+/* Plan cards: name, what it is for, then one clear price. */
+.price-card .price-amount { margin: 6px 0 4px; }
+.price-card .price-amount strong { font-size: clamp(2.5rem, 4.2vw, 3rem); font-weight: 800; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* The first waitlist field needs the same gap as the rows below it. */
+.wl-form > label + .wl-grid { margin-top: 18px; }
+
+/* Even spacing from pricing down to the footer. */
+.pricing { padding-bottom: 80px; }
+#otp-pricing .otpp { margin-bottom: 0; }
+.faq { padding: 100px 0 50px; }
+.contact { padding: 50px 0 100px; }
+.footer-links { gap: 0; }
+.footer-links a { padding: 5px 0; }
+@media (max-width: 760px) {
+  .pricing { padding-bottom: 56px; }
+  .faq { padding: 72px 0 36px; }
+  .contact { padding: 36px 0 72px; }
+  .footer { padding-top: 48px; }
+  .footer-links a { padding: 10px 0; }
+  .footer-word { margin-top: 36px; }
+}
+/* Keep the three prices on one line when one description wraps. */
+@media (min-width: 961px) { .price-desc { min-height: 3.2em; } }
+@media (max-width: 360px) {
+  .has-menu .nav-inner { gap: 6px; padding-left: 10px; }
+  .has-menu .brand { font-size: 1.05rem; gap: 6px; }
+  .has-menu .brand img { height: 24px; }
+  .has-menu .nav-links .nav-cta, .has-menu .nav-links .nav-dash { padding: 9px 11px; font-size: 0.82rem; }
+  .fv-tpl-head { flex-wrap: wrap; }
+}
+@media (max-width: 480px) { .has-menu .nav-hi { display: none; } }
+@media (min-width: 1101px) and (max-width: 1340px) { .has-menu .nav-hi { display: none; } }

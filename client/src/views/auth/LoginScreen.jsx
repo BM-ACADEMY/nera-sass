@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { message } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
-import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info, X, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ChevronRight, ArrowLeft, KeyRound, Copy, Download, Info, X, CheckCircle2, CircleHelp } from 'lucide-react';
 import gnLogoMark from '../../assets/gn-logo-mark.png';
 import LoginSideArt from '../../components/auth/LoginSideArt.jsx';
 import LoginNetworkBg from '../../components/auth/LoginNetworkBg.jsx';
@@ -13,6 +13,9 @@ import { AuthenticatorArt, EmailCodeArt, ShieldArt } from '../../components/auth
 import { MethodTile } from '../../components/auth/MfaBrandIcons.jsx';
 import { useSecondsUntil } from '../../hooks/useSecondsUntil.js';
 import { codeDeadline, formatClock, sendsLeftText, sendsUsedUp } from '../../utils/otpTimer.js';
+
+// The support form is a page of the landing site.
+const LANDING_URL = import.meta.env.VITE_LANDING_URL || (import.meta.env.DEV ? 'http://localhost:5173' : 'https://getnera.in');
 
 const YEAR = new Date().getFullYear();
 const cn = (...parts) => parts.filter(Boolean).join(' ');
@@ -445,12 +448,15 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
       <LoginNetworkBg />
       <LoginSideArt />
 
-      {/* Top-left Getnera brand mark */}
-      <header className="relative z-10 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16 lg:pt-[clamp(8px,calc(12svh-66px),28px)]">
+      {/* Top-left Getnera brand mark, top-right help */}
+      <header className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 sm:px-10 sm:pt-7 lg:px-16 lg:pt-[clamp(8px,calc(12svh-66px),28px)]">
         <div className="inline-flex items-center gap-2.5">
           <img src={gnLogoMark} alt="" className="h-7 w-auto sm:h-8" />
           <span className="text-xl font-extrabold tracking-tight text-[#0d1b14]">Getnera</span>
         </div>
+        <a href={`${LANDING_URL}/customer-support`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-[#0d1b14]/15 bg-white px-3 text-[13px] font-semibold text-[#0d1b14] no-underline shadow-sm transition-colors hover:border-[#15803d] hover:text-[#15803d]">
+          <CircleHelp size={16} aria-hidden="true" /> Need help?
+        </a>
       </header>
 
       {/* Left-aligned login column */}

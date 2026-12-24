@@ -9,17 +9,28 @@
  * is approved and outside customers are let in on purpose.
  *
  * Stored on the tenant as `messaging_api`:
- *   { enabled, approved_phone_number_ids: [...], api_plan, changed_at, changed_by }
+ *   { enabled, approved_phone_number_ids: [...], api_plan, api_plan_until,
+ *     api_plan_granted_at, changed_at, changed_by }
  * api_plan is starter | growth | scale (messagingApiRules.API_PLANS) or null.
  */
 const MAX_NUMBERS = 20;
 const API_PLAN_CODES = ['starter', 'growth', 'scale'];
 const cleanPlan = (value) => (API_PLAN_CODES.includes(value) ? value : null);
 
-function settingsOf(tenant) {
+// api_plan_until: set when the plan was paid online (Razorpay, 30 days a
+// payment) or granted by staff for a number of days (api_plan_granted_at says
+// when). A plan staff picked in the settings has none and does not lapse.
+function settingsOf(tenant, now = new Date()) {
   const raw = tenant && tenant.messaging_api;
   const ids = raw && Array.isArray(raw.approved_phone_number_ids) ? raw.approved_phone_number_ids.map(String) : [];
-  return { enabled: Boolean(raw && raw.enabled === true), approved_phone_number_ids: ids, api_plan: cleanPlan(raw && raw.api_plan) };
+  const until = raw && raw.api_plan_until ? new Date(raw.api_plan_until) : null;
+  const lapsed = Boolean(until && !Number.isNaN(until.getTime()) && until <= now);
+  return {
+    enabled: Boolean(raw && raw.enabled === true),
+    approved_phone_number_ids: ids,
+    api_plan: lapsed ? null : cleanPlan(raw && raw.api_plan),
+    api_plan_until: until && !Number.isNaN(until.getTime()) ? until : null,
+  };
 }
 
 const isEnabled = (tenant) => settingsOf(tenant).enabled;
@@ -59,4 +70,4 @@ function requireMessagingApi(req, res, next) {
   return res.status(403).json({ error: 'The Messaging API is not enabled for this workspace.', code: 'MESSAGING_API_NOT_ENABLED' });
 }
 
-module.exports = { MAX_NUMBERS, settingsOf, isEnabled, senderApproved, assertSenderApproved, sanitizeSettings, requireMessagingApi };
+module.exports = { API_PLAN_CODES, MAX_NUMBERS, settingsOf, isEnabled, senderApproved, assertSenderApproved, sanitizeSettings, requireMessagingApi };

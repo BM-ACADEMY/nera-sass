@@ -3,7 +3,6 @@ import toast from 'react-hot-toast';
 import {
   FiPackage, FiZap, FiUsers, FiSmartphone, FiFileText, FiExternalLink, FiPlus, FiRefreshCw, FiAlertTriangle, FiCheck, FiInfo,
 } from 'react-icons/fi';
-import { C } from '../../constants/theme.js';
 import { api } from '../../services/api.js';
 import { Page, PageHeader } from '../../components/layout/PageKit.jsx';
 import {
@@ -18,43 +17,9 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import { payOrder } from './razorpayCheckout.js';
 
-const CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
 const when = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-
-// Loads Razorpay Checkout once. Only the public key id ever reaches the browser.
-function loadCheckout() {
-  if (window.Razorpay) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src="${CHECKOUT_SRC}"]`);
-    if (existing) { existing.addEventListener('load', resolve); existing.addEventListener('error', reject); return; }
-    const script = document.createElement('script');
-    script.src = CHECKOUT_SRC;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error('Could not open the payment window. Check your connection and try again.'));
-    document.body.appendChild(script);
-  });
-}
-
-// Opens Checkout for an order the server created; resolves with Razorpay's result.
-function pay({ checkout, me }) {
-  return new Promise((resolve, reject) => {
-    const razorpay = new window.Razorpay({
-      key: checkout.key_id,
-      amount: checkout.amount,
-      currency: checkout.currency,
-      name: 'Getnera',
-      description: checkout.name,
-      order_id: checkout.order_id,
-      prefill: { name: me?.name || '', email: me?.email || '' },
-      theme: { color: C.accent },
-      handler: resolve,
-      modal: { ondismiss: () => reject(new Error('Payment cancelled')) },
-    });
-    razorpay.on('payment.failed', (event) => reject(new Error(event?.error?.description || 'The payment did not go through. No money was taken.')));
-    razorpay.open();
-  });
-}
 
 const BAR_COLORS = { error: 'bg-red-500', warn: 'bg-amber-500', ok: 'bg-green-600' };
 const Bar = ({ percent, tone }) => (
@@ -142,14 +107,7 @@ export default function BillingPage() {
     if (!open) return;
     setBusy(label);
     try {
-      await loadCheckout();
-      const { checkout: info } = await api.createBillingOrder(order);
-      const result = await pay({ checkout: info, me });
-      const verified = await api.verifyBillingPayment({
-        razorpay_order_id: result.razorpay_order_id,
-        razorpay_payment_id: result.razorpay_payment_id,
-        razorpay_signature: result.razorpay_signature,
-      });
+      const verified = await payOrder(order, me);
       toast.success(verified.message || 'Payment confirmed', { duration: 7000 });
       load();
       if (verified.wallet_credit_pending) setTimeout(load, 8000);
