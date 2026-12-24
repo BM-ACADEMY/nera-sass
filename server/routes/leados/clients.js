@@ -3,11 +3,15 @@
  * Shared helpers live in server.js and arrive through `ctx`. Customer responses
  * are always sanitised; changes need tenant.settings / whatsapp.manage.
  */
-const { assertPhoneNumberAvailable } = require('../../services/whatsappIdentity');
+const { assertPhoneNumberAvailable, assertNotPlatformNumber, PlatformNumberError } = require('../../services/whatsappIdentity');
 const { sanitizeClient } = require('../../services/clientSecrets');
 const { requirePermission, can } = require('../../services/permissions');
 const audit = require('../../services/audit');
 const { normalizeWebsite } = require('../../utils/website');
+const embeddedSignup = require('../../services/embeddedSignup');
+const { runAsSystem } = require('../../services/tenantContext');
+const { withLock } = require('../../db/mongo');
+const { decrypt } = require('../../utils/crypto');
 
 // 409 for a number already connected to another brand or workspace.
 const sendPhoneInUse = (res, error) => res.status(409).json({ error: error.message, code: error.code });
@@ -47,22 +51,94 @@ const {
 // ══════════════════════════════════════════════════════════
 // CLIENTS
 // ══════════════════════════════════════════════════════════
-// Embedded Signup is paused until the secure, customer-owned flow (Task 1B)
-// exists. The legacy completion verified the customer's account with the
-// platform's own Meta token, which must not be used; the config therefore
-// reports signup as unavailable so the app never starts it, and the
-// completion route refuses without calling Meta or changing anything.
-const SECURE_SIGNUP_PENDING = {
-  error: 'WhatsApp connection is temporarily unavailable while secure account connection is being set up.',
-  code: 'SECURE_SIGNUP_PENDING',
-};
-
+// Embedded Signup: the customer connects their own WhatsApp Business account
+// with their own token (services/embeddedSignup.js). Off until NERA_ES_APP_ID,
+// NERA_ES_APP_SECRET and NERA_ES_CONFIG_ID are set; the platform's Meta token
+// is never used here.
 app.get('/api/meta/embedded-signup/config', auth, (req, res) => {
-  res.json({ enabled: false, reason: SECURE_SIGNUP_PENDING.code, message: SECURE_SIGNUP_PENDING.error });
+  const cfg = embeddedSignup.signupConfig();
+  if (!cfg.enabled) return res.json({ enabled: false, reason: cfg.reason, message: 'WhatsApp connection is temporarily unavailable while secure account connection is being set up.' });
+  return res.json(cfg);
 });
 
-app.post('/api/clients/:id/meta-embedded-signup/complete', auth, requirePermission('whatsapp.manage'), (req, res) => {
-  res.status(503).json(SECURE_SIGNUP_PENDING);
+// One signup at a time per brand and per number, across all workspaces: the
+// "is it free" check and the write happen under the same lock. The time limit
+// is longer than all Meta calls of one signup together.
+const SIGNUP_LOCK = { ttlMs: 180000, waitMs: 2000 };
+const withSignupLock = (key, fn) => {
+  let started = false;
+  return withLock(`wa-signup:${key}`, () => { started = true; return fn(); }, SIGNUP_LOCK).catch((error) => {
+    if (started) throw error;
+    throw new embeddedSignup.SignupError('This WhatsApp connection is already in progress. Please wait a minute and try again.', 'CONNECT_IN_PROGRESS', 409);
+  });
+};
+
+app.post('/api/clients/:id/meta-embedded-signup/complete', auth, requirePermission('whatsapp.manage'), async (req, res) => {
+  // Off (env not set): refuse before reading or changing anything.
+  if (!embeddedSignup.signupConfig().enabled) {
+    return res.status(503).json({ error: 'WhatsApp connection is temporarily unavailable while secure account connection is being set up.', code: 'SECURE_SIGNUP_PENDING' });
+  }
+  const clientId = Number(req.params.id);
+  const connect = async () => {
+    // The caller's own workspace only (tenant-scoped model).
+    const existing = await Clients.findOne({ id: clientId }, {
+      _id: 0, id: 1, phone_number_id: 1, wa_connection_source: 1, whatsapp_status: 1, wa_two_step_pin_enc: 1,
+    }).lean();
+    if (!existing) throw new embeddedSignup.SignupError('Brand profile not found', 'NOT_FOUND', 404);
+    // A signup that did not finish can be run again; a working number, or one
+    // connected another way, cannot be replaced here.
+    if (existing.phone_number_id && !embeddedSignup.canRetry(existing)) {
+      throw new embeddedSignup.SignupError('A WhatsApp number is already connected to this workspace. Contact support to change it.', 'ALREADY_CONNECTED', 409);
+    }
+    const result = await embeddedSignup.connectCustomerWaba({
+      input: req.body || {},
+      http: axios,
+      assertAvailable: async (phoneId, { wabaId, displayPhoneNumber }) => {
+        await assertNotPlatformNumber({ phoneNumberId: phoneId, wabaId, displayPhoneNumber });
+        await assertPhoneNumberAvailable(phoneId, { exceptClientId: existing.id });
+      },
+      savedPin: (phoneId) => (existing.phone_number_id === phoneId && existing.wa_two_step_pin_enc ? decrypt(existing.wa_two_step_pin_enc) : null),
+    });
+    await Clients.updateOne({ id: existing.id }, { $set: result.update });
+    return result;
+  };
+  try {
+    const { phoneId } = embeddedSignup.validateInput(req.body || {});
+    const result = await withSignupLock(`brand:${clientId}`, () => withSignupLock(`number:${phoneId}`, connect));
+    const { update } = result;
+    const verified = update.whatsapp_status === 'verified';
+    // Show the number as assigned to this workspace in the admin Meta
+    // inventory (platform rows, so outside the tenant scope). The row exists
+    // only after an inventory sync; the inventory list also falls back to the
+    // brand's phone_number_id when it does not. A number from an earlier,
+    // unfinished attempt is released.
+    try {
+      await runAsSystem(async () => {
+        await MetaWhatsappPhoneNumbers.updateMany({ client_id: clientId, phone_number_id: { $ne: phoneId } }, { $set: { client_id: null } });
+        await MetaWhatsappPhoneNumbers.updateOne({ phone_number_id: phoneId }, { $set: { client_id: clientId } });
+      }, 'embedded-signup');
+    } catch (err) {
+      console.error('[embedded-signup] inventory link failed', err && err.message);
+    }
+    await audit.record(audit.EVENTS.WHATSAPP_CONNECTED, {
+      tenantId: req.identity.tenantId, req, targetType: 'client', targetId: clientId,
+      summary: verified ? 'Connected WhatsApp with Embedded Signup' : 'WhatsApp Embedded Signup saved, not finished yet',
+      meta: { phone_number_id: phoneId, waba_id: update.wa_business_id, status: update.whatsapp_status, steps: result.log },
+    });
+    return res.json({
+      connected: verified,
+      status: update.whatsapp_status,
+      display_phone_number: result.phone.display_phone_number,
+      verified_name: result.phone.verified_name,
+      webhook_subscribed: update.whatsapp_webhook_subscribed,
+      error: update.whatsapp_verification_error,
+    });
+  } catch (error) {
+    if (error && error.code === 'PHONE_NUMBER_IN_USE') return sendPhoneInUse(res, error);
+    if (error instanceof PlatformNumberError || error instanceof embeddedSignup.SignupError) return res.status(error.status).json({ error: error.message, code: error.code });
+    console.error('[embedded-signup]', error && error.message);
+    return res.status(500).json({ error: 'Could not connect WhatsApp. Please try again.' });
+  }
 });
 
 // The WhatsApp profile photo is admin-only (admin panel: POST /api/admin/tenants/:id/whatsapp-profile/photo).
@@ -249,7 +325,8 @@ app.post('/api/clients/:id/whatsapp-setup', auth, requirePermission('whatsapp.ma
     const client = await Clients.findOne({ id: req.params.id }, NO_ID).lean();
     if (!client) return res.status(404).json({ error: 'Client not found' });
     const verified = await verifyClientWhatsApp(client);
-    res.json({ success: true, message: 'WhatsApp verified and enabled successfully', client: sanitizeClient(verified) });
+    const done = verified.whatsapp_status === 'verified';
+    res.json({ success: done, message: done ? 'WhatsApp verified and enabled successfully' : verified.whatsapp_verification_error, client: sanitizeClient(verified) });
   } catch (err) {
     const message = err.response?.data?.error?.message || err.message || 'WhatsApp verification failed';
     console.error('[WhatsApp Verification]', err.response?.data || err);
