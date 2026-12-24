@@ -31,7 +31,7 @@ export default function TicketPage() {
   useEffect(() => { load(); }, [load]);
   useSupportUpdates((change) => { if (change?.ticket_id === data?.ticket.id) load(); });
 
-  const back = <Link to="/support" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-teal-800 hover:underline"><FiArrowLeft /> All tickets</Link>;
+  const back = <Link to="/support" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[color:var(--brand-text,var(--color-teal-800))] hover:underline"><FiArrowLeft /> All tickets</Link>;
   if (error && !data) return <Page>{back}<ErrorCard title="This ticket could not be opened" error={error} onRetry={load} /></Page>;
   if (!data) {
     return (

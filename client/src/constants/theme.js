@@ -20,6 +20,17 @@ export const C = {
 // The same palette with the teal accent of the sidebar (components/layout/panel.css).
 export const PANEL = { ...C, accent: "#086561", accentDim: "#f0fdfa" };
 
+// Brand actions (main buttons, active tabs, links) in inline styles: they follow
+// the panel's theme (src/theme) and keep the page's own accent without one. CSS
+// only; charts and status colours stay on C.
+const brandOf = (accent) => ({
+  fill: `var(--brand-600, ${accent})`,
+  onFill: "var(--primary-foreground)",
+  text: `var(--brand-text, ${accent})`,
+});
+export const BRAND = brandOf(C.accent);
+export const PANEL_BRAND = brandOf(PANEL.accent);
+
 export const STYLE = [
   "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');",
   "*, *::before, *::after { box-sizing: border-box; }",

@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { LuCheck as Check, LuSearch as Search, LuX as X } from 'react-icons/lu';
 import campaignsApi from './campaignsApi';
 
-const C = { text: '#0f172a', muted: '#64748b', border: '#e2e8f0', accent: '#0f766e', accentDim: '#ccfbf1', surface: '#fff', soft: '#f8fafc', red: '#b91c1c' };
+// Selected and clickable things follow the panel's theme (src/theme); teal without one.
+const C = { text: '#0f172a', muted: '#64748b', border: '#e2e8f0', accent: 'var(--brand-text, #0f766e)', accentDim: 'var(--brand-50, #ccfbf1)', surface: '#fff', soft: '#f8fafc', red: '#b91c1c' };
 
 const CONSENT = {
   opted_in: { text: 'Agreed to offers', color: '#15803d' },
@@ -135,7 +136,7 @@ export function ContactPicker({ labels = [], marketing, initial = [], onDone, on
 
         <div style={{ padding: '14px 20px', borderTop: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
           <span style={{ fontSize: 12, color: C.muted }}>{marketing ? 'Marketing: only people who agreed to offers can be picked.' : ''}</span>
-          <button type="button" disabled={!picked.size} onClick={() => onDone([...picked.values()])} style={{ background: picked.size ? C.accent : '#cbd5e1', border: 'none', color: '#fff', padding: '10px 18px', borderRadius: 8, fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: picked.size ? 'pointer' : 'not-allowed' }}>
+          <button type="button" disabled={!picked.size} onClick={() => onDone([...picked.values()])} style={{ background: picked.size ? 'var(--brand-600, #0f766e)' : '#cbd5e1', border: 'none', color: 'var(--primary-foreground)', padding: '10px 18px', borderRadius: 8, fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: picked.size ? 'pointer' : 'not-allowed' }}>
             <Check size={14} /> Done ({picked.size})
           </button>
         </div>

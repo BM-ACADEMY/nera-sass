@@ -7,6 +7,7 @@
  *   paymentsList   payments of every workspace, for staff (read only)
  *   aiAllowance    may one more AI reply go out, and what does it cost
  *   alerts         owner notices (20 percent left, AI paused)
+ *   renewals       plans about to end or ended, for the reminder in the panel
  */
 const plans = require('./plans');
 const subscriptions = require('./subscriptions');
@@ -17,6 +18,7 @@ const paymentsList = require('./paymentsList');
 const aiAllowance = require('./aiAllowance');
 const alerts = require('./alerts');
 const razorpay = require('./razorpay');
+const renewals = require('./renewals');
 const { limits, seatLimit, numberLimit } = require('./limits');
 
-module.exports = { plans, subscriptions, wallet, orders, invoices, paymentsList, aiAllowance, alerts, razorpay, limits, seatLimit, numberLimit };
+module.exports = { plans, subscriptions, wallet, orders, invoices, paymentsList, aiAllowance, alerts, razorpay, renewals, limits, seatLimit, numberLimit };

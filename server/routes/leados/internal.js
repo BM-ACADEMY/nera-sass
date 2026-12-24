@@ -124,13 +124,13 @@ async function sendToLead(req, leadIdRaw, content, build, { kind = 'service', me
   const isTemplate = messageType === 'template';
   const saved = await Messages.create({
     conversation_id: conversation.id, direction: 'outbound', content: shown.text, msg_type: isTemplate ? 'template' : 'text',
-    ...(isTemplate ? { template_name: templateName, template_language: templateLanguage } : {}),
+    ...(isTemplate ? { template_name: templateName, template_language: templateLanguage, template_snapshot: shown.snapshot } : {}),
     wa_msg_id: waMessageId, is_ai: true, status: 'sent', sent_at: new Date(),
   });
   io.emit('ai_typing', { lead_id: String(lead.id), typing: false });
   io.emit('outgoing_message', { lead_id: String(lead.id), message: {
     id: saved.id, direction: 'outbound', content: shown.text, type: saved.msg_type, wa_msg_id: waMessageId, status: 'sent', is_ai: true, timestamp: saved.sent_at,
-    ...(isTemplate ? { template_name: templateName, template_buttons: shown.buttons || [] } : {}),
+    ...(isTemplate ? { template_name: templateName, template_buttons: shown.buttons || [], template_snapshot: shown.snapshot } : {}),
   } });
   return { success: true, wa_message_id: waMessageId, message_id: saved.id };
 }

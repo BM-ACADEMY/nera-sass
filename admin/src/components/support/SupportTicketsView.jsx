@@ -163,7 +163,7 @@ const SupportTicketsView = ({ onOpen }) => {
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10">
-                  <input type="checkbox" className="size-4 cursor-pointer accent-teal-700" aria-label="Select all unresolved tickets on this page" checked={allSelected} disabled={!selectable.length || busy} onChange={() => setSelected(allSelected ? [] : selectable)} />
+                  <input type="checkbox" className="size-4 cursor-pointer accent-[color:var(--brand-600,var(--color-teal-700))]" aria-label="Select all unresolved tickets on this page" checked={allSelected} disabled={!selectable.length || busy} onChange={() => setSelected(allSelected ? [] : selectable)} />
                 </TableHead>
                 {COLUMNS.map(([key, label]) => {
                   const active = query.sort === key;
@@ -180,7 +180,7 @@ const SupportTicketsView = ({ onOpen }) => {
               {tickets.map((t) => (
                 <TableRow key={t.id} className="cursor-pointer" onClick={() => onOpen(t.id)}>
                   <TableCell onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" className="size-4 cursor-pointer accent-teal-700 disabled:cursor-default" aria-label={`Select ${t.ticket_no}`} checked={selected.includes(t.id)} disabled={busy || !selectable.includes(t.id)}
+                    <input type="checkbox" className="size-4 cursor-pointer accent-[color:var(--brand-600,var(--color-teal-700))] disabled:cursor-default" aria-label={`Select ${t.ticket_no}`} checked={selected.includes(t.id)} disabled={busy || !selectable.includes(t.id)}
                       onChange={() => setSelected(selected.includes(t.id) ? selected.filter((id) => id !== t.id) : [...selected, t.id])} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap">

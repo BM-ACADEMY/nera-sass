@@ -36,6 +36,16 @@ Plans are monthly. Prices are in rupees and GST (18%) is added on top.
 ## Refunds
 - Unless stated otherwise, fees already paid are not refundable. For a question about your own payment, our team has to look at it.
 
+## Our team answers
+- Cancelling a plan and what happens to the days that are left
+- Refunds for a payment
+- Changing to a bigger or smaller plan in the middle of a month
+- Yearly plans, discounts and offers
+- How to get the free trial
+- Prices of the Messaging API
+- Correcting an invoice
+
+<!-- When a TODO is written into the text above, remove it here and in "Our team answers". -->
 <!-- TODO(team): how a customer cancels a plan, and what happens to the rest of the paid month -->
 <!-- TODO(team): when a refund is given, and how long it takes -->
 <!-- TODO(team): what happens when a customer moves to a bigger or smaller plan in the middle of a month (price, dates) -->

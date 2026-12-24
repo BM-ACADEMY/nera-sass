@@ -12,6 +12,13 @@
     <meta property="og:title" content="Getnera | AI WhatsApp CRM for Businesses" />
     <meta property="og:type" content="website" />
     <meta property="og:description" content="Getnera is an AI-powered WhatsApp CRM that helps businesses capture leads, reply faster and follow up automatically." />
+    <script>
+      // The last known theme, before the first paint (src/theme/runtime.js keeps it).
+      try {
+        const { vars } = JSON.parse(localStorage.getItem('getnera_theme'));
+        for (const name in vars) if (name.startsWith('--')) document.documentElement.style.setProperty(name, vars[name]);
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, BookOpen, ChevronRight, FileText, Info, KeyRound,
@@ -7,6 +7,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useBillingChanged } from '../../hooks/useBillingChanged.js';
 import { api } from '../../services/api.js';
 import { MessageSplit } from './DeveloperKit.jsx';
 import { hasSection } from '../settings/teamPolicy.js';
@@ -16,7 +17,7 @@ import {
 
 const num = n => Number(n || 0).toLocaleString('en-IN');
 const panel = 'min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-xs';
-const linkStyle = 'inline-flex items-center gap-1 text-[13px] font-semibold text-teal-800 hover:underline';
+const linkStyle = 'inline-flex items-center gap-1 text-[13px] font-semibold text-[color:var(--brand-text,var(--color-teal-800))] hover:underline';
 const progressColor = { ok: 'bg-teal-300', warn: 'bg-amber-300', error: 'bg-rose-300' };
 
 function MessageBreakdown({ summary }) {
@@ -127,13 +128,13 @@ function QuickLinks({ workspace }) {
       <h3 className="px-5 pt-5 pb-2 font-semibold sm:px-6">Quick links</h3>
       <div className="divide-y divide-border px-5 sm:px-6">
         {links.filter(link => !link.hidden).map(({ to, icon: Icon, title, text }) => (
-          <Link key={to} to={to} className="group flex items-center gap-3 py-4 hover:text-teal-800">
-            <Icon size={20} className="shrink-0 text-slate-500 transition-colors group-hover:text-teal-800" />
+          <Link key={to} to={to} className="group flex items-center gap-3 py-4 hover:text-[color:var(--brand-text,var(--color-teal-800))]">
+            <Icon size={20} className="shrink-0 text-slate-500 transition-colors group-hover:text-[color:var(--brand-text,var(--color-teal-800))]" />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">{title}</span>
               <span className="block text-xs leading-5 text-muted-foreground">{text}</span>
             </span>
-            <ChevronRight size={16} className="shrink-0 text-slate-400 group-hover:text-teal-800 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+            <ChevronRight size={16} className="shrink-0 text-slate-400 group-hover:text-[color:var(--brand-text,var(--color-teal-800))] motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
           </Link>
         ))}
       </div>
@@ -155,11 +156,13 @@ export default function ApiOnlyDashboard({ workspace }) {
   const [summary, setSummary] = useState(null);
   const [log, setLog] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(() => setAttempt(n => n + 1), []);
   const refresh = () => {
     setSummary(null);
     setLog(null);
-    setAttempt(n => n + 1);
+    reload();
   };
+  useBillingChanged(reload);
 
   useEffect(() => {
     if (!canManage) return;
@@ -189,7 +192,7 @@ export default function ApiOnlyDashboard({ workspace }) {
             <Button variant="outline" className="bg-white" onClick={refresh} disabled={loading}>
               <RefreshCw size={15} className={loading ? 'motion-safe:animate-spin' : ''} /> Refresh
             </Button>
-            <Button asChild className="bg-[#086561] hover:bg-[#064b4d]">
+            <Button asChild className="bg-[color:var(--brand-600,#086561)] hover:bg-[color:var(--brand-hover,#064b4d)]">
               <Link to="/developer/api-keys"><KeyRound size={16} /> API Keys</Link>
             </Button>
           </div>

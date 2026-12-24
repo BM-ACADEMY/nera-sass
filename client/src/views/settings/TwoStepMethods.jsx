@@ -53,7 +53,7 @@ const Badge = ({ tone, children }) => {
 const Switch = ({ on, disabled, onClick, label }) => (
   <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick}
     className={cn('relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50',
-      on ? 'bg-emerald-600' : 'bg-slate-300')}>
+      on ? 'bg-[color:var(--brand-600,var(--color-emerald-600))]' : 'bg-slate-300')}>
     <span className={cn('inline-block size-5 rounded-full bg-white shadow transition-transform', on ? 'translate-x-6' : 'translate-x-1')} />
   </button>
 );

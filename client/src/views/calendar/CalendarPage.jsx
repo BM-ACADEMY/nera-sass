@@ -286,7 +286,7 @@ const CalendarPage = () => {
                     <TableCell className="whitespace-nowrap">{when(lead.call_booked_at, tz)}</TableCell>
                     <TableCell>
                       <div className="flex gap-3">
-                        {lead.google_meet_link && <a href={lead.google_meet_link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline"><FiVideo /> Join</a>}
+                        {lead.google_meet_link && <a href={lead.google_meet_link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline"><FiVideo /> Join</a>}
                         {lead.calendar_event_url && <a href={lead.calendar_event_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline"><FiExternalLink /> Event</a>}
                       </div>
                     </TableCell>

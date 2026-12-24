@@ -7,6 +7,7 @@ const { PlatformWaContacts, PlatformWaMessages, MetaWhatsappPhoneNumbers, Client
 const { escapeRegex } = require('../db/mongo');
 const inbox = require('../services/platformInbox');
 const mediaStore = require('../services/mediaStore');
+const { addMissingParts } = require('../services/templateText');
 const multer = require('multer');
 
 const fileUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024, files: 1 } });
@@ -55,6 +56,7 @@ const presentMessage = (m, quote = null) => ({
   type: m.type,
   text: hiddenText(m) ? '' : m.text || '',
   template_name: m.template_name || null,
+  template_snapshot: m.template_snapshot || null,
   // Signed media-server link when a copy exists; otherwise the panel loads
   // the file through /inbox/messages/:id/media.
   media_url: m.media_ref && mediaStore.enabled() ? mediaStore.signedUrl(m.media_ref) : null,
@@ -79,6 +81,7 @@ const presentMessage = (m, quote = null) => ({
   } : null,
   status: m.status,
   error: m.error || null,
+  error_code: m.error_code ?? null,
   sent_by_name: m.sent_by_name || null,
   created_at: m.created_at,
 });
@@ -87,6 +90,9 @@ const staffOf = (req) => ({ id: req.user.id, name: req.user.name || req.user.ema
 
 // Messages with the messages they quote.
 async function presentMessages(rows) {
+  if (rows.some((m) => m.type === 'template' && !m.template_snapshot)) {
+    await addMissingParts(rows, { wabaId: await inbox.platformWabaId() }).catch(() => {});
+  }
   const ids = [...new Set(rows.map((m) => m.reply_to_wa_id).filter(Boolean))];
   const quotes = ids.length
     ? new Map((await PlatformWaMessages.find({ wa_message_id: { $in: ids } }, { _id: 0 }).lean()).map((q) => [q.wa_message_id, q]))

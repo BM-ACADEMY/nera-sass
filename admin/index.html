@@ -6,6 +6,13 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Admin Dashboard</title>
+    <script>
+      // The last known theme, before the first paint (src/theme/runtime.js keeps it).
+      try {
+        const { vars } = JSON.parse(localStorage.getItem('getnera_theme'));
+        for (const name in vars) if (name.startsWith('--')) document.documentElement.style.setProperty(name, vars[name]);
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

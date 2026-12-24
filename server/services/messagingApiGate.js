@@ -20,16 +20,21 @@ const cleanPlan = (value) => (API_PLAN_CODES.includes(value) ? value : null);
 // api_plan_until: set when the plan was paid online (Razorpay, 30 days a
 // payment) or granted by staff for a number of days (api_plan_granted_at says
 // when). A plan staff picked in the settings has none and does not lapse.
+// A lapsed plan is never active again by itself: api_plan is null, and
+// last_api_plan / last_api_plan_until only say what ended and when, so the
+// panel can tell "expired" from "never bought".
 function settingsOf(tenant, now = new Date()) {
   const raw = tenant && tenant.messaging_api;
   const ids = raw && Array.isArray(raw.approved_phone_number_ids) ? raw.approved_phone_number_ids.map(String) : [];
   const until = raw && raw.api_plan_until ? new Date(raw.api_plan_until) : null;
   const lapsed = Boolean(until && !Number.isNaN(until.getTime()) && until <= now);
+  const lastPlan = lapsed ? cleanPlan(raw.api_plan) : null;
   return {
     enabled: Boolean(raw && raw.enabled === true),
     approved_phone_number_ids: ids,
     api_plan: lapsed ? null : cleanPlan(raw && raw.api_plan),
     api_plan_until: until && !Number.isNaN(until.getTime()) ? until : null,
+    ...(lastPlan ? { last_api_plan: lastPlan, last_api_plan_until: until } : {}),
   };
 }
 

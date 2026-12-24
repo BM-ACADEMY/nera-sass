@@ -589,7 +589,7 @@ app.use(cors({
   origin: corsOrigin,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-internal-key', 'x-data-mode'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-internal-key', 'x-data-mode', 'x-appearance-unlock'],
   // Browsers may reuse a preflight answer for 10 minutes instead of sending an
   // OPTIONS before every API call from app.getnera.in.
   maxAge: 600,
@@ -637,6 +637,8 @@ app.use('/api/public/plans', require('./routes/publicPlans'));
 // Public waitlist form on getnera.in (no login, opt-in required, rate-limited).
 app.use('/api/public/waitlist', require('./routes/publicWaitlist'));
 app.use('/api/public/otp-demo', require('./routes/publicOtpDemo'));
+// Theme of the Customer and Admin panels, loaded by both apps at startup.
+app.use('/api/public/appearance', require('./routes/publicAppearance'));
 // Public support form on getnera.in/customer-support: opens a ticket, replies go by email.
 app.use('/api/public/support', require('./routes/publicSupport'));
 // Settings > API keys (owner login): create, list, revoke Getnera API keys.
@@ -1075,8 +1077,8 @@ async function leadInboxMessages(conversationIds, { sort = { sent_at: 1 }, skip 
   return rows.map((m) => {
     const reply = m.reply_to_wa_id ? replies.get(m.reply_to_wa_id) : null;
     return {
-      id: m.id, direction: m.direction, content: m.content, type: m.msg_type, template_name: m.template_name || null, template_buttons: m.template_buttons || undefined, media_url: mediaStore.presentUrl(m.media_url), wa_msg_id: m.wa_msg_id,
-      status: m.status, is_ai: m.is_ai, timestamp: m.sent_at, read_at: m.read_at, is_deleted: m.is_deleted, is_forwarded: m.is_forwarded,
+      id: m.id, direction: m.direction, content: m.content, type: m.msg_type, template_name: m.template_name || null, template_buttons: m.template_buttons || undefined, template_snapshot: m.template_snapshot || undefined, media_url: mediaStore.presentUrl(m.media_url), wa_msg_id: m.wa_msg_id,
+      status: m.status, error: m.error || undefined, error_code: m.error_code ?? undefined, is_ai: m.is_ai, timestamp: m.sent_at, read_at: m.read_at, is_deleted: m.is_deleted, is_forwarded: m.is_forwarded,
       pinned_until: m.pinned_until, is_starred: m.is_starred, reactions: m.reactions,
       reply_to: reply ? { direction: reply.direction, media_url: mediaStore.presentUrl(reply.media_url), content: reply.content, msg_type: reply.msg_type } : null,
     };
@@ -1107,6 +1109,8 @@ async function executeCampaign(campaign_id) {
     const campaign = {
       ...campaignRow,
       template_body: campaignTemplate.body, template_header: campaignTemplate.header, template_name: campaignTemplate.name,
+      template_header_format: campaignTemplate.header_format, template_footer: campaignTemplate.footer,
+      template_buttons: Array.isArray(campaignTemplate.buttons) ? campaignTemplate.buttons : [],
       template_language: campaignTemplate.language, brand_name: campaignClient?.name ?? null,
       header_format: String(campaignTemplate.header_format || '').toUpperCase(),
       wa_access_token: campaignClient?.wa_access_token ?? null, phone_number_id: campaignClient?.phone_number_id ?? null,
@@ -1216,6 +1220,9 @@ async function executeCampaign(campaign_id) {
       template_language: campaign.template_language,
       template_body: campaign.template_body,
       template_header: campaign.template_header,
+      template_header_format: campaign.template_header_format,
+      template_footer: campaign.template_footer,
+      template_buttons: campaign.template_buttons,
       header_format: campaign.header_format,
       header_media_id: campaign.header_media_id,
       template_parameters: campaign.template_parameters,

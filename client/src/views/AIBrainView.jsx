@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Brain } from 'lucide-react';
-import { C } from '../constants/theme.js';
+import { BRAND, C } from '../constants/theme.js';
 import { api } from '../services/api.js';
 
 const DEFAULT_BOT_BEHAVIOR = `ABM Groups — Master Bot Behaviour Spec
@@ -533,7 +533,7 @@ Use only the current BM TechX product/pricing memory. No service facts are store
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, background: C.card, border: '1px solid ' + C.border, borderRadius: 9, overflow: 'hidden', marginBottom: 18 }}>
             {['prompt', 'settings', 'guide'].map((t) => (
-              <button key={t} onClick={() => setTab(t)} style={{ padding: '7px 15px', fontSize: 11, fontWeight: 600, border: 'none', background: tab === t ? C.accent : 'transparent', color: tab === t ? '#fff' : C.muted, textTransform: 'capitalize' }}>
+              <button key={t} onClick={() => setTab(t)} style={{ padding: '7px 15px', fontSize: 11, fontWeight: 600, border: 'none', background: tab === t ? BRAND.fill : 'transparent', color: tab === t ? BRAND.onFill : C.muted, textTransform: 'capitalize' }}>
                 {t === 'prompt' ? 'System Prompt' : t === 'settings' ? '⚙ Settings' : '📖 How to Use'}
               </button>
             ))}
@@ -639,7 +639,7 @@ Use only the current BM TechX product/pricing memory. No service facts are store
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 9, marginTop: 18, paddingTop: 18, borderTop: '1px solid ' + C.border }}>
             <button type="button" onClick={() => setDocs({ ...docs })} style={{ background: 'transparent', border: '1px solid ' + C.border, borderRadius: 7, color: C.muted, padding: '7px 14px', fontSize: 12, cursor: 'pointer' }}>Reset</button>
-            <button type="button" onClick={handleSave} disabled={saving} style={{ background: C.accent, border: 'none', borderRadius: 7, color: '#fff', padding: '7px 18px', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
+            <button type="button" onClick={handleSave} disabled={saving} style={{ background: BRAND.fill, border: 'none', borderRadius: 7, color: BRAND.onFill, padding: '7px 18px', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
               {saving ? 'Activating...' : 'Save and Activate'}
             </button>
           </div>

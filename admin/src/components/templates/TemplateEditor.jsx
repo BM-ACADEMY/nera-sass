@@ -85,9 +85,9 @@ const Steps = ({ step }) => (
       const current = n === step;
       return (
         <li key={label} className={cn('flex items-center gap-2', i > 0 && 'flex-1')} aria-current={current ? 'step' : undefined}>
-          {i > 0 && <span className={cn('h-px min-w-4 flex-1', done || current ? 'bg-blue-300' : 'bg-slate-200')} />}
-          <span className={cn('flex shrink-0 items-center gap-2 rounded-full py-1 pr-3 pl-1 font-semibold whitespace-nowrap', current ? 'bg-blue-50 text-blue-700' : done ? 'text-slate-700' : 'text-slate-400')}>
-            <span className={cn('flex size-6 items-center justify-center rounded-full border text-[11px]', done ? 'border-green-600 bg-green-600 text-white' : current ? 'border-blue-600 bg-white text-blue-700' : 'border-slate-300 bg-white')}>
+          {i > 0 && <span className={cn('h-px min-w-4 flex-1', done || current ? 'bg-brand-300' : 'bg-slate-200')} />}
+          <span className={cn('flex shrink-0 items-center gap-2 rounded-full py-1 pr-3 pl-1 font-semibold whitespace-nowrap', current ? 'bg-brand-50 text-brand-700' : done ? 'text-slate-700' : 'text-slate-400')}>
+            <span className={cn('flex size-6 items-center justify-center rounded-full border text-[11px]', done ? 'border-green-600 bg-green-600 text-white' : current ? 'border-brand-600 bg-white text-brand-700' : 'border-slate-300 bg-white')}>
               {done ? <FiCheck className="size-3.5" /> : n}
             </span>
             <span className={cn(!current && 'hidden sm:inline')}>{label}</span>
@@ -252,8 +252,8 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
               </div>
               <div className="flex flex-col gap-1">
                 {category.options.map((o) => (
-                  <label key={o.key} className="flex cursor-pointer items-start gap-3 rounded-lg bg-blue-50/70 px-3 py-3">
-                    <span className="mt-0.5 flex size-4 items-center justify-center rounded-full border-2 border-blue-600"><span className="size-2 rounded-full bg-blue-600" /></span>
+                  <label key={o.key} className="flex cursor-pointer items-start gap-3 rounded-lg bg-brand-50/70 px-3 py-3">
+                    <span className="mt-0.5 flex size-4 items-center justify-center rounded-full border-2 border-brand-600"><span className="size-2 rounded-full bg-brand-600" /></span>
                     <span>
                       <span className="block text-sm font-semibold">{o.title}</span>
                       <span className="block text-[12.5px] text-muted-foreground">{o.text}</span>
@@ -313,7 +313,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
               {isAuth ? (
                 <Section title="Code delivery" hint="Authentication templates use Meta's fixed wording; you choose the options.">
                   <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                    <input type="checkbox" className="size-4 accent-blue-600" checked={form.add_security_recommendation} onChange={(e) => set({ add_security_recommendation: e.target.checked })} />
+                    <input type="checkbox" className="size-4 accent-brand-600" checked={form.add_security_recommendation} onChange={(e) => set({ add_security_recommendation: e.target.checked })} />
                     Add security recommendation ("For your security, do not share this code.")
                   </label>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -359,7 +359,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
                         <span className="absolute top-1/2 right-3 -translate-y-1/2"><Counter value={form.header_text} max={60} /></span>
                       </div>
                       {!varsIn(form.header_text).length && (
-                        <button type="button" className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[12.5px] text-blue-700 hover:underline" onClick={() => set({ header_text: `${form.header_text}${form.header_text ? ' ' : ''}${nextVariable()}`.slice(0, 60) })}><FiPlus /> Add variable</button>
+                        <button type="button" className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[12.5px] text-brand-700 hover:underline" onClick={() => set({ header_text: `${form.header_text}${form.header_text ? ' ' : ''}${nextVariable()}`.slice(0, 60) })}><FiPlus /> Add variable</button>
                       )}
                     </div>
                   )}
@@ -396,7 +396,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
                         {[['B', '*', 'font-bold', 'Bold'], ['I', '_', 'italic', 'Italic'], ['S', '~', 'line-through', 'Strikethrough'], ['</>', '```', 'font-mono text-[11px]', 'Monospace']].map(([label, mark, cls, title]) => (
                           <button key={title} type="button" title={title} aria-label={title} onClick={() => insertInBody(mark, mark)} className={cn('flex h-7 min-w-7 cursor-pointer items-center justify-center rounded px-1.5 text-[13px] text-slate-600 hover:bg-muted', cls)}>{label}</button>
                         ))}
-                        <button type="button" onClick={() => insertInBody(nextVariable())} className="ml-1 inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[12.5px] font-medium text-blue-700 hover:bg-blue-50"><FiPlus /> Add variable</button>
+                        <button type="button" onClick={() => insertInBody(nextVariable())} className="ml-1 inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[12.5px] font-medium text-brand-700 hover:bg-brand-50"><FiPlus /> Add variable</button>
                       </div>
                     </div>
                   </div>
@@ -476,7 +476,7 @@ const TemplateEditor = ({ initial, templateId, onCancel, onSaved }) => {
                 {[
                   ['Name', <code key="n" className="text-[13px]">{form.name}</code>],
                   ['Language', LANGUAGES.find(([c]) => c === form.language)?.[1] || form.language],
-                  ['Category', <span key="c" className="inline-flex items-center gap-2"><Badge variant="info">{category.label}</Badge><button type="button" onClick={() => setStep(isAuth ? 1 : 2)} className="cursor-pointer text-[12px] text-blue-700 hover:underline">Change</button></span>],
+                  ['Category', <span key="c" className="inline-flex items-center gap-2"><Badge variant="info">{category.label}</Badge><button type="button" onClick={() => setStep(isAuth ? 1 : 2)} className="cursor-pointer text-[12px] text-brand-700 hover:underline">Change</button></span>],
                   ['Header', isAuth ? 'None' : form.header_format === 'NONE' ? 'None' : form.header_format === 'TEXT' ? 'Text' : `${form.header_format.toLowerCase()} (${form.media_name || 'uploaded'})`],
                   ['Variables', isAuth ? 'Verification code' : variables.length ? variables.map((v) => `{{${v}}}`).join(', ') : 'None'],
                   ['Buttons', isAuth ? 'Copy code' : form.buttons.length ? form.buttons.map((b) => b.text || b.example || b.type).join(', ') : 'None'],

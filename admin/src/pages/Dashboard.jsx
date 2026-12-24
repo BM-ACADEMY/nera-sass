@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import {
   FiSearch,
@@ -25,6 +25,7 @@ import TicketDetail from '../components/support/TicketDetail';
 import AdminSettingsView from '../components/AdminSettingsView';
 import TemplatesPage from '../components/templates/TemplatesPage';
 import CampaignsPage from '../components/campaigns/CampaignsPage';
+import CustomizationPage from '../components/customization/CustomizationPage';
 import PaymentsPage from '../components/payments/PaymentsPage';
 import axiosClient from '../api/axiosClient';
 import { disconnectRealtime, useLiveEvent, useLiveRefresh } from '../api/realtime';
@@ -68,6 +69,7 @@ const TAB_SLUGS = {
   support: 'support-tickets',
   users: 'users',
   settings: 'settings',
+  customization: 'customization',
 };
 const TAB_BY_SLUG = Object.fromEntries(Object.entries(TAB_SLUGS).map(([key, slug]) => [slug, key]));
 
@@ -97,6 +99,9 @@ const Dashboard = () => {
   const detailTenantId = tabSlug === TAB_SLUGS.tenants && itemId ? Number(itemId) : null;
   const [detailRefresh, setDetailRefresh] = useState(0);
   const activeTab = TAB_BY_SLUG[tabSlug] || 'tenants'; // 'tenants' | 'clients' | 'workflows' | 'founder-reports' | 'users' | 'settings'
+  // Set by a page with unsaved changes (Customization): asks before leaving it.
+  const leaveGuard = useRef(null);
+  const leave = (proceed) => (leaveGuard.current ? leaveGuard.current(proceed) : proceed());
   const setActiveTab = (key) => navigate(`/dashboard/${TAB_SLUGS[key]}`);
   const [users, setUsers] = useState([]);
   const [tenants, setTenants] = useState([]);
@@ -188,6 +193,7 @@ const Dashboard = () => {
   const canInbox = Boolean(permissions['platform.inbox']);
   const canCampaigns = Boolean(permissions['platform.campaigns']);
   const canBilling = Boolean(permissions['platform.billing.view']);
+  const canCustomize = Boolean(permissions['platform.appearance.manage']);
   const canSendToClient = Boolean(permissions['platform.users.manage']);
   const fetchInboxUnread = async () => {
     try {
@@ -324,7 +330,7 @@ const Dashboard = () => {
 
   const getBreadcrumbs = () => {
     const section = pageSections.find(({ items }) => items.some((item) => item.key === activeTab));
-    const pageLabel = section?.items.find((item) => item.key === activeTab).label || 'Settings';
+    const pageLabel = section?.items.find((item) => item.key === activeTab).label || (activeTab === 'customization' ? 'Customization' : 'Settings');
     const itemLabel = getItemLabel();
     return [
       ...(section ? [{ label: section.label }] : []),
@@ -342,12 +348,13 @@ const Dashboard = () => {
       <AppSidebar
         sections={menuSections}
         activeTab={activeTab}
-        onSelect={(key) => { setActiveTab(key); setSearchQuery(''); }}
-        onOpenSettings={(section) => navigate(`/dashboard/${TAB_SLUGS.settings}${section ? `/${section}` : ''}`)}
+        onSelect={(key) => leave(() => { setActiveTab(key); setSearchQuery(''); })}
+        onOpenSettings={(section) => leave(() => navigate(`/dashboard/${TAB_SLUGS.settings}${section ? `/${section}` : ''}`))}
+        onOpenCustomization={canCustomize ? () => activeTab !== 'customization' && setActiveTab('customization') : null}
         workspaceCount={tenants.length}
         userCount={users.length}
         userProfile={userProfile}
-        onLogout={handleLogout}
+        onLogout={() => leave(handleLogout)}
       />
 
       <SidebarInset>
@@ -357,13 +364,13 @@ const Dashboard = () => {
           <PageBreadcrumbs items={getBreadcrumbs()} />
 
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search pages" aria-haspopup="dialog"
-            className="ml-auto flex size-10 shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-border bg-background text-sm text-muted-foreground outline-none transition-[width,background-color,border-color,color] duration-300 ease-out hover:border-slate-300 hover:bg-card hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600 motion-reduce:transition-none lg:w-60 lg:justify-start lg:px-3 lg:hover:w-72 lg:focus-visible:w-72">
+            className="ml-auto flex size-10 shrink-0 cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-border bg-background text-sm text-muted-foreground outline-none transition-[width,background-color,border-color,color] duration-300 ease-out hover:border-slate-300 hover:bg-card hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-[color:var(--brand-600,var(--color-teal-600))] motion-reduce:transition-none lg:w-60 lg:justify-start lg:px-3 lg:hover:w-72 lg:focus-visible:w-72">
             <FiSearch className="size-4 shrink-0" />
             <span className="hidden whitespace-nowrap lg:inline">Search pages</span>
             <kbd className="ml-auto hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] lg:inline">Ctrl K</kbd>
           </button>
-          {userProfile && <NotificationBell key={`${userProfile.id}-${canSupport}`} userId={userProfile.id} canSupport={canSupport} onOpen={(path) => navigate(path)} />}
-          <PageSearch open={searchOpen} onOpenChange={setSearchOpen} pages={searchPages} onPick={(path) => { setSearchOpen(false); setSearchQuery(''); navigate(path); }} />
+          {userProfile && <NotificationBell key={`${userProfile.id}-${canSupport}`} userId={userProfile.id} canSupport={canSupport} onOpen={(path) => leave(() => navigate(path))} />}
+          <PageSearch open={searchOpen} onOpenChange={setSearchOpen} pages={searchPages} onPick={(path) => { setSearchOpen(false); leave(() => { setSearchQuery(''); navigate(path); }); }} />
         </header>
 
         {activeTab === 'inbox' && (
@@ -440,6 +447,9 @@ const Dashboard = () => {
           {activeTab === 'payments' && (canBilling
             ? <PaymentsPage tenants={tenants} refreshKey={detailRefresh} />
             : userProfile && <p className="text-sm text-muted-foreground">You do not have access to payments.</p>)}
+          {activeTab === 'customization' && (canCustomize
+            ? <CustomizationPage guardRef={leaveGuard} />
+            : userProfile && <p className="text-sm text-muted-foreground">Founder access required.</p>)}
           {activeTab === 'settings' && <AdminSettingsView userProfile={userProfile} section={itemId} permissions={permissions} onProfileChanged={fetchProfile} />}
         </Page>
       </SidebarInset>

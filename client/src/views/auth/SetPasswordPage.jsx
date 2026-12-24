@@ -139,7 +139,7 @@ export function SetPasswordPage({ mode = 'reset' }) {
   }
 
   return (
-    <div className="flex min-h-svh items-center justify-center bg-slate-50 px-4 py-10">
+    <div className="default-theme-page flex min-h-svh items-center justify-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <img src={leadosLogo} alt="Getnera" className="mb-6 h-8 w-auto" />
         {content}

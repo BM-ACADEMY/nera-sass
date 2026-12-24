@@ -133,6 +133,7 @@ module.exports = {
   Payments: require('./Payments'),
   PlatformWaContacts: require('./PlatformWaContacts'),
   PlatformWaMessages: require('./PlatformWaMessages'),
+  PlatformAppearance: require('./PlatformAppearance'),
   PlatformCampaigns: require('./PlatformCampaigns'),
   PlatformCampaignRecipients: require('./PlatformCampaignRecipients'),
   PlatformCampaignLists: require('./PlatformCampaignLists'),

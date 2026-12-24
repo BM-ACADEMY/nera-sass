@@ -284,7 +284,7 @@ async function verifyCheckout({ orderId, paymentId, signature, userId = null }) 
     });
     throw new BillingError(400, 'The payment could not be verified. If money was taken, it will be matched automatically or refunded.', 'SIGNATURE_INVALID');
   }
-  if (order.status === 'created') {
+  if (['created', 'failed'].includes(order.status)) {
     await BillingOrders.updateOne({ id: order.id }, { $set: { signature_verified_at: new Date(), updated_at: new Date() } });
   }
   const result = await fulfil(order, { paymentId: String(paymentId), source: 'checkout' });
@@ -327,6 +327,12 @@ async function handleFailedPayment(event) {
   const order = await runAsSystem(() => BillingOrders.findOne({ razorpay_order_id: String(payment.order_id) }, { _id: 0 }).lean(), 'billing:webhook');
   if (!order) return { handled: false, status: 200, reason: 'not a billing order' };
   if (order.status === 'fulfilled') return { handled: true, status: 200, reason: 'order already paid' };
+  // Shown as Failed in the payment history. Razorpay lets the customer try again
+  // on the same order, and fulfil() still applies a later successful payment.
+  await runAsTenant(order.tenant_id, () => BillingOrders.updateOne(
+    { id: order.id, status: { $in: ['created', 'failed'] } },
+    { $set: { status: 'failed', razorpay_payment_id: String(payment.id), updated_at: new Date() } },
+  ));
   await runAsTenant(order.tenant_id, () => customerAlerts.paymentFailed({ reference: payment.id, amount: Number(order.amount_paise) / 100, currency: order.currency || 'INR' }));
   return { handled: true, status: 200, tenant_id: order.tenant_id, reason: 'payment failed' };
 }
@@ -422,11 +428,26 @@ async function expireLapsed(now = new Date()) {
   return { expired: lapsed.length };
 }
 
-/** Orders of the current tenant, newest first. */
+/** Orders of the current tenant, newest first, each with its payment id, plan name and invoice. */
 async function listOrders(limit = 20) {
   requireTenantId();
   const rows = await BillingOrders.find({}, { _id: 0 }).sort({ id: -1 }).limit(Math.min(Number(limit) || 20, 100)).lean();
-  return rows.map(publicOrder);
+  const [issued, plans] = await Promise.all([
+    Invoices.find({ billing_order_id: { $in: rows.map((r) => r.id) }, invoice_number: { $type: 'string' } }, { _id: 0, id: 1, billing_order_id: 1, invoice_number: 1 }).lean(),
+    Promise.all([...new Set(rows.filter((r) => r.purpose === 'subscription').map((r) => r.plan_id))].map((id) => plansService.planById(id))),
+  ]);
+  const invoiceOf = new Map(issued.map((i) => [i.billing_order_id, i]));
+  const planNames = new Map(plans.filter(Boolean).map((p) => [p.id, p.name]));
+  return rows.map((row) => {
+    const apiPlan = row.purpose === 'api_plan' ? messagingApiRules.API_PLANS[row.plan_code] : null;
+    return {
+      ...publicOrder(row),
+      plan_name: apiPlan ? `${apiPlan.name} API plan` : planNames.get(row.plan_id) || null,
+      razorpay_payment_id: row.razorpay_payment_id || null,
+      invoice_id: invoiceOf.get(row.id)?.id ?? null,
+      invoice_number: invoiceOf.get(row.id)?.invoice_number || null,
+    };
+  });
 }
 
 /**

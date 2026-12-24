@@ -20,7 +20,7 @@ const InfoRow = ({ icon: Icon, label, value, href, locked }) => (
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">{label}{locked && <FiLock className="size-3" aria-label="Set by the Getnera team" />}</div>
       {value
-        ? (href ? <a href={href} target="_blank" rel="noreferrer" className="block truncate text-sm font-medium text-blue-700 hover:underline">{value}</a> : <div className="text-sm font-medium break-words whitespace-pre-wrap">{value}</div>)
+        ? (href ? <a href={href} target="_blank" rel="noreferrer" className="block truncate text-sm font-medium text-brand-700 hover:underline">{value}</a> : <div className="text-sm font-medium break-words whitespace-pre-wrap">{value}</div>)
         : <div className="text-sm text-muted-foreground">Not added</div>}
     </div>
   </div>

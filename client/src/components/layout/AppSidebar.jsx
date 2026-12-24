@@ -121,10 +121,10 @@ const AppSidebar = ({ onLogout, workspace }) => {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="getnera-brand group-data-[collapsible=icon]:size-9! hover:bg-transparent active:bg-transparent">
-              <img src={getneraLogo} alt="" className="size-9 shrink-0 object-contain" />
+              <img src={getneraLogo} alt="" className="size-9 shrink-0 rounded-lg bg-sidebar-logo object-contain" />
               <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
-                <span className="truncate text-[15px] font-bold tracking-tight text-white">Getnera</span>
-                <span className="truncate text-[11px] text-[#9ad5d4]">{user?.tenant_name || 'Your workspace'}</span>
+                <span className="truncate text-[15px] font-bold tracking-tight text-sidebar-accent-foreground">Getnera</span>
+                <span className="truncate text-[11px] text-sidebar-muted">{user?.tenant_name || 'Your workspace'}</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -134,7 +134,7 @@ const AppSidebar = ({ onLogout, workspace }) => {
       <SidebarContent className="no-scrollbar gap-0.5 py-2">
         {menuForWorkspace(menuSections(SECTIONS, access), apiOnly).map((section) => (
           <SidebarGroup key={section.label} className="getnera-nav-group px-2.5 py-1.5">
-            <SidebarGroupLabel className="h-6 px-2 text-[11px] font-semibold tracking-wider uppercase text-[#80d0cf]/80 group-data-[collapsible=icon]:hidden">{section.label}</SidebarGroupLabel>
+            <SidebarGroupLabel className="h-6 px-2 text-[11px] font-semibold tracking-wider uppercase text-sidebar-label group-data-[collapsible=icon]:hidden">{section.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
                 {section.items.map((item) => {
@@ -174,7 +174,7 @@ const AppSidebar = ({ onLogout, workspace }) => {
                   </span>
                   <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                     <span className="truncate text-[13px] font-semibold">{user?.name || 'User'}</span>
-                    <span className="truncate text-[11.5px] text-slate-400">{user?.email || roleLabel(user?.role)}</span>
+                    <span className="truncate text-[11.5px] text-sidebar-subtle">{user?.email || roleLabel(user?.role)}</span>
                   </div>
                   <FiMoreVertical className="ml-auto size-4" />
                 </SidebarMenuButton>

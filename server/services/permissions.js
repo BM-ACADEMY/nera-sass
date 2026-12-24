@@ -109,6 +109,8 @@ const STAFF_PERMISSIONS = {
   'platform.campaigns': ['founder', 'ops'],
   'platform.reports': ['founder', 'ops'],
   'platform.openrouter.view': ['founder'],
+  // Colours and texture of the Customer and Admin panels (Customization).
+  'platform.appearance.manage': ['founder'],
   'platform.audit.view': ['founder', 'ops'],
   'platform.modules': ['founder', 'ops'],
   // Price list and per-workspace billing: viewing for all staff, changing

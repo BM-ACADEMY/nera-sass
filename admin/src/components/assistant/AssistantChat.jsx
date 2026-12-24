@@ -94,7 +94,7 @@ export default function AssistantChat({ ask, suggestions, open, onOpenChange, bo
   return (
     <>
       <button ref={button} type="button" aria-label="Ask Getnera AI" title="Ask Getnera AI" aria-expanded={open} onClick={() => onOpenChange(true)}
-        className={cn('assistant-button fixed right-4 z-40 flex size-11 cursor-pointer items-center justify-center rounded-full bg-[#086561] text-white shadow-lg hover:bg-[#064b4d] focus-visible:ring-4 focus-visible:ring-teal-300 focus-visible:outline-none', bottom, shown && 'pointer-events-none')} data-state={open ? 'open' : 'closed'}>
+        className={cn('assistant-button fixed right-4 z-40 flex size-11 cursor-pointer items-center justify-center rounded-full bg-[color:var(--brand-600,#086561)] text-primary-foreground shadow-lg hover:bg-[color:var(--brand-hover,#064b4d)] focus-visible:ring-4 focus-visible:ring-[color:var(--brand-300,var(--color-teal-300))] focus-visible:outline-none', bottom, shown && 'pointer-events-none')} data-state={open ? 'open' : 'closed'}>
         <LuSparkles className="size-5" />
       </button>
 
@@ -102,7 +102,7 @@ export default function AssistantChat({ ask, suggestions, open, onOpenChange, bo
         <section role="dialog" aria-label="Getnera AI" data-state={open ? 'open' : 'closed'} onKeyDown={(e) => e.key === 'Escape' && close()}
           className="assistant-panel fixed right-4 bottom-4 z-50 flex h-[min(34rem,calc(100svh-2rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl">
           <header className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
-            <LuSparkles className="size-4.5 text-[#086561]" />
+            <LuSparkles className="size-4.5 text-[color:var(--brand-text,#086561)]" />
             <h2 className="flex-1 text-sm font-bold">Getnera AI</h2>
             {messages.length > 0 && <Button size="sm" variant="ghost" onClick={newChat}><FiPlus /> New chat</Button>}
             <Button size="icon" variant="ghost" aria-label="Close Getnera AI" onClick={close}><FiX /></Button>
@@ -114,12 +114,12 @@ export default function AssistantChat({ ask, suggestions, open, onOpenChange, bo
                 <p className="mb-1! text-base font-semibold">What do you want to know?</p>
                 {suggestions.map((text) => (
                   <button key={text} type="button" disabled={busy} onClick={() => send(text)}
-                    className="cursor-pointer rounded-full border border-slate-200 px-3.5 py-2 text-left text-[13px] font-medium text-slate-700 hover:border-teal-300 hover:bg-teal-50">{text}</button>
+                    className="cursor-pointer rounded-full border border-slate-200 px-3.5 py-2 text-left text-[13px] font-medium text-slate-700 hover:border-[color:var(--brand-300,var(--color-teal-300))] hover:bg-[color:var(--brand-50,var(--color-teal-50))]">{text}</button>
                 ))}
               </div>
             )}
             {messages.map((m, i) => (
-              <div key={i} className={cn('flex max-w-[85%] flex-col gap-1.5 rounded-2xl px-3.5 py-2 break-words', m.role === 'user' ? 'self-end rounded-br-sm bg-[#086561] text-white' : 'self-start rounded-bl-sm bg-slate-100')}>
+              <div key={i} className={cn('flex max-w-[85%] flex-col gap-1.5 rounded-2xl px-3.5 py-2 break-words', m.role === 'user' ? 'self-end rounded-br-sm bg-[color:var(--brand-600,#086561)] text-primary-foreground' : 'self-start rounded-bl-sm bg-slate-100')}>
                 {m.role === 'user' ? <span className="whitespace-pre-wrap">{m.content}</span> : <Answer text={m.content} />}
               </div>
             ))}
@@ -132,7 +132,7 @@ export default function AssistantChat({ ask, suggestions, open, onOpenChange, bo
             <Textarea ref={input} rows={1} value={draft} maxLength={500} placeholder="Ask about your leads, templates or plan" aria-label="Your question" className="max-h-32 min-h-9 resize-none"
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); } }} />
-            <Button type="submit" size="icon" aria-label="Send" className="bg-[#086561] hover:bg-[#064b4d]" disabled={busy || !draft.trim()}><FiSend /></Button>
+            <Button type="submit" size="icon" aria-label="Send" className="bg-[color:var(--brand-600,#086561)] hover:bg-[color:var(--brand-hover,#064b4d)]" disabled={busy || !draft.trim()}><FiSend /></Button>
           </form>
         </section>
       )}

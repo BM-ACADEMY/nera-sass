@@ -25,6 +25,12 @@
 - Two-step verification and your own password are under Settings.
 - If someone sees that a page is not available to them, an Owner or Admin can tick that section on the Team page.
 
+## Our team answers
+- Changing the Owner of a workspace
+- Changing the email address of a login
+- Losing the phone or recovery codes for two-step verification
+
+<!-- When a TODO is written into the text above, remove it here and in "Our team answers". -->
 <!-- TODO(team): how to change the Owner of a workspace -->
 <!-- TODO(team): how to change a login's email address -->
 <!-- TODO(team): what we do when someone lost their two-step phone and recovery codes -->

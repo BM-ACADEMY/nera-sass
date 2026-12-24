@@ -77,7 +77,7 @@ const AcceptInvite = () => {
   };
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-background px-4 py-10">
+    <div className="default-theme-page flex min-h-screen w-full items-center justify-center bg-background px-4 py-10">
       <Card className="w-full max-w-[460px] gap-6 py-8">
         {!invitation && !problem && (
           <CardContent className="flex justify-center py-10"><Spinner className="size-6 text-primary" /></CardContent>

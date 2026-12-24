@@ -115,6 +115,16 @@ router.get('/summary', async (req, res) => {
   }
 });
 
+// GET /api/billing/renewals — plans that end within 7 days or have ended, for
+// the reminder shown to people who can pay.
+router.get('/renewals', requirePermission('billing.manage'), async (req, res) => {
+  try {
+    res.json(await billing.renewals.due());
+  } catch (error) {
+    fail(res, error, 'renewals');
+  }
+});
+
 // GET /api/billing/wallet/ledger?limit=&before=
 router.get('/wallet/ledger', requirePermission('billing.view'), async (req, res) => {
   try {

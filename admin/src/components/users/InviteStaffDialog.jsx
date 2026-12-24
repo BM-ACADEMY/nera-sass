@@ -174,7 +174,7 @@ const InviteStaffDialog = ({ open, onOpenChange, onInvited }) => {
                     key={option.value}
                     className={cn(
                       'flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors',
-                      checked ? 'border-primary bg-blue-50/60 ring-1 ring-primary' : 'border-border hover:bg-muted/50'
+                      checked ? 'border-primary bg-brand-50/60 ring-1 ring-primary' : 'border-border hover:bg-muted/50'
                     )}
                   >
                     <input

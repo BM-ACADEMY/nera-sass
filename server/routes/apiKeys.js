@@ -142,6 +142,11 @@ router.get('/usage', async (req, res) => {
       ...rules.usageSummary({ row, month, apiPlanCode: settings.api_plan, basePlanCode: live?.plan?.code || null }),
       // Set only for a plan paid online; a plan staff set has no end date.
       plan_until: settings.api_plan ? settings.api_plan_until : null,
+      // The plan that ended, only while no plan is active. It gives nothing.
+      ...(settings.last_api_plan ? {
+        last_plan: { code: settings.last_api_plan, name: rules.API_PLANS[settings.last_api_plan].name },
+        last_plan_until: settings.last_api_plan_until,
+      } : {}),
       // The plan cards offer Razorpay only when payment is open and this user may pay.
       payments: { enabled: paymentsOpen, can_pay: paymentsOpen && can(req.identity, 'billing.manage') },
     });

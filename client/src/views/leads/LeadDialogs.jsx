@@ -184,7 +184,7 @@ export function ImportLeadsDialog({ open, onOpenChange, onImported }) {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className={cn('flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors hover:bg-muted/50', file ? 'border-primary/40 bg-blue-50/40' : 'border-border')}
+              className={cn('flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors hover:bg-muted/50', file ? 'border-primary/40 bg-brand-50/40' : 'border-border')}
             >
               {file ? <FiFileText className="size-6 text-primary" /> : <FiUploadCloud className="size-6 text-muted-foreground" />}
               <span className="text-sm font-semibold">{file ? file.name : 'Choose a file'}</span>
@@ -293,7 +293,7 @@ export function ExportLeadsDialog({ open, onOpenChange, selectedIds = [], showFa
         <form onSubmit={run} className="flex flex-col gap-3">
           <div role="radiogroup" className="flex flex-col gap-2">
             {options.map((option) => (
-              <label key={option.value} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-2.5 transition-colors', mode === option.value ? 'border-primary bg-blue-50/60' : 'border-border hover:bg-muted/50')}>
+              <label key={option.value} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-2.5 transition-colors', mode === option.value ? 'border-primary bg-brand-50/60' : 'border-border hover:bg-muted/50')}>
                 <input type="radio" name="export-mode" className="mt-1 accent-primary" checked={mode === option.value} onChange={() => setMode(option.value)} disabled={exporting} />
                 <span>
                   <span className="block text-sm font-semibold">{option.title}</span>

@@ -101,12 +101,12 @@ test('Task 2: customer Settings APIs', async (t) => {
   await t.test('W1. /api/tenant reports each role\'s permission flags; full access, one seat and no plan yet', async () => {
     const { users } = await workspace(10);
     const expected = {
-      owner: { view_team: true, manage_team: true, manage_settings: true, manage_whatsapp: true, manage_billing: true, view_activity: true, manage_integrations: true, manage_api_keys: true },
+      owner: { view_team: true, manage_team: true, manage_settings: true, manage_whatsapp: true, manage_billing: true, view_billing: true, view_activity: true, manage_integrations: true, manage_api_keys: true },
       // Admins manage the team; billing, WhatsApp, settings, activity and integrations stay with Owners.
-      admin: { view_team: true, manage_team: true, manage_settings: false, manage_whatsapp: false, manage_billing: false, view_activity: false, manage_integrations: false, manage_api_keys: false },
+      admin: { view_team: true, manage_team: true, manage_settings: false, manage_whatsapp: false, manage_billing: false, view_billing: true, view_activity: false, manage_integrations: false, manage_api_keys: false },
       // Old managers and agents are Staff: no Team page.
-      manager: { view_team: false, manage_team: false, manage_settings: false, manage_whatsapp: false, manage_billing: false, view_activity: false, manage_integrations: false, manage_api_keys: false },
-      agent: { view_team: false, manage_team: false, manage_settings: false, manage_whatsapp: false, manage_billing: false, view_activity: false, manage_integrations: false, manage_api_keys: false },
+      manager: { view_team: false, manage_team: false, manage_settings: false, manage_whatsapp: false, manage_billing: false, view_billing: false, view_activity: false, manage_integrations: false, manage_api_keys: false },
+      agent: { view_team: false, manage_team: false, manage_settings: false, manage_whatsapp: false, manage_billing: false, view_billing: false, view_activity: false, manage_integrations: false, manage_api_keys: false },
     };
     for (const [role, flags] of Object.entries(expected)) {
       const res = await request(app).get('/api/tenant').set(bearer(users[role]));

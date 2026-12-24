@@ -28,7 +28,8 @@ const { runAsSystem, runAsTenant } = require('./tenantContext');
 const { tenantCanSend } = require('./lifecycle');
 const sendPolicy = require('./sendPolicy');
 const numberHealth = require('./numberHealth');
-const { campaignTemplatePayload, renderCampaignBody } = require('./campaignTemplates');
+const { campaignTemplatePayload, renderCampaignBody, campaignSnapshot } = require('./campaignTemplates');
+const { snapshotOfPayload } = require('./templateText');
 
 const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
 const envInt = (name, fallback) => {
@@ -101,6 +102,9 @@ async function enqueueCampaign(campaignId, leads, campaign) {
     template_language: campaign.template_language || 'en',
     template_body: campaign.template_body || '',
     template_header: campaign.template_header || '',
+    template_header_format: campaign.template_header_format || 'TEXT',
+    template_footer: campaign.template_footer || '',
+    template_buttons: campaign.template_buttons,
     header_format: campaign.header_format || '',
     header_media_id: campaign.header_media_id || '',
     template_parameters: campaign.template_parameters || {},
@@ -213,8 +217,12 @@ async function mirrorToInbox(row, lead, waMessageId, io) {
       { lead_id: leadId, status: 'open', last_message: content, last_message_at: new Date(), created_at: new Date() },
     );
     if (!conversation?.id) return;
+    const snapshot = row.campaign_id
+      ? campaignSnapshot(row)
+      : await snapshotOfPayload(row.payload?.template, { clientId: lead?.client_id, phoneNumberId: row.phone_number_id });
     const saved = await Messages.create({
       conversation_id: conversation.id, direction: 'outbound', content, msg_type: row.msg_type || 'template',
+      template_snapshot: snapshot,
       template_name: row.template_name || row.payload?.template?.name || null,
       template_language: row.template_language || row.payload?.template?.language?.code || null,
       wa_msg_id: waMessageId, status: 'sent', is_ai: false, sent_at: new Date(),
@@ -224,6 +232,7 @@ async function mirrorToInbox(row, lead, waMessageId, io) {
         lead_id: Number(leadId),
         message: {
           id: saved.id, conversation_id: saved.conversation_id, direction: 'outbound', content, type: saved.msg_type,
+          ...(snapshot ? { template_name: saved.template_name, template_snapshot: snapshot } : {}),
           wa_msg_id: waMessageId, status: 'sent', is_ai: false, timestamp: saved.sent_at, ...(row.campaign_id ? { campaign_id: row.campaign_id } : {}),
         },
       });

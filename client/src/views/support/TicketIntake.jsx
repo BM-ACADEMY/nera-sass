@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
-const chip = 'max-w-full cursor-pointer truncate rounded-full border border-slate-300 bg-card px-3 py-1.5 text-[13px] font-medium hover:border-teal-400 hover:bg-teal-50 disabled:opacity-60';
+const chip = 'max-w-full cursor-pointer truncate rounded-full border border-slate-300 bg-card px-3 py-1.5 text-[13px] font-medium hover:border-[color:var(--brand-300,var(--color-teal-400))] hover:bg-[color:var(--brand-50,var(--color-teal-50))] disabled:opacity-60';
 
 // Quick answers under the bot's question. onStep({ action, ... }, files) sends one step.
 export function IntakeQuestion({ intake, busy, onStep }) {

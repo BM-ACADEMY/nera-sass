@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { failureReason } from '../../utils/waText';
 import { FileTile, extensionOf, formatSize, useMediaSrc } from './ChatMedia';
 
 const apiError = (err, fallback) => err.response?.data?.error || fallback;
@@ -294,10 +295,19 @@ export const MessageInfoPanel = ({ message, preview, onClose }) => (
   <>
     <PanelHeader icon={<FiX className="size-5" />} onClick={onClose} label="Close message info" title="Message info" />
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="flex justify-end bg-[#efeae2] px-4 py-5">{preview}</div>
+      <div className="wa-wallpaper flex justify-end px-4 py-5">{preview}</div>
       <div className="flex flex-col gap-6 px-6 py-6">
+        {message.template_name && (
+          <div>
+            <div className="text-[15px]">Template</div>
+            <div className="mt-0.5 text-sm break-all text-slate-500">{message.template_name}</div>
+          </div>
+        )}
         {message.status === 'failed' ? (
-          <div className="text-sm text-red-600">Not delivered: {message.error || 'Meta refused it'}</div>
+          <div className="text-sm text-red-600">
+            Not delivered: {failureReason(message, { raw: true })}
+            {message.error_code && <div className="mt-0.5 text-xs text-slate-500">Meta error {message.error_code}</div>}
+          </div>
         ) : (
           <>
             <div>

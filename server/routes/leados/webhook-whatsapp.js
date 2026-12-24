@@ -325,7 +325,11 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               // so a late "delivered" never overwrites "read". "failed" is always recorded.
               const rank = campaignStats.RANK[newStatus];
               const notAhead = rank ? { status: { $nin: Object.keys(campaignStats.RANK).filter((st) => campaignStats.RANK[st] >= rank) } } : {};
-              await Messages.updateMany({ wa_msg_id: wamid, ...notAhead }, { $set: { status: newStatus } });
+              // Why it failed, for the short reason under the message.
+              const failure = newStatus === 'failed'
+                ? { error: errorMsg || s.errors?.[0]?.message || null, error_code: s.errors?.[0]?.code ?? null }
+                : {};
+              await Messages.updateMany({ wa_msg_id: wamid, ...notAhead }, { $set: { status: newStatus, ...failure } });
               // Messaging API sends: a message Meta accepted but could not deliver turns its delivery-log row to failed, with the reason.
               await messagingApiReceipts.recordDeliveryFailure({ wamid, status: newStatus, errors: s.errors })
                 .catch((err) => console.error('[Webhook Status] API delivery log update failed:', err.message));
@@ -353,7 +357,7 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
               }
 
               // Emit real-time status update to CRM (scoped to tenant room)
-              io.emit('message_status', { wa_message_id: wamid, status: newStatus });
+              io.emit('message_status', { wa_message_id: wamid, status: newStatus, ...failure });
               if (newStatus === 'failed') {
                 console.log(`[Webhook Status] ${wamid} → ${newStatus} (Error: ${errorMsg})`);
               } else {

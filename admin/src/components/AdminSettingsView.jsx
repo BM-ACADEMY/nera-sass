@@ -50,8 +50,8 @@ const AdminSettingsView = ({ userProfile, section, permissions = {}, onProfileCh
             {Object.entries(SETTINGS_SECTIONS).map(([slug, { icon: Icon, title, text }]) => (
               <Link key={slug} to={`${BASE}/${slug}`} aria-current={slug === section ? 'page' : undefined}
                 className={cn('flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-slate-700 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring lg:py-2.5',
-                  slug === open ? 'lg:bg-teal-50 lg:font-semibold lg:text-teal-900' : 'hover:bg-muted')}>
-                <Icon aria-hidden="true" className={cn('size-[18px] shrink-0 text-slate-500', slug === open && 'lg:text-teal-800')} />
+                  slug === open ? 'lg:bg-[color:var(--brand-50,var(--color-teal-50))] lg:font-semibold lg:text-[color:var(--brand-text,var(--color-teal-900))]' : 'hover:bg-muted')}>
+                <Icon aria-hidden="true" className={cn('size-[18px] shrink-0 text-slate-500', slug === open && 'lg:text-[color:var(--brand-text,var(--color-teal-800))]')} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{title}</span>
                   <span className="block truncate text-xs font-normal text-muted-foreground lg:hidden">{text}</span>
@@ -64,7 +64,7 @@ const AdminSettingsView = ({ userProfile, section, permissions = {}, onProfileCh
         </aside>
 
         <div key={open} className={cn('page-enter min-w-0', !section && 'hidden lg:block')}>
-          <Link to={BASE} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-teal-800 lg:hidden"><FiArrowLeft /> All settings</Link>
+          <Link to={BASE} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-[color:var(--brand-text,var(--color-teal-800))] lg:hidden"><FiArrowLeft /> All settings</Link>
           {open === 'profile' && <ProfileSettings account={account} userProfile={userProfile} onSaved={() => { loadAccount(); onProfileChanged?.(); }} />}
           {open === 'two-step' && <TwoStepSettings account={account} onChanged={loadAccount} />}
           {open === 'password' && <PasswordSettings />}

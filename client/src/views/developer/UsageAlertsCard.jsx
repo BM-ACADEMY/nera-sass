@@ -65,7 +65,7 @@ export default function UsageAlertsCard() {
                     <label key={o.key} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-[13px] transition-colors hover:bg-muted/60">
                       <input
                         type="checkbox"
-                        className="size-4 accent-blue-600"
+                        className="size-4 accent-brand-600"
                         checked={draft[o.key]}
                         disabled={saving}
                         onChange={(e) => setDraft((d) => ({ ...d, [o.key]: e.target.checked }))}

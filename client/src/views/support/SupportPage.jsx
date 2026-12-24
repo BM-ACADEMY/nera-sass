@@ -74,7 +74,7 @@ export default function SupportPage() {
               <li key={t.id}>
                 <Link to={`/support/tickets/${t.ticket_no}`} className="group flex items-center gap-4 px-5 py-4 transition-colors outline-none hover:bg-muted/60 focus-visible:bg-muted sm:px-6">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-slate-900 group-hover:text-teal-800">{t.subject}</span>
+                    <span className="block truncate text-sm font-semibold text-slate-900 group-hover:text-[color:var(--brand-text,var(--color-teal-800))]">{t.subject}</span>
                     <span className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-muted-foreground"><span className="font-medium text-slate-600">{t.ticket_no}</span><span>{TYPE_LABELS[t.type] || t.type}</span><span className="sm:hidden">{when(t.last_activity_at)}</span></span>
                   </span>
                   <span className="hidden text-right text-[13px] text-muted-foreground sm:block">{when(t.last_activity_at)}</span>

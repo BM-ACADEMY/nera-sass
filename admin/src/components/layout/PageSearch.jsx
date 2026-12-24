@@ -50,12 +50,12 @@ function SearchBody({ pages, onPick }) {
         {found.map((page, index) => (
           <li key={page.path} id={`page-search-${index}`} role="option" aria-selected={index === active}
             onMouseMove={() => { if (index !== active) setActive(index); }} onClick={() => onPick(page.path)}
-            className={cn('flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 transition-colors', index === active && 'bg-teal-50')}>
+            className={cn('flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 transition-colors', index === active && 'bg-[color:var(--brand-50,var(--color-teal-50))]')}>
             <span className="min-w-0 flex-1">
-              <span className={cn('block text-sm font-medium', index === active && 'text-teal-900')}>{page.label}</span>
+              <span className={cn('block text-sm font-medium', index === active && 'text-[color:var(--brand-text,var(--color-teal-900))]')}>{page.label}</span>
               <span className="block truncate text-xs text-muted-foreground">{page.desc}</span>
             </span>
-            {index === active && <FiCornerDownLeft size={15} className="shrink-0 text-teal-700" />}
+            {index === active && <FiCornerDownLeft size={15} className="shrink-0 text-[color:var(--brand-text,var(--color-teal-700))]" />}
           </li>
         ))}
         {!found.length && <li className="px-4 py-10 text-center text-sm text-muted-foreground">No page matches “{query}”</li>}

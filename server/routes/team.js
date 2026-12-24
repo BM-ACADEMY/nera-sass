@@ -68,6 +68,7 @@ router.get('/tenant', async (req, res) => {
         manage_team: can(req.identity, 'team.manage'),
         manage_settings: can(req.identity, 'tenant.settings'),
         manage_whatsapp: can(req.identity, 'whatsapp.manage'),
+        view_billing: can(req.identity, 'billing.view'),
         manage_billing: can(req.identity, 'billing.manage'),
         view_activity: can(req.identity, 'activity.view'),
         manage_integrations: can(req.identity, 'integrations.manage'),

@@ -50,6 +50,7 @@ class InboxError extends Error {
 
 const { describeInbound } = require('./waInboundText');
 const { consentKeywordChange } = require('./optOutKeywords');
+const { cleanButtons } = require('./templateText');
 
 const digits = (value) => String(value || '').replace(/\D/g, '');
 const windowOpen = (contact, now = Date.now()) => Boolean(contact?.last_inbound_at) && now - new Date(contact.last_inbound_at).getTime() < WINDOW_MS;
@@ -244,9 +245,10 @@ async function deliver(contact, { type, text, templateName, preview, extra, repl
     result = { ...record, status: 'sent', wa_message_id: wamid };
   } catch (error) {
     const reason = error.response?.data?.error?.error_user_msg || error.response?.data?.error?.message || error.message || 'Meta refused the message';
-    await PlatformWaMessages.updateOne({ id: record.id }, { $set: { status: 'failed', error: reason, error_code: error.response?.data?.error?.code ?? null } });
-    send = { httpStatus: error.response?.status || null, metaCode: error.response?.data?.error?.code ?? null, networkCode: error.code || null };
-    result = { ...record, status: 'failed', error: reason };
+    const metaCode = error.response?.data?.error?.code ?? null;
+    await PlatformWaMessages.updateOne({ id: record.id }, { $set: { status: 'failed', error: reason, error_code: metaCode } });
+    send = { httpStatus: error.response?.status || null, metaCode, networkCode: error.code || null };
+    result = { ...record, status: 'failed', error: reason, error_code: metaCode };
   }
   await PlatformWaContacts.updateOne({ id: contact.id }, { $set: {
     last_message_at: new Date(), last_message_preview: String(preview || text || '').slice(0, 160), last_message_direction: 'outbound', updated_at: new Date(),
@@ -620,7 +622,7 @@ async function listTemplates() {
     header_text: componentOf(t, 'HEADER')?.text || '',
     body: componentOf(t, 'BODY')?.text || '',
     footer: componentOf(t, 'FOOTER')?.text || '',
-    buttons: (componentOf(t, 'BUTTONS')?.buttons || []).map((b) => ({ type: upper(b.type), text: b.text || 'Copy offer code' })),
+    buttons: cleanButtons(componentOf(t, 'BUTTONS')?.buttons).map((b) => ({ ...b, text: b.text || 'Copy offer code' })),
     fields: templateFields(t),
   }));
 }
@@ -635,8 +637,9 @@ async function findTemplate(name, language) {
 const cleanParam = (value) => String(value ?? '').replace(/[\r\n\t]+/g, ' ').replace(/ {5,}/g, '    ').trim();
 
 /**
- * Builds the Meta `template` payload from the staff's values and the text
- * that is saved in the chat. values = { header, header_media_id, body: {name: value}, buttons: {index: value} }.
+ * Builds the Meta `template` payload from the staff's values, and the text and
+ * the snapshot ({ header, body, footer, buttons }, values filled in) that are
+ * saved in the chat. values = { header, header_media_id, body: {name: value}, buttons: {index: value} }.
  */
 function buildTemplateMessage(template, values = {}) {
   const { fields } = template;
@@ -653,7 +656,7 @@ function buildTemplateMessage(template, values = {}) {
   if (fields.header?.format === 'TEXT') {
     const value = need(values.header, 'the header value');
     components.push({ type: 'header', parameters: [textParam(fields.header.name, value)] });
-    headerText = headerText.replace(VARIABLE, value);
+    headerText = headerText.replace(VARIABLE, () => value);
   } else if (fields.header) {
     const id = String(values.header_media_id || '').trim();
     if (!id) throw new InboxError(400, `Add the header ${fields.header.format.toLowerCase()}`, 'TEMPLATE_VALUE_MISSING');
@@ -665,8 +668,12 @@ function buildTemplateMessage(template, values = {}) {
   for (const variable of fields.body) bodyValues[variable.name] = need(values.body?.[variable.name], `{{${variable.name}}}`);
   if (fields.body.length) components.push({ type: 'body', parameters: fields.body.map((v) => textParam(v.name, bodyValues[v.name])) });
 
+  const sentButtons = (template.buttons || []).map((b) => ({ ...b }));
   for (const button of fields.buttons) {
     const value = need(values.buttons?.[button.index], button.type === 'URL' ? `the link for "${button.text}"` : 'the offer code');
+    const shown = sentButtons[button.index];
+    if (shown && button.type === 'URL') shown.url = String(shown.url || '').replace(VARIABLE, () => value);
+    else if (shown) shown.code = value;
     components.push(button.type === 'URL'
       ? { type: 'button', sub_type: 'url', index: String(button.index), parameters: [{ type: 'text', text: value }] }
       : { type: 'button', sub_type: 'copy_code', index: String(button.index), parameters: [{ type: 'coupon_code', coupon_code: value }] });
@@ -676,6 +683,7 @@ function buildTemplateMessage(template, values = {}) {
   const text = [headerText, body, template.footer].filter(Boolean).join('\n\n') || `[Template] ${template.name}`;
   return {
     text,
+    snapshot: { header: headerText || '', body, footer: template.footer || '', buttons: sentButtons },
     payload: { type: 'template', template: { name: template.name, language: { code: template.language }, ...(components.length ? { components } : {}) } },
   };
 }
@@ -685,7 +693,7 @@ async function sendTemplate({ contactId, name, language, values, staff }) {
   const template = await findTemplate(name, language);
   const message = buildTemplateMessage(template, values);
   const contact = await loadContact(contactId);
-  return deliver(contact, { type: 'template', text: message.text, templateName: template.name }, message.payload, staff);
+  return deliver(contact, { type: 'template', text: message.text, templateName: template.name, extra: { template_snapshot: message.snapshot } }, message.payload, staff);
 }
 
 /** A new conversation always opens with an approved template. */
@@ -699,14 +707,15 @@ async function startConversation({ phone, name, templateName, language, values, 
   if (name && !contact.name) {
     await PlatformWaContacts.updateOne({ id: contact.id }, { $set: { name: String(name).trim().slice(0, 80) } });
   }
-  const message = await deliver(contact, { type: 'template', text: built.text, templateName: template.name }, built.payload, staff);
+  const message = await deliver(contact, { type: 'template', text: built.text, templateName: template.name, extra: { template_snapshot: built.snapshot } }, built.payload, staff);
   return { contact_id: contact.id, message };
 }
 
 /**
  * Sends a template that the caller already built (buildTemplateMessage) to a
  * number. `storedText` replaces the text kept in the admin inbox, so a secret
- * inside the message (a one-time sign-in link) never lands in chat history.
+ * inside the message (a one-time sign-in link) never lands in chat history;
+ * the snapshot carries the same secret, so it is not stored then either.
  */
 async function sendBuiltTemplate({ phone, template, built, storedText, staff }) {
   requireConfigured();
@@ -714,7 +723,8 @@ async function sendBuiltTemplate({ phone, template, built, storedText, staff }) 
   if (waId.length < 10 || waId.length > 15) throw new InboxError(400, 'Enter the number with its country code, for example 919876543210');
   const contact = await findOrCreateContact(waId, null);
   const text = storedText ?? built.text;
-  const message = await deliver(contact, { type: 'template', text, templateName: template.name }, built.payload, staff);
+  const extra = storedText === undefined ? { template_snapshot: built.snapshot } : undefined;
+  const message = await deliver(contact, { type: 'template', text, templateName: template.name, extra }, built.payload, staff);
   return { contact_id: contact.id, message };
 }
 

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { Panel } from '../../components/layout/PageKit.jsx';
 import { api } from '../../services/api.js';
+import { useBillingChanged } from '../../hooks/useBillingChanged.js';
 import { canSeeDeveloper, dashboardUsage } from './developerPolicy.js';
 
 const BAR = { error: 'bg-red-500', warn: 'bg-amber-500', ok: 'bg-teal-600' };
@@ -21,6 +22,8 @@ const Figure = ({ label, value }) => (
 // pages (same rule as the sidebar), so the dashboard is unchanged for others.
 export default function ApiUsageDashboardCard() {
   const [card, setCard] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useBillingChanged(useCallback(() => setAttempt((n) => n + 1), []));
 
   useEffect(() => {
     let active = true;
@@ -29,12 +32,12 @@ export default function ApiUsageDashboardCard() {
       .then((summary) => { if (active && summary?.enabled) setCard(dashboardUsage(summary)); })
       .catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   if (!card) return null;
   const tone = card.bar?.tone || 'ok';
   return (
-    <Panel title="Messaging API this month" action={<Link to="/developer/usage" className="inline-flex items-center gap-1 text-[13px] font-semibold text-teal-800 hover:underline">Usage &amp; Plan <ArrowRight size={15} /></Link>}>
+    <Panel title="Messaging API this month" action={<Link to="/developer/usage" className="inline-flex items-center gap-1 text-[13px] font-semibold text-[color:var(--brand-text,var(--color-teal-800))] hover:underline">Usage &amp; Plan <ArrowRight size={15} /></Link>}>
       <div className="flex flex-col gap-4 p-5 sm:px-6">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Figure label="Messages sent" value={num(card.sent)} />

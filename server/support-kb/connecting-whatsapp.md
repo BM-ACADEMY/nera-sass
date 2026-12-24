@@ -23,6 +23,13 @@
 - Marketing goes only to contacts who agreed to it. A contact who sends STOP gets no more marketing; START turns it on again.
 - If Meta lowers your number's quality, marketing is paused automatically and the owner gets an email. Replies to customers go on.
 
+## Our team answers
+- The steps in Meta and how long connecting takes
+- Using a number that is already in the WhatsApp or WhatsApp Business app, and what happens to its old chats
+- Moving a number from another provider, or changing the number later
+- Meta business verification, the verified badge and display names
+
+<!-- When a TODO is written into the text above, remove it here and in "Our team answers". -->
 <!-- TODO(team): step-by-step Meta setup for a customer (accounts, access, who does what) -->
 <!-- TODO(team): how long connecting a number usually takes -->
 <!-- TODO(team): can a number already used in the WhatsApp or WhatsApp Business app be connected, and what happens to its chats? -->

@@ -12,7 +12,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import PaymentsSection from '../billing/PaymentsSection.jsx';
 import { payOrder } from '../billing/razorpayCheckout.js';
+import { useBillingChanged } from '../../hooks/useBillingChanged.js';
+import { isApiOnly } from './workspaceTypePolicy.js';
 import { cn } from '@/lib/utils';
 
 const BAR_COLORS = { error: 'bg-red-500', warn: 'bg-amber-500', ok: 'bg-teal-600' };
@@ -22,14 +25,16 @@ const dateLabel = (value) => new Date(value).toLocaleDateString('en-IN', { day: 
 
 // Developer > Usage & Plan: GET /api/api-keys/usage. An API plan is paid with
 // Razorpay (30 days a payment) when the server says payments are open and the
-// user may manage billing; otherwise the cards say to contact us.
-export default function UsagePlanPage() {
+// user may manage billing; otherwise the cards say to contact us. API-only
+// workspaces have no Billing page, so payments and invoices are shown here.
+export default function UsagePlanPage({ workspace }) {
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [busy, setBusy] = useState('');
   const [me, setMe] = useState(null);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
+  useBillingChanged(load);
 
   useEffect(() => {
     let active = true;
@@ -65,7 +70,7 @@ export default function UsagePlanPage() {
     );
   }
 
-  const { plan, used } = summary;
+  const { plan, last_plan: lastPlan, used } = summary;
   const bar = usageBar(summary);
   const canPay = Boolean(summary.enabled && summary.payments?.can_pay);
   // A plan paid online and still running: bigger plans are upgrades, smaller ones wait for its end.
@@ -78,8 +83,10 @@ export default function UsagePlanPage() {
       {!summary.enabled && <Callout tone="warn">The Messaging API is switched off for this workspace. Contact us to switch it on.</Callout>}
 
       <div className="grid gap-5 @min-[52rem]:grid-cols-2">
-        <Panel title={plan ? `${plan.name} plan` : 'API plan'} action={plan ? <Badge variant="success">Active</Badge> : <Badge variant="muted">No plan</Badge>}
-          text={plan ? `${formatRupees(plan.price_inr)} a month + GST${summary.plan_until ? ` · paid until ${dateLabel(summary.plan_until)}` : ''}` : (canPay ? 'No API plan yet. Choose one below.' : 'No API plan yet. Contact us to choose one.')}>
+        <Panel title={plan ? `${plan.name} plan` : 'API plan'} action={plan ? <Badge variant="success">Active</Badge> : lastPlan ? <Badge variant="danger">Expired</Badge> : <Badge variant="muted">No plan</Badge>}
+          text={plan ? `${formatRupees(plan.price_inr)} a month + GST${summary.plan_until ? ` · paid until ${dateLabel(summary.plan_until)}` : ''}`
+            : lastPlan ? `Your ${lastPlan.name} plan expired on ${dateLabel(summary.last_plan_until)}. ${canPay ? 'Choose a plan below.' : 'Contact us to renew it.'}`
+              : (canPay ? 'No API plan yet. Choose one below.' : 'No API plan yet. Contact us to choose one.')}>
           {bar && (
             <div className="flex flex-col gap-3 p-5 sm:px-6">
               <div>
@@ -111,7 +118,7 @@ export default function UsagePlanPage() {
           {API_PLANS.map((p) => {
             const current = plan?.code === p.code;
             return (
-              <div key={p.code} className={cn('flex flex-col gap-2 rounded-xl border p-5', current ? 'border-teal-600 bg-teal-50/50 ring-1 ring-teal-600' : 'border-border')}>
+              <div key={p.code} className={cn('flex flex-col gap-2 rounded-xl border p-5', current ? 'border-[color:var(--brand-600,var(--color-teal-600))] bg-[color:var(--brand-50,var(--color-teal-50))]/50 ring-1 ring-[color:var(--brand-600,var(--color-teal-600))]' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-semibold">{p.name}</span>
                   {current && <Badge variant="info">Current plan</Badge>}
@@ -139,6 +146,10 @@ export default function UsagePlanPage() {
         </div>
         <p className="px-5 pb-5 text-[13px] text-muted-foreground sm:px-6">{PLAN_LIMIT_NOTE}</p>
       </Panel>
+
+      {isApiOnly(workspace) && workspace.permissions?.view_billing && (
+        <PaymentsSection manage={Boolean(workspace.permissions.manage_billing)} refreshKey={reloadKey} />
+      )}
     </Page>
   );
 }

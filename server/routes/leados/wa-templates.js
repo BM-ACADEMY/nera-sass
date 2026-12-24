@@ -7,6 +7,7 @@ const { runAsSystem, runAsTenant } = require('../../services/tenantContext');
 const { requirePermission, can, requireSection } = require('../../services/permissions');
 const { createTemplateApi, replyError, upload, TemplateApiError } = require('../../services/metaTemplateApi');
 const alerts = require('../../services/alerts');
+const { templateCategories, templateCategoryAllowed, CATEGORY_NOT_ALLOWED } = require('../../services/workspaceType');
 
 module.exports = function registerWaTemplateRoutes(app, ctx) {
   const { Clients, auth, META_GRAPH_VERSION } = ctx;
@@ -34,7 +35,10 @@ module.exports = function registerWaTemplateRoutes(app, ctx) {
   app.get('/api/wa-templates', auth, async (req, res) => {
     try {
       const brand = await brandOf();
-      if (!brand?.wa_business_id) return res.json({ configured: false, templates: [] });
+      // Sent only to an API-only workspace; without it every category is open.
+      const allowed = templateCategories(req.tenant);
+      const allowedCategories = allowed ? { allowed_categories: allowed } : {};
+      if (!brand?.wa_business_id) return res.json({ configured: false, templates: [], ...allowedCategories });
       if (req.query.refresh === '1') {
         const c = await context();
         await sys(() => api.refresh(c));
@@ -42,6 +46,7 @@ module.exports = function registerWaTemplateRoutes(app, ctx) {
       }
       return res.json({
         configured: true,
+        ...allowedCategories,
         can_manage: Boolean(brand.wa_access_token) && can(req.identity, 'templates.manage'),
         number: { display_phone_number: brand.whatsapp_number ? `+${String(brand.whatsapp_number).replace(/^\+/, '')}` : null, name: brand.name },
         templates: await sys(() => api.list(brand.wa_business_id)),
@@ -75,6 +80,7 @@ module.exports = function registerWaTemplateRoutes(app, ctx) {
 
   app.post('/api/wa-templates', auth, requireSection('templates'), manage, async (req, res) => {
     try {
+      if (!templateCategoryAllowed(req.tenant, req.body?.category)) return res.status(403).json(CATEGORY_NOT_ALLOWED);
       const c = await context();
       return res.status(201).json({ template: await sys(() => api.create(c, req.body)) });
     } catch (error) {
@@ -84,7 +90,11 @@ module.exports = function registerWaTemplateRoutes(app, ctx) {
 
   app.put('/api/wa-templates/:templateId', auth, requireSection('templates'), manage, async (req, res) => {
     try {
+      if (!templateCategoryAllowed(req.tenant, req.body?.category)) return res.status(403).json(CATEGORY_NOT_ALLOWED);
       const c = await context();
+      // An existing template in a locked category cannot be moved out of it here either.
+      const existing = await sys(() => api.findOwn(c.wabaId, req.params.templateId));
+      if (existing && !templateCategoryAllowed(req.tenant, existing.category)) return res.status(403).json(CATEGORY_NOT_ALLOWED);
       const { template } = await sys(() => api.update(c, req.params.templateId, req.body));
       // Back in review: the rejection notice is closed.
       await alerts.templateResubmitted(req.params.templateId).catch((e) => console.error('[wa-templates] Notice close failed:', e.message));
