@@ -19,6 +19,7 @@ Written for the developer of the customer's app (task #517, 12 Dec 2026). There 
 | 422 `TEMPLATE_NOT_FOUND`, `TEMPLATE_NOT_APPROVED`, `TEMPLATE_NOT_ALLOWED` | Template name wrong, not approved yet, or wrong category | Developer problem. Fix the template name or wait for approval. Do not retry in a loop. |
 | 429 `RESEND_TOO_SOON` | A code was sent less than 30 seconds ago | Wait `retry_after_seconds`, then allow "Resend". |
 | 429 `DAILY_LIMIT` | The number reached its daily limit (5 codes, 10 notifications) | Stop for today. Offer another way. |
+| 429 `PLAN_LIMIT` | The API plan's messages for this month are used up | Do not retry. Offer another way and upgrade the plan. |
 | 502 `SEND_FAILED` | WhatsApp refused or could not take the message | Show "We could not send the code on WhatsApp". Allow one retry after 30 seconds. Check `meta_code` and the log. |
 | 5xx / network error | Our side or the network | Retry once after a few seconds; if it fails again show a general error. |
 
