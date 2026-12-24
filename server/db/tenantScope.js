@@ -94,6 +94,7 @@ const TENANT_SCOPED = new Map([
   ['billing_orders', {}],
   ['invoices', {}],
   ['billing_alerts', {}],
+  ['announcement_views', {}],
 ]);
 
 const QUERY_OPS = [

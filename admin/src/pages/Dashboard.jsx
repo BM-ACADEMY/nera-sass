@@ -12,7 +12,7 @@ import TenantsList from '../components/TenantsList';
 import UsersPage from '../components/users/UsersPage';
 import AppSidebar from '../components/AppSidebar';
 import PageBreadcrumbs from '../components/PageBreadcrumbs';
-import { CampaignsIcon, NumbersIcon, PaymentsIcon, ReportsIcon, SupportIcon, TemplatesIcon, UsageIcon, UsersIcon, WaitlistIcon, WorkflowIcon, WorkspacesIcon } from '../components/NavIcons';
+import { CampaignsIcon, NumbersIcon, PaymentsIcon, PlansIcon, AnnouncementsIcon, ReportsIcon, SupportIcon, TemplatesIcon, UsageIcon, UsersIcon, WaitlistIcon, WorkflowIcon, WorkspacesIcon } from '../components/NavIcons';
 import InboxPage from './InboxPage';
 import StatsCards from '../components/StatsCards';
 import ClientsManagement from '../components/ClientsManagement';
@@ -27,8 +27,14 @@ import TemplatesPage from '../components/templates/TemplatesPage';
 import CampaignsPage from '../components/campaigns/CampaignsPage';
 import CustomizationPage from '../components/customization/CustomizationPage';
 import PaymentsPage from '../components/payments/PaymentsPage';
+import PlansPage from '../components/plans/PlansPage';
+import AnnouncementsPage from '../components/announcements/AnnouncementsPage';
 import axiosClient from '../api/axiosClient';
-import { disconnectRealtime, useLiveEvent, useLiveRefresh } from '../api/realtime';
+import { useLiveRefresh } from '../api/realtime';
+import { lockNow, useLockState } from '../api/appLock';
+import { signOut } from '../api/signOut';
+import AppLockDialog from '../components/applock/AppLockDialog';
+import { useNavCounts } from '../api/navCounts';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -64,8 +70,10 @@ const TAB_SLUGS = {
   workflows: 'workflow-logs',
   'founder-reports': 'founder-reports',
   payments: 'payments',
+  plans: 'plans-prices',
   usages: 'usages',
   waitlist: 'waitlist',
+  announcements: 'announcements',
   support: 'support-tickets',
   users: 'users',
   settings: 'settings',
@@ -188,51 +196,24 @@ const Dashboard = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Unread chats on the platform's own WhatsApp number (sidebar badge).
-  const [inboxUnread, setInboxUnread] = useState(0);
   const canInbox = Boolean(permissions['platform.inbox']);
   const canCampaigns = Boolean(permissions['platform.campaigns']);
   const canBilling = Boolean(permissions['platform.billing.view']);
+  const canAnnounce = Boolean(permissions['platform.announcements.manage']);
   const canCustomize = Boolean(permissions['platform.appearance.manage']);
   const canSendToClient = Boolean(permissions['platform.users.manage']);
-  const fetchInboxUnread = async () => {
-    try {
-      const res = await axiosClient.get('/admin/inbox/status');
-      setInboxUnread(res.data?.unread_conversations || 0);
-    } catch {
-      // the badge is optional
-    }
-  };
-  useEffect(() => {
-    if (canInbox) fetchInboxUnread();
-  }, [canInbox]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLiveEvent('platform_inbox:changed', () => { if (canInbox) fetchInboxUnread(); });
 
-  // Open support tickets (sidebar badge).
-  const [openTickets, setOpenTickets] = useState(0);
   const canSupport = Boolean(permissions['platform.support']);
-  const fetchOpenTickets = async () => {
-    try {
-      const res = await axiosClient.get('/admin/support/open-count');
-      setOpenTickets(res.data?.open || 0);
-    } catch {
-      // the badge is optional
-    }
-  };
-  useEffect(() => {
-    if (canSupport) fetchOpenTickets();
-  }, [canSupport]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLiveEvent('support:changed', () => { if (canSupport) fetchOpenTickets(); });
+  // Numbers and dots of the sidebar.
+  const nav = useNavCounts(activeTab, Boolean(userProfile));
 
   const handleLogout = () => {
-    disconnectRealtime();
-    // Ends this device's session on the server (My sessions). The token is
-    // passed explicitly because it is removed from storage right after.
-    const token = localStorage.getItem('adminToken');
-    if (token) axiosClient.post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
-    localStorage.removeItem('adminToken');
+    signOut();
     navigate('/login');
   };
+  const appLock = useLockState();
+  const [lockOpen, setLockOpen] = useState(false);
+  const handleLockNow = () => lockNow().catch((err) => toast.error(err.response?.data?.error || 'Could not lock. Please try again.'));
 
   // Tenant Lifecycle Actions
   const handleConfirmSuspend = async () => {
@@ -284,7 +265,8 @@ const Dashboard = () => {
       label: 'Customers',
       items: [
         { key: 'tenants', icon: WorkspacesIcon, label: 'Workspaces', desc: 'Every customer workspace, its owner and status' },
-        { key: 'support', icon: SupportIcon, label: 'Support Tickets', desc: 'Customer tickets, replies and chatbot results', badge: openTickets, badgeText: 'open', hidden: !canSupport },
+        { key: 'support', icon: SupportIcon, label: 'Support Tickets', desc: 'Customer tickets, replies and chatbot results', badge: nav.counts.support, badgeText: 'open tickets', hidden: !canSupport },
+        { key: 'announcements', icon: AnnouncementsIcon, label: 'Announcements', desc: 'Banners shown to customers in their panel', hidden: !canAnnounce },
       ],
     },
     {
@@ -293,16 +275,16 @@ const Dashboard = () => {
         { key: 'clients', icon: NumbersIcon, label: 'WhatsApp Numbers', desc: 'Meta accounts, numbers and which workspace uses them' },
         { key: 'templates', icon: TemplatesIcon, label: 'Templates', desc: 'Getnera and client message templates' },
         { key: 'campaigns', icon: CampaignsIcon, label: 'Campaigns', desc: 'Bulk messages from the Getnera number', hidden: !canCampaigns },
-        { key: 'inbox', label: 'WhatsApp Chat', desc: 'Chats on the Getnera number', whatsapp: true, badge: inboxUnread, hidden: !canInbox },
+        { key: 'inbox', label: 'WhatsApp Chat', desc: 'Chats on the Getnera number', whatsapp: true, badge: nav.counts.inbox, badgeText: 'unread chats', hidden: !canInbox },
       ],
     },
-    { label: 'Billing', items: [{ key: 'payments', icon: PaymentsIcon, label: 'Payments', desc: 'Razorpay payments of every workspace', hidden: !canBilling }] },
+    { label: 'Billing', items: [{ key: 'payments', icon: PaymentsIcon, label: 'Payments', desc: 'Razorpay payments of every workspace', dot: nav.dots.payments, badgeText: 'new payments', hidden: !canBilling }, { key: 'plans', icon: PlansIcon, label: 'Plans & prices', desc: 'Prices and limits of the full app and the Messaging API', hidden: !canBilling }] },
     { label: 'Usages', items: [{ key: 'usages', icon: UsageIcon, label: 'OpenRouter', desc: 'AI balance, spend and replies', hidden: !canViewUsage }] },
     {
       label: 'Insights',
       items: [
         { key: 'founder-reports', icon: ReportsIcon, label: 'Founder Reports', desc: 'Platform totals and daily reports' },
-        { key: 'waitlist', icon: WaitlistIcon, label: 'Waitlist', desc: 'Sign-ups from getnera.in' },
+        { key: 'waitlist', icon: WaitlistIcon, label: 'Waitlist', desc: 'Sign-ups from getnera.in', dot: nav.dots.waitlist, badgeText: 'new sign-ups' },
         { key: 'workflows', icon: WorkflowIcon, label: 'Workflow Logs', desc: 'n8n workflows and their runs' },
       ],
     },
@@ -354,6 +336,8 @@ const Dashboard = () => {
         workspaceCount={tenants.length}
         userCount={users.length}
         userProfile={userProfile}
+        onOpenAppLock={() => setLockOpen(true)}
+        onLockNow={appLock?.enabled ? () => leave(handleLockNow) : null}
         onLogout={() => leave(handleLogout)}
       />
 
@@ -447,6 +431,12 @@ const Dashboard = () => {
           {activeTab === 'payments' && (canBilling
             ? <PaymentsPage tenants={tenants} refreshKey={detailRefresh} />
             : userProfile && <p className="text-sm text-muted-foreground">You do not have access to payments.</p>)}
+          {activeTab === 'plans' && (canBilling
+            ? <PlansPage canManage={Boolean(permissions['platform.billing.manage'])} />
+            : userProfile && <p className="text-sm text-muted-foreground">You do not have access to plans.</p>)}
+          {activeTab === 'announcements' && (canAnnounce
+            ? <AnnouncementsPage />
+            : userProfile && <p className="text-sm text-muted-foreground">Founder access required.</p>)}
           {activeTab === 'customization' && (canCustomize
             ? <CustomizationPage guardRef={leaveGuard} />
             : userProfile && <p className="text-sm text-muted-foreground">Founder access required.</p>)}
@@ -459,6 +449,8 @@ const Dashboard = () => {
         <AssistantChat ask={askAssistant} suggestions={ASSISTANT_SUGGESTIONS} open={assistantOpen} onOpenChange={setAssistantOpen}
           bottom={activeTab === 'inbox' ? 'bottom-40' : 'bottom-4'} />
       )}
+
+      {lockOpen && <AppLockDialog onClose={() => setLockOpen(false)} />}
 
       {/* Provision Workspace Modal */}
       <Dialog open={isTenantModalOpen} onOpenChange={setIsTenantModalOpen}>

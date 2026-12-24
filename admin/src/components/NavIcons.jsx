@@ -68,6 +68,23 @@ export const PaymentsIcon = () => (
   </Svg>
 );
 
+// Plans & prices: a price tag.
+export const PlansIcon = () => (
+  <Svg>
+    <path d="M3 11.5V4a1 1 0 0 1 1-1h7.5L21 12.5 12.5 21z" />
+    <path className="ni-blink" d="M7.5 7.5h.01" />
+    <path className="ni-draw" pathLength="1" d="M10.5 13.5l3-3" />
+  </Svg>
+);
+
+// Announcements: a megaphone calling out.
+export const AnnouncementsIcon = () => (
+  <Svg>
+    <path d="M3 10v4h4l8 5V5L7 10zM7 14v5.5h3V16" />
+    <path className="ni-blink" d="M18.5 9a4.2 4.2 0 0 1 0 6" />
+  </Svg>
+);
+
 // Founder Reports: bars growing on a chart.
 export const ReportsIcon = () => (
   <Svg>

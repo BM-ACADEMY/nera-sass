@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { cleanEffects, effectAt, untilNextChange } from '../theme/seasonal.js';
 import { DEFAULT_THEME, MIN_CONTRAST, THEME_VARS, cleanTheme, contrast, pageBrand, themeVars } from '../theme/engine.js';
 
 const theme = (changes) => ({ ...DEFAULT_THEME, ...changes });
@@ -10,7 +11,7 @@ const colors = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}
   .concat(['#767676', '#777777', '#757575', '#064b4e', '#2563eb', '#ea580c']);
 
 test('both apps use the same theme files', () => {
-  for (const file of ['engine.js', 'runtime.js', 'theme.css']) {
+  for (const file of ['engine.js', 'runtime.js', 'theme.css', 'seasonal.js', 'effects.js', 'SeasonalEffect.jsx', 'SidebarLogo.jsx', 'AnnouncementPopup.jsx', 'announcement.css', 'NavBadge.jsx', 'navbadge.css']) {
     const read = (app) => readFileSync(new URL(`../../../${app}/src/theme/${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     assert.equal(read('admin'), read('client'), file);
   }
@@ -59,4 +60,17 @@ test('every variable is one that applyTheme clears, with a plain value', () => {
 
 test('cleanTheme drops anything that is not a valid setting', () => {
   assert.deepEqual(cleanTheme({ sidebarColor: 'red;}', noiseIntensity: 900, noiseSize: 'x', buttonColor: '#fff', css: 'x' }), { ...DEFAULT_THEME });
+});
+
+test('seasonal effects start and stop at the exact moment', () => {
+  const [start, end] = ['2026-12-19T18:30:00.000Z', '2026-12-26T18:30:00.000Z'];
+  const list = cleanEffects([{ effect: 'snow', intensity: 'low', starts_at: start, ends_at: end }, { effect: 'rain', intensity: 'low', starts_at: start, ends_at: end }, { effect: 'diya', intensity: 'low' }, null]);
+  assert.equal(list.length, 1);
+  assert.equal(effectAt(list, Date.parse(start) - 1), null);
+  assert.equal(effectAt(list, Date.parse(start)).effect, 'snow');
+  assert.equal(effectAt(list, Date.parse(end) - 1).effect, 'snow');
+  assert.equal(effectAt(list, Date.parse(end)), null);
+  assert.equal(untilNextChange(list, Date.parse(start) - 5), 5);
+  assert.equal(untilNextChange(list, Date.parse(end)), null);
+  assert.deepEqual(cleanEffects('x'), []);
 });

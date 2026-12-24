@@ -24,13 +24,15 @@ test('plan card actions and top-up validation', () => {
   assert.strictEqual(planAction(desk, { status: 'active', plan_code: 'desk', price_inr: 799 }), 'Renew for a month');
   assert.strictEqual(planAction(complete, { status: 'active', plan_code: 'desk', price_inr: 799 }), 'Upgrade');
   assert.strictEqual(planAction(desk, { status: 'active', plan_code: 'complete', price_inr: 3999 }), 'Switch');
+  // Staff may price a bigger plan lower: the order of the plans decides.
+  assert.strictEqual(planAction({ ...complete, sort_order: 3, price_inr: 1 }, { status: 'active', plan_code: 'desk', price_inr: 799 }, { sort_order: 1 }), 'Upgrade');
   assert.strictEqual(planAction(desk, { status: 'expired', plan_code: 'desk' }), 'Choose plan');
   const wallet = { topup_min_inr: 100, topup_max_inr: 100000 };
   assert.deepStrictEqual(validTopup('500', wallet), { ok: true, inr: 500 });
   assert.strictEqual(validTopup('50', wallet).ok, false);
   assert.strictEqual(validTopup('12.5', wallet).ok, false);
   assert.strictEqual(validTopup('1000000', wallet).ok, false);
-  assert.strictEqual(formatInr(123450), '₹1,234.5');
+  assert.strictEqual(formatInr(123450), '₹1,234.50');
   assert.strictEqual(canManageBilling({ permissions: { manage_billing: true } }), true);
   assert.strictEqual(canManageBilling({}), false);
   assert.strictEqual(ledgerLabel('ai_overage'), 'AI reply (beyond plan)');

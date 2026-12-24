@@ -6,6 +6,7 @@
 const { PlatformWaContacts, PlatformWaMessages, MetaWhatsappPhoneNumbers, Clients, Users, Tenants } = require('../models');
 const { escapeRegex } = require('../db/mongo');
 const inbox = require('../services/platformInbox');
+const { notifyStaff } = require('../services/realtime');
 const mediaStore = require('../services/mediaStore');
 const { addMissingParts } = require('../services/templateText');
 const multer = require('multer');
@@ -210,6 +211,7 @@ module.exports = function registerAdminInboxRoutes(router, { permit, fail }) {
   router.post('/inbox/conversations/:id/read', can, async (req, res) => {
     try {
       await PlatformWaContacts.updateOne({ id: Number(req.params.id) }, { $set: { unread_count: 0 } });
+      notifyStaff('nav:changed'); // the number in every open sidebar
       return res.json({ success: true });
     } catch (error) {
       return fail(res, error);

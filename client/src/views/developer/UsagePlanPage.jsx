@@ -4,7 +4,7 @@ import { FiCheck } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import { formatRupees } from '../settings/billingPolicy.js';
 import { Callout } from '../settings/SettingsKit.jsx';
-import { API_PLANS, PLAN_LIMIT_NOTE, monthLabel, usageBar } from './developerPolicy.js';
+import { PLAN_LIMIT_NOTE, isSmallerPlan, monthLabel, usageBar } from './developerPolicy.js';
 import { CardsSkeleton, HeaderSkeleton, LoadError, Page, PageHeader, Panel } from '../../components/layout/PageKit.jsx';
 import { MessageSplit } from './DeveloperKit.jsx';
 import UsageAlertsCard from './UsageAlertsCard.jsx';
@@ -71,6 +71,7 @@ export default function UsagePlanPage({ workspace }) {
   }
 
   const { plan, last_plan: lastPlan, used } = summary;
+  const apiPlans = summary.api_plans || [];
   const bar = usageBar(summary);
   const canPay = Boolean(summary.enabled && summary.payments?.can_pay);
   // A plan paid online and still running: bigger plans are upgrades, smaller ones wait for its end.
@@ -115,8 +116,10 @@ export default function UsagePlanPage({ workspace }) {
 
       <Panel title="API plans" text={`Prices are per month, plus GST. Messages count OTPs and notifications together.${canPay ? ' Pay online with Razorpay; each payment covers 30 days.' : ''}`}>
         <div className="grid gap-4 p-5 sm:grid-cols-2 sm:px-6 @min-[52rem]:grid-cols-3">
-          {API_PLANS.map((p) => {
+          {apiPlans.length === 0 && <p className="text-sm text-muted-foreground">No API plan is on sale right now. Contact us.</p>}
+          {apiPlans.map((p) => {
             const current = plan?.code === p.code;
+            const waits = paidRunning && isSmallerPlan(p.code, plan.code);
             return (
               <div key={p.code} className={cn('flex flex-col gap-2 rounded-xl border p-5', current ? 'border-[color:var(--brand-600,var(--color-teal-600))] bg-[color:var(--brand-50,var(--color-teal-50))]/50 ring-1 ring-[color:var(--brand-600,var(--color-teal-600))]' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2">
@@ -129,10 +132,10 @@ export default function UsagePlanPage({ workspace }) {
                   <li className="flex gap-2"><FiCheck className="mt-0.5 shrink-0 text-green-600" /> OTPs and notifications</li>
                 </ul>
                 {canPay ? (
-                  <Button className="mt-auto" variant={current ? 'outline' : 'default'} disabled={Boolean(busy) || (current && !summary.plan_until) || (paidRunning && p.price_inr < plan.price_inr)} onClick={() => buy(p.code)}>
+                  <Button className="mt-auto" variant={current ? 'outline' : 'default'} disabled={Boolean(busy) || (current && !summary.plan_until) || waits} onClick={() => buy(p.code)}>
                     {busy === p.code && <Spinner />}
                     {current ? (summary.plan_until ? 'Renew for 30 days' : 'Your plan')
-                      : paidRunning && p.price_inr < plan.price_inr ? `Available after ${dateLabel(summary.plan_until)}`
+                      : waits ? `Available after ${dateLabel(summary.plan_until)}`
                         : paidRunning ? 'Upgrade (pay the difference)' : `Pay ${formatRupees(p.price_inr)} + GST`}
                   </Button>
                 ) : (

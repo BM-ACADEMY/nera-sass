@@ -4,7 +4,7 @@
  * defaults below are only used to seed an empty catalogue (migration 037 or
  * ensureDefaultPlans at startup); after that the database wins.
  */
-const { Plans } = require('../../models');
+const { Plans, Subscriptions } = require('../../models');
 const { runAsSystem } = require('../tenantContext');
 const { insertIgnore } = require('../../db/mongo');
 
@@ -33,15 +33,12 @@ const DEFAULT_PLANS = Object.freeze([
 ]);
 
 class PlanError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
-
-const PLAN_FIELDS = ['code', 'name', 'description', 'price_inr', 'currency', 'billing_cycle', 'ai_replies_month',
-  'ai_overage_price_paise', 'seats_included', 'numbers_included', 'extra_seat_price_inr', 'extra_number_price_inr',
-  'features', 'is_active', 'sort_order'];
 
 // What a customer sees: the price list without internal metadata.
 function publicPlan(plan) {
@@ -120,53 +117,122 @@ async function planById(id) {
   return publicPlan(plan);
 }
 
-// Platform staff edit (routes/admin.js). Only known fields, validated.
-async function updatePlan(id, changes = {}) {
-  const set = {};
-  const nonNegativeInt = (v) => Number.isInteger(Number(v)) && Number(v) >= 0;
-  for (const field of PLAN_FIELDS) {
-    if (changes[field] === undefined || field === 'code') continue;
-    const value = changes[field];
-    switch (field) {
-      case 'name':
-      case 'description':
-      case 'currency':
-      case 'billing_cycle':
-        if (typeof value !== 'string' || value.length > 500) throw new PlanError(400, `Invalid ${field}`);
-        set[field] = value.trim();
-        break;
-      case 'price_inr':
-      case 'extra_seat_price_inr':
-      case 'extra_number_price_inr':
-        if (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 10000000) throw new PlanError(400, `Invalid ${field}`);
-        set[field] = Math.round(Number(value) * 100) / 100;
-        break;
-      case 'ai_replies_month':
-        if (!(Number(value) === -1 || nonNegativeInt(value))) throw new PlanError(400, 'ai_replies_month must be -1 (no limit) or a whole number');
-        set[field] = Number(value);
-        break;
-      case 'ai_overage_price_paise':
-      case 'seats_included':
-      case 'numbers_included':
-      case 'sort_order':
-        if (!nonNegativeInt(value)) throw new PlanError(400, `${field} must be a whole number`);
-        set[field] = Number(value);
-        break;
-      case 'features':
-        if (!Array.isArray(value) || value.length > 30 || value.some((f) => typeof f !== 'string' || f.length > 200)) throw new PlanError(400, 'features must be a list of short texts');
-        set[field] = value.map((f) => f.trim()).filter(Boolean);
-        break;
-      case 'is_active':
-        set[field] = Boolean(value);
-        break;
-      default:
-        break;
-    }
-  }
-  if (!Object.keys(set).length) throw new PlanError(400, 'Nothing to update');
-  const plan = await runAsSystem(() => Plans.findOneAndUpdate({ id: Number(id) }, { $set: { ...set, updated_at: new Date() } }, { new: true, projection: { _id: 0 } }).lean(), 'billing:plans');
-  if (!plan) throw new PlanError(404, 'Plan not found');
-  return publicPlan(plan);
+// ── Staff edits (routes/adminPlans.js) ───────────────────
+const MAX_PRICE_INR = 10000000;
+const twoDecimals = (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+
+function checkName(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (!name || name.length > 60) throw new PlanError(400, 'The name must have 1 to 60 characters');
+  return name;
 }
 
-module.exports = { DEFAULT_PLANS, PlanError, publicPlan, toPaise, withGst, gstRatePercent, ensureDefaultPlans, listPlans, planByCode, planById, updatePlan };
+/** Rupees before GST: at least 1 (or 0 = not sold, where allowed), at most 2 decimals. */
+function checkPrice(value, label, { zero = false } = {}) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value > MAX_PRICE_INR || !twoDecimals(value) || (value < 1 && !(zero && value === 0))) {
+    throw new PlanError(400, `${label} must be at least ₹1 with at most 2 decimals${zero ? ', or 0 when it is not sold' : ''}`);
+  }
+  return Math.round(value * 100) / 100;
+}
+
+/** The new updated_at, or 409 when the row is not the one the editor saw. */
+function nextStamp(current, expected, now) {
+  const ms = current ? new Date(current).getTime() : 0;
+  if (!expected || new Date(expected).getTime() !== ms) throw new PlanError(409, 'Someone else changed this plan meanwhile. Reload and check it again.', 'PLAN_CHANGED');
+  return new Date(Math.max(now.getTime(), ms + 1));
+}
+
+const wholeNumber = (value, label, min = 0) => {
+  if (!Number.isInteger(value) || value < min || value > 100000000) throw new PlanError(400, `${label} must be a whole number of at least ${min}`);
+  return value;
+};
+
+const EDITORS = {
+  name: checkName,
+  description(value) {
+    if (typeof value !== 'string' || value.length > 500) throw new PlanError(400, 'The description can have at most 500 characters');
+    return value.trim();
+  },
+  price_inr: (value) => checkPrice(value, 'The price'),
+  extra_seat_price_inr: (value) => checkPrice(value, 'The extra seat price', { zero: true }),
+  extra_number_price_inr: (value) => checkPrice(value, 'The extra number price', { zero: true }),
+  ai_replies_month: (value) => (value === -1 ? -1 : wholeNumber(value, 'AI replies')),
+  ai_overage_price_paise: (value) => wholeNumber(value, 'The price of an extra AI reply'),
+  seats_included: (value) => wholeNumber(value, 'Seats', 1),
+  numbers_included: (value) => wholeNumber(value, 'WhatsApp numbers', 1),
+  features(value) {
+    if (!Array.isArray(value) || value.length > 30 || value.some((f) => typeof f !== 'string' || f.length > 200)) throw new PlanError(400, 'Features must be a list of short texts');
+    return value.map((f) => f.trim()).filter(Boolean);
+  },
+  is_active(value) {
+    if (typeof value !== 'boolean') throw new PlanError(400, 'is_active must be true or false');
+    return value;
+  },
+};
+
+// The allowances a customer buys with a plan.
+const termsOf = (plan) => ({
+  ai_replies_month: plan.ai_replies_month,
+  ai_overage_price_paise: plan.ai_overage_price_paise,
+  seats_included: plan.seats_included,
+  numbers_included: plan.numbers_included,
+});
+
+/** The plan with the better of what was bought and what the plan gives now. */
+function withTerms(plan, terms) {
+  if (!plan || !terms) return plan;
+  const more = (a, b) => (a === -1 || b === -1 ? -1 : Math.max(a, b));
+  return {
+    ...plan,
+    ai_replies_month: more(plan.ai_replies_month, Number(terms.ai_replies_month ?? 0)),
+    ai_overage_price_paise: Math.min(plan.ai_overage_price_paise, Number(terms.ai_overage_price_paise ?? Infinity)),
+    seats_included: Math.max(plan.seats_included, Number(terms.seats_included || 0)),
+    numbers_included: Math.max(plan.numbers_included, Number(terms.numbers_included || 0)),
+  };
+}
+
+const runningOn = (planId, now) => ({ plan_id: planId, status: 'active', current_period_end: { $gt: now } });
+
+// Running subscriptions from before periods were kept get the values of today
+// written on them, so the change below cannot reach them.
+async function keepRunning(plan, now) {
+  const noPeriods = { 'periods.0': { $exists: false } };
+  const rows = await runAsSystem(() => Subscriptions.find({ ...runningOn(plan.id, now), ...noPeriods }, { _id: 0, id: 1, price_inr: 1, current_period_start: 1, current_period_end: 1 }).lean(), 'billing:plans');
+  for (const row of rows) {
+    const period = { from: row.current_period_start, until: row.current_period_end, price_paise: toPaise(row.price_inr ?? plan.price_inr), terms: termsOf(plan) };
+    await runAsSystem(() => Subscriptions.updateOne({ id: row.id, plan_id: plan.id, current_period_end: row.current_period_end, ...noPeriods }, { $set: { periods: [period] } }), 'billing:plans');
+  }
+}
+
+/** The price list for staff: also the inactive plans, and how many workspaces are on each. */
+async function listForStaff(now = new Date()) {
+  const rows = await runAsSystem(() => Plans.find({}, { _id: 0 }).sort({ sort_order: 1, price_inr: 1 }).lean(), 'billing:plans');
+  const customers = await runAsSystem(() => Promise.all(rows.map((row) => Subscriptions.countDocuments(runningOn(row.id, now)))), 'billing:plans');
+  return rows.map((row, i) => ({ ...publicPlan(row), updated_at: row.updated_at || null, customers: customers[i] }));
+}
+
+/**
+ * Staff edit. `expected` is the updated_at the editor saw: when the row has
+ * moved on, nothing is saved (409). Returns { before, after }.
+ */
+async function updatePlan(id, changes, { expected = null, now = new Date() } = {}) {
+  const set = {};
+  for (const [field, value] of Object.entries(changes || {})) {
+    if (!Object.hasOwn(EDITORS, field)) throw new PlanError(400, `Unknown field: ${field}`);
+    set[field] = EDITORS[field](value);
+  }
+  if (!Object.keys(set).length) throw new PlanError(400, 'Nothing to update');
+  const row = await runAsSystem(() => Plans.findOne({ id: Number(id) }, { _id: 0 }).lean(), 'billing:plans');
+  if (!row) throw new PlanError(404, 'Plan not found');
+  const stamp = nextStamp(row.updated_at, expected, now);
+  const before = publicPlan(row);
+  await keepRunning(before, now);
+  const after = await runAsSystem(() => Plans.findOneAndUpdate({ id: row.id, updated_at: row.updated_at }, { $set: { ...set, updated_at: stamp } }, { new: true, projection: { _id: 0 } }).lean(), 'billing:plans');
+  if (!after) throw new PlanError(409, 'Someone else changed this plan meanwhile. Reload and check it again.', 'PLAN_CHANGED');
+  return { before, after: publicPlan(after) };
+}
+
+module.exports = {
+  DEFAULT_PLANS, PlanError, publicPlan, toPaise, withGst, gstRatePercent, ensureDefaultPlans, listPlans, planByCode, planById,
+  checkName, checkPrice, nextStamp, termsOf, withTerms, listForStaff, updatePlan,
+};

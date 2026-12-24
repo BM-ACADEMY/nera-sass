@@ -7,6 +7,7 @@
 const express = require('express');
 const { rateLimit } = require('../utils/rateLimit');
 const { WaitlistSignups } = require('../models');
+const { notifyStaff } = require('../services/realtime');
 
 const router = express.Router();
 const limit = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many sign-ups from this connection. Please try again later.' });
@@ -63,6 +64,7 @@ router.post('/', limit, express.json({ limit: '10kb' }), async (req, res) => {
     }
     if (otp) value.otp_at = now;
     await WaitlistSignups.create([{ ...value, opt_in: true, opt_in_text: OPT_IN_TEXT, opt_in_at: now, created_at: now }]);
+    notifyStaff('nav:changed'); // the dot in the admin sidebar
     return res.status(201).json({ ok: true });
   } catch (error) {
     console.error('[public waitlist]', error?.message || error);

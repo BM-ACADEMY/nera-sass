@@ -34,6 +34,7 @@ const createMetaInventoryRouter = require('./adminMetaInventory');
 const { logScope } = require('../services/workflowLog');
 const n8nApi = require('../services/n8nApi');
 const billing = require('../services/billing');
+const paidPeriods = require('../services/billing/paidPeriods');
 const launchOffers = require('../services/launchOffers');
 const workspaceWelcome = require('../services/workspaceWelcome');
 const assistant = require('../services/assistant');
@@ -88,7 +89,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   const router = express.Router();
 
   router.get('/me', (req, res) => res.json({ user: req.user, assistant_enabled: assistant.enabled() && can(req.identity, 'platform.tenants.view'), permissions: Object.fromEntries(
-    ['platform.tenants.view', 'platform.tenants.manage', 'platform.tenants.export', 'platform.tenants.delete', 'platform.tenants.create', 'platform.users.manage', 'platform.staff.manage', 'platform.audit.view', 'platform.meta', 'platform.meta.admin', 'platform.inbox', 'platform.campaigns', 'platform.billing.view', 'platform.billing.manage', 'platform.openrouter.view', 'platform.appearance.manage', 'platform.support']
+    ['platform.tenants.view', 'platform.tenants.manage', 'platform.tenants.export', 'platform.tenants.delete', 'platform.tenants.create', 'platform.users.manage', 'platform.staff.manage', 'platform.audit.view', 'platform.meta', 'platform.meta.admin', 'platform.inbox', 'platform.campaigns', 'platform.billing.view', 'platform.billing.manage', 'platform.openrouter.view', 'platform.appearance.manage', 'platform.announcements.manage', 'platform.support']
       .map((p) => [p, can(req.identity, p)]),
   ) }));
 
@@ -107,6 +108,10 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   require('./adminCampaigns')(router, { permit, fail });
   // Theme of the Customer and Admin panels (Customization).
   require('./adminAppearance')(router, { permit, fail });
+  require('./adminPlans')(router, { permit, fail });
+  require('./adminAnnouncements')(router, { permit, fail });
+  // Sidebar numbers and dots: each only for staff who may open that page.
+  require('../services/navCounts').register(router);
   require('./adminTemplates')(router, { permit, fail, metaGraphVersion: metaInventory?.metaGraphVersion });
 
   // ── Tenants ───────────────────────────────────────────────
@@ -377,7 +382,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       const usage = await runAsTenant(tenant.id, async () => {
         const { month, row } = await messagingApiUsage.current();
         const live = await billingSubscriptions.active(tenant.id).catch(() => null);
-        return messagingApiRules.usageSummary({ row, month, apiPlanCode: messagingApiGate.settingsOf(tenant).api_plan, basePlanCode: live?.plan?.code || null });
+        return messagingApiRules.usageSummary({ row, month, apiPlan: billing.apiPlans.held(messagingApiGate.settingsOf(tenant)), basePlanCode: live?.plan?.code || null });
       });
       const raw = tenant.messaging_api || {};
       const changer = raw.changed_by != null
@@ -387,7 +392,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
         messaging_api: { ...messagingApiGate.settingsOf(tenant), changed_at: raw.changed_at || null, changed_by: raw.changed_by ?? null, changed_by_name: changer?.name || changer?.email || null },
         api_plan_source: await apiPlanSource(tenant),
         usage,
-        api_plans: Object.values(messagingApiRules.API_PLANS),
+        api_plans: Object.values(await billing.apiPlans.load()),
         connected_numbers: await connectedNumbers(tenant.id),
       });
     } catch (error) {
@@ -416,7 +421,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       const keepUntil = paidUntil && new Date(paidUntil) > new Date() && settings.api_plan && settings.api_plan === before.messaging_api.api_plan;
       const tenant = await Tenants.findOneAndUpdate(
         { id: tenantIdParam(req), status: 'active' },
-        { $set: { messaging_api: { ...settings, ...(keepUntil ? { api_plan_until: paidUntil, api_plan_granted_at: before.messaging_api.api_plan_granted_at || null } : {}), changed_at: new Date(), changed_by: req.user.id }, updated_at: new Date() } },
+        { $set: { messaging_api: { ...settings, ...(keepUntil ? { api_plan_until: paidUntil, api_plan_granted_at: before.messaging_api.api_plan_granted_at || null, api_plan_periods: before.messaging_api.api_plan_periods || [] } : {}), changed_at: new Date(), changed_by: req.user.id }, updated_at: new Date() } },
         { new: true, projection: { _id: 0 } },
       ).lean();
       if (!tenant) return res.status(404).json({ error: 'Tenant not found or not active' });
@@ -440,6 +445,12 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
     return { api_plan, api_plan_until, api_plan_source: await apiPlanSource(tenant) };
   };
 
+  // The plan's price and messages of today, kept with the days staff give.
+  const planToday = async (code) => {
+    const plan = (await billing.apiPlans.load())[code];
+    return { price_paise: billing.plans.toPaise(plan.price_inr), terms: billing.apiPlans.termsOf(plan) };
+  };
+
   // Gives an API plan for a number of days from now. No payment, no invoice.
   // Replaces whatever plan and end date were there.
   router.post('/tenants/:id/messaging-api/plan/grant', permit('platform.messaging_api.manage'), async (req, res) => {
@@ -452,9 +463,10 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       if (!before || before.status !== 'active') return res.status(404).json({ error: 'Tenant not found or not active' });
       const now = new Date();
       const until = new Date(now.getTime() + days * billingSubscriptions.DAY_MS);
+      const periods = [{ from: now, until, ...(await planToday(planCode)) }];
       const tenant = await Tenants.findOneAndUpdate(
         { id: before.id, status: 'active', 'messaging_api.enabled': true },
-        { $set: { 'messaging_api.api_plan': planCode, 'messaging_api.api_plan_until': until, 'messaging_api.api_plan_granted_at': now, 'messaging_api.changed_at': now, 'messaging_api.changed_by': req.user.id, updated_at: now } },
+        { $set: { 'messaging_api.api_plan': planCode, 'messaging_api.api_plan_until': until, 'messaging_api.api_plan_periods': periods, 'messaging_api.api_plan_granted_at': now, 'messaging_api.changed_at': now, 'messaging_api.changed_by': req.user.id, updated_at: now } },
         { new: true, projection: { _id: 0 } },
       ).lean();
       if (!tenant) return res.status(409).json({ error: 'Switch the Messaging API on for this workspace first', code: 'MESSAGING_API_NOT_ENABLED' });
@@ -478,11 +490,12 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       if (!raw.api_plan_until) return res.status(409).json({ error: 'This API plan has no end date, so there is nothing to extend', code: 'API_PLAN_NO_END_DATE' });
       const now = new Date();
       const until = new Date(Math.max(now.getTime(), new Date(raw.api_plan_until).getTime()) + days * billingSubscriptions.DAY_MS);
+      const periods = paidPeriods.extended(raw.api_plan_periods, { until, now, fallback: await planToday(raw.api_plan) });
       // Only if the plan is still as read above, so a payment or a second
       // click landing in between is never overwritten.
       const tenant = await Tenants.findOneAndUpdate(
         { id: before.id, status: 'active', 'messaging_api.api_plan': raw.api_plan, 'messaging_api.api_plan_until': raw.api_plan_until },
-        { $set: { 'messaging_api.api_plan_until': until, 'messaging_api.changed_at': now, 'messaging_api.changed_by': req.user.id, updated_at: now } },
+        { $set: { 'messaging_api.api_plan_until': until, 'messaging_api.api_plan_periods': periods, 'messaging_api.changed_at': now, 'messaging_api.changed_by': req.user.id, updated_at: now } },
         { new: true, projection: { _id: 0 } },
       ).lean();
       if (!tenant) return res.status(409).json({ error: 'The API plan changed just now. Reload and try again.', code: 'API_PLAN_CHANGED' });
@@ -1089,28 +1102,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
     }
   });
 
-  // ── Billing: price list and per-workspace plan / wallet ───────────────
-  router.get('/billing/plans', permit('platform.billing.view'), async (req, res) => {
-    try {
-      return res.json({ plans: await billing.plans.listPlans({ includeInactive: true }) });
-    } catch (error) {
-      return fail(res, error);
-    }
-  });
-
-  // Prices and allowances change here, in the plans table, never in code.
-  router.patch('/billing/plans/:planId', permit('platform.billing.manage'), async (req, res) => {
-    try {
-      const before = await billing.plans.planById(req.params.planId);
-      if (!before) return res.status(404).json({ error: 'Plan not found' });
-      const plan = await billing.plans.updatePlan(req.params.planId, req.body || {});
-      await audit.record(audit.EVENTS.PLAN_UPDATED, { req, targetType: 'plan', targetId: plan.id, meta: { code: plan.code, before: { price_inr: before.price_inr, ai_replies_month: before.ai_replies_month }, after: { price_inr: plan.price_inr, ai_replies_month: plan.ai_replies_month }, changes: Object.keys(req.body || {}) } });
-      return res.json({ plan });
-    } catch (error) {
-      return fail(res, error);
-    }
-  });
-
+  // ── Billing: payments and per-workspace plan / wallet (price list: adminPlans.js) ──
   // Razorpay payments of every workspace, filtered and paged. Read only.
   router.get('/billing/payments', permit('platform.billing.view'), async (req, res) => {
     try {

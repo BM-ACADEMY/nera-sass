@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import { setLocked } from './lockState';
 
 // Live updates from the API: the server emits "admin:changed" to signed-in
 // staff whenever something audited happens (a workspace created or suspended,
@@ -28,7 +29,11 @@ function ensureSocket() {
   });
   socket.on('connect', () => setStatus(true));
   socket.on('disconnect', () => setStatus(false));
-  socket.on('connect_error', () => setStatus(false));
+  socket.on('connect_error', (error) => {
+    setStatus(false);
+    if (error?.message === 'APP_LOCKED') setLocked(true);
+  });
+  socket.on('app:locked', () => setLocked(true));
   socket.on('admin:changed', (payload) => changeListeners.forEach((fn) => fn(payload)));
   return socket;
 }

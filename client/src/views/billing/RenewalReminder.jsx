@@ -92,11 +92,13 @@ function PlanBlock({ item, canPay, busy, onRenew }) {
 /**
  * The reminder that a plan is about to end or has ended. It opens once a day
  * for each stage and never blocks the app: Esc, the X and "Remind me later"
- * all close it. Mounted only for people who may manage billing.
+ * all close it. Mounted only for people who may manage billing. `onBusy(true)`
+ * while it is open or may still open: other popups wait for it.
  */
-export default function RenewalReminder({ tenantId, user }) {
+export default function RenewalReminder({ tenantId, user, onBusy }) {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
+  const [checked, setChecked] = useState(false);
   // '' | the kind being opened | 'checkout' (Razorpay is on screen) | 'verifying'
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -114,6 +116,7 @@ export default function RenewalReminder({ tenantId, user }) {
   useEffect(() => {
     let active = true;
     const run = () => check().then((answer) => {
+      if (active) setChecked(true);
       if (!active || !answer || !shouldShow(answer.items, readSeen(key), answer.today)) return;
       writeSeen(key, markSeen(answer.items, readSeen(key), answer.today));
       setData(answer);
@@ -130,6 +133,8 @@ export default function RenewalReminder({ tenantId, user }) {
     document.addEventListener('visibilitychange', onVisible);
     return () => { active = false; document.removeEventListener('visibilitychange', onVisible); };
   }, [check, key]);
+
+  useEffect(() => { onBusy?.(open || !checked); }, [open, checked, onBusy]);
 
   const renew = async (item) => {
     setBusy(item.kind);

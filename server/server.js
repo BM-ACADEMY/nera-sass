@@ -118,6 +118,16 @@ require('./services/realtime').setStaffSender((event, payload) => socketServer.t
 require('./services/realtime').setWorkspaceSender((event, payload) => io.emit(event, payload));
 // A signed-out session loses its live socket at once (sockets join session:<id>).
 require('./services/sessions').setDisconnector((ids) => ids.forEach((id) => socketServer.in(`session:${id}`).disconnectSockets(true)));
+// App lock (services/appLock.js): a locked session's tabs are told and cut off.
+// Sockets that only listen send no request that would notice the time is up.
+require('./services/sessions').setLocker((ids) => ids.forEach((id) => {
+  socketServer.in(`session:${id}`).emit('app:locked');
+  socketServer.in(`session:${id}`).disconnectSockets(true);
+}));
+setInterval(() => {
+  const ids = [...new Set([...socketServer.sockets.sockets.values()].map((socket) => socket.data.staffSessionId).filter(Boolean))];
+  require('./services/appLock').sweep(ids).catch((error) => console.error('[app-lock] Sweep failed:', error.message));
+}, 5000).unref();
 
 socketServer.on('connection', (socket) => {
   console.log(`[Socket.io] Client connected: ${socket.id}`);
@@ -607,6 +617,7 @@ app.use(friendlyErrorGuard);
 // Media that Meta downloads for outbound messages stays public (unguessable
 // names). Lead exports, archives and logs are never served statically: lead
 // exports are downloaded through the tenant-checked export route.
+app.use(['/uploads/platform', '/api/uploads/platform'], require('./services/platformImages').serve);
 const PRIVATE_UPLOADS = /^\/(lead-exports|tenant-archives)(\/|$)|\.log$/i;
 const publicUploads = [(req, res, next) => (PRIVATE_UPLOADS.test(req.path) ? res.status(404).end() : next()), express.static(path.join(__dirname, 'uploads'))];
 app.use('/uploads', ...publicUploads);
@@ -655,6 +666,9 @@ app.use('/api/activity', require('./routes/activity'));
 app.use('/api', require('./routes/team'));
 // Plans, subscription and wallet of the signed-in workspace (customer login).
 app.use('/api/billing', require('./routes/billing'));
+app.use('/api/app-lock', require('./routes/appLock'));
+app.use('/api/announcements', require('./routes/announcements'));
+app.use('/api', require('./routes/nav'));
 app.use('/api/shop', require('./routes/shop'));
 // Razorpay webhook for plan payments and wallet top-ups. Signed with
 // RAZORPAY_WEBHOOK_SECRET (503 until it is set); the tenant comes from the
@@ -1734,6 +1748,9 @@ function start() {
     require('./services/billing/plans').ensureDefaultPlans()
       .then(({ seeded }) => { if (seeded) console.log(`[Billing] Seeded ${seeded} default plans`); })
       .catch((error) => console.error('[Billing] Could not seed plans:', error.message));
+    require('./services/billing/apiPlans').ensureDefaultApiPlans()
+      .then(({ seeded }) => { if (seeded) console.log(`[Billing] Seeded ${seeded} Messaging API plans`); })
+      .catch((error) => console.error('[Billing] Could not seed the Messaging API plans:', error.message));
     startBackgroundJobs();
   })).catch((error) => {
     console.error(`[Startup] MongoDB connection failed (attempt ${n}): ${error.message}. The API is not listening yet; retrying in ${RETRY_MS / 1000}s. Check the network and that this machine's IP is allowed by the database firewall.`);

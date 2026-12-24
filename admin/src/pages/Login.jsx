@@ -78,6 +78,13 @@ const Login = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const savedForgot = React.useMemo(readForgot, []);
+  // Why the last login ended (axiosClient.js), shown once.
+  useEffect(() => {
+    const notice = sessionStorage.getItem('adminNotice');
+    if (!notice) return;
+    sessionStorage.removeItem('adminNotice');
+    toast.error(notice);
+  }, []);
   const [values, setValues] = useState({ email: location.state?.email || '', password: '' });
   const [step, setStep] = useState(savedForgot?.step || 'password'); // password | choose | verify | setup-choose | setup-email | setup-whatsapp-number | setup-whatsapp | setup-totp | codes
   const [loading, setLoading] = useState(false);

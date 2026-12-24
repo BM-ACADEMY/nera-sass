@@ -8,6 +8,7 @@
 const { Subscriptions } = require('../../models');
 const { runAsTenant, currentTenantId } = require('../tenantContext');
 const plansService = require('./plans');
+const periods = require('./paidPeriods');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Free trial (#526): the Complete plan for 7 days, AI replies capped for the whole trial.
@@ -34,12 +35,15 @@ async function current(tenantId = null) {
   return inTenant(tenantId, () => Subscriptions.findOne({}, { _id: 0 }).lean());
 }
 
-/** Active, paid subscription with its plan, or null. */
+/**
+ * Active, paid subscription with its plan, or null. The plan's allowances are
+ * the ones this customer holds: a cut by staff waits for the period to end.
+ */
 async function active(tenantId = null, now = new Date()) {
   const sub = await current(tenantId);
   if (!isLive(sub, now)) return null;
   const plan = await plansService.planById(sub.plan_id);
-  return { subscription: sub, plan };
+  return { subscription: sub, plan: plansService.withTerms(plan, periods.at(sub.periods, now)?.terms) };
 }
 
 /** What the customer sees about their subscription. */
@@ -68,9 +72,11 @@ function publicSubscription(sub, now = new Date()) {
  * Puts the workspace on `plan` for one month from now, or extends the current
  * period by a month when the same plan is still active (a renewal). Extras
  * carry over on a renewal; a plan change clears them (they are re-bought
- * against the new plan's prices).
+ * against the new plan's prices). `pricePaise` is the price before GST the
+ * customer paid for a month and `terms` the allowances of that moment; a staff
+ * grant leaves both out and takes the plan's.
  */
-async function activate({ tenantId = null, plan, orderId = null, paymentId = null, now = new Date(), source = 'payment', keepPeriod = false }) {
+async function activate({ tenantId = null, plan, orderId = null, paymentId = null, now = new Date(), source = 'payment', keepPeriod = false, pricePaise = null, terms = null }) {
   if (!plan) throw new Error('A plan is required to activate a subscription');
   return inTenant(tenantId, async () => {
     const existing = await Subscriptions.findOne({}, { _id: 0 }).lean();
@@ -84,15 +90,24 @@ async function activate({ tenantId = null, plan, orderId = null, paymentId = nul
     let periodEnd = addOneMonth(now);
     if (renewal) periodEnd = addOneMonth(new Date(existing.current_period_end));
     if (upgrade) periodEnd = new Date(existing.current_period_end);
+    const price = pricePaise ?? plansService.toPaise(plan.price_inr);
+    const bought = { from: renewal ? new Date(existing.current_period_end) : now, until: periodEnd, price_paise: price, terms: terms || plansService.termsOf(plan) };
+    // A renewal comes after what is already paid for. A row from before periods
+    // were kept has none for that part; it had the plan as it was until now.
+    const earlier = renewal ? periods.running(existing.periods, now) : [];
+    if (renewal && !earlier.length) {
+      earlier.push({ from: periodStart, until: bought.from, price_paise: plansService.toPaise(existing.price_inr ?? plan.price_inr), terms: plansService.termsOf(plan) });
+    }
     const set = {
       plan_id: plan.id,
       plan_code: plan.code,
       plan_name: plan.name,
-      price_inr: plan.price_inr,
+      price_inr: price / 100,
       currency: plan.currency || 'INR',
       status: 'active',
       current_period_start: periodStart,
       current_period_end: periodEnd,
+      periods: [...earlier, bought],
       razorpay_order_id: orderId,
       razorpay_payment_id: paymentId,
       activated_at: existing?.activated_at || now,
@@ -129,6 +144,7 @@ async function startTrial({ tenantId = null, plan, now = new Date(), source = 't
       status: 'active',
       current_period_start: now,
       current_period_end: new Date(now.getTime() + TRIAL_DAYS * DAY_MS),
+      periods: [{ from: now, until: new Date(now.getTime() + TRIAL_DAYS * DAY_MS), price_paise: 0, terms: plansService.termsOf(plan) }],
       razorpay_order_id: null,
       razorpay_payment_id: null,
       activated_at: existing?.activated_at || now,
@@ -159,7 +175,10 @@ async function extendDays({ tenantId = null, days, now = new Date() }) {
     if (!existing || existing.trial) return null;
     const base = isLive(existing, now) ? new Date(existing.current_period_end) : now;
     const end = new Date(base.getTime() + n * DAY_MS);
-    return Subscriptions.findOneAndUpdate({}, { $set: { current_period_end: end, status: 'active', updated_at: now } }, { new: true, projection: { _id: 0 } }).lean();
+    const set = { current_period_end: end, status: 'active', updated_at: now };
+    // Free days keep the price and the allowances of the period they extend.
+    if (existing.periods?.length) set.periods = periods.extended(existing.periods, { until: end, now });
+    return Subscriptions.findOneAndUpdate({}, { $set: set }, { new: true, projection: { _id: 0 } }).lean();
   });
 }
 

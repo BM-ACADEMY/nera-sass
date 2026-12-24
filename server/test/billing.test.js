@@ -7,8 +7,11 @@ const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('crypto');
 const request = require('supertest');
+const bcrypt = require('bcryptjs');
 const { startTestDb, stopTestDb, clearCollections, makeToken, TEST_INTERNAL_KEY } = require('./setup');
 
+const STAFF_PASSWORD = 'Founder-pass-1';
+const STAFF_HASH = bcrypt.hashSync(STAFF_PASSWORD, 4);
 const KEY_ID = 'rzp_test_dummy_key_id';
 const KEY_SECRET = 'test-dummy-razorpay-key-secret';
 const WEBHOOK_SECRET = 'test-dummy-razorpay-webhook-secret';
@@ -96,7 +99,13 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     const brand = await runAsTenant(tenantId, async () => (await Clients.create({ name: `Brand ${tenantId}`, phone_number_id: `PN${tenantId}`, wa_access_token: 'test-dummy-token' })).toObject());
     return { owner, agent, brand };
   }
-  const founder = () => createUser({ tenant_id: null, is_platform_staff: true, staff_role: 'founder', email: 'founder@nera.test', name: 'Founder' });
+  const founder = () => createUser({ tenant_id: null, is_platform_staff: true, staff_role: 'founder', email: 'founder@nera.test', name: 'Founder', password_hash: STAFF_HASH });
+  // Saves plan changes the way the admin page does: the version it loaded and the password.
+  const changePlan = async (staff, plan, changes) => {
+    const list = await request(app).get('/api/admin/billing/plans').set(bearer(staff));
+    const { updated_at } = list.body.plans.find((p) => p.id === plan.id);
+    return request(app).patch(`/api/admin/billing/plans/${plan.id}`).set(bearer(staff)).send({ changes, updated_at, password: STAFF_PASSWORD });
+  };
   const checkoutSignature = (orderId, paymentId) => crypto.createHmac('sha256', KEY_SECRET).update(`${orderId}|${paymentId}`).digest('hex');
   const webhookBody = (orderId, paymentId, amount, extra = {}) => JSON.stringify({
     event: 'payment.captured',
@@ -159,7 +168,7 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     // Platform Admin changes a price in the table; the next order uses it.
     const staff = await founder();
     const desk = res.body.plans[0];
-    const patched = await request(app).patch(`/api/admin/billing/plans/${desk.id}`).set(bearer(staff)).send({ price_inr: 899, ai_replies_month: 250 });
+    const patched = await changePlan(staff, desk, { price_inr: 899, ai_replies_month: 250 });
     assert.strictEqual(patched.status, 200, JSON.stringify(patched.body));
     assert.strictEqual(patched.body.plan.price_inr, 899);
     const order = await request(app).post('/api/billing/orders').set(bearer(owner)).send({ purpose: 'subscription', plan_code: 'desk', amount_inr: 1 });
@@ -482,7 +491,7 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     const ws = await aiWorkspace(1);
     const staff = await founder();
     const desk = await billing.plans.planByCode('desk');
-    await request(app).patch(`/api/admin/billing/plans/${desk.id}`).set(bearer(staff)).send({ ai_replies_month: 2 });
+    await changePlan(staff, desk, { ai_replies_month: 2 });
     await subscribe(ws.owner, 'desk');
 
     assert.strictEqual((await aiReply(1, ws, 'one')).body.sent, true);
@@ -511,7 +520,7 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     const staff = await founder();
     const desk = await billing.plans.planByCode('desk');
     // 10 replies included, then ₹1 each from the wallet.
-    await request(app).patch(`/api/admin/billing/plans/${desk.id}`).set(bearer(staff)).send({ ai_replies_month: 10, ai_overage_price_paise: 100 });
+    await changePlan(staff, desk, { ai_replies_month: 10, ai_overage_price_paise: 100 });
     await subscribe(ws.owner, 'desk');
     await topUp(ws.owner, 1, 100); // ₹100 = 10,000 paise... minimum top-up is ₹100
     assert.strictEqual(await balance(1), 10000);
@@ -549,7 +558,7 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     const ws = await aiWorkspace(1);
     const staff = await founder();
     const desk = await billing.plans.planByCode('desk');
-    await request(app).patch(`/api/admin/billing/plans/${desk.id}`).set(bearer(staff)).send({ ai_replies_month: 1, ai_overage_price_paise: 500 });
+    await changePlan(staff, desk, { ai_replies_month: 1, ai_overage_price_paise: 500 });
     await subscribe(ws.owner, 'desk');
     const send = () => request(app).post('/api/internal/send-reply').set(service(1)).send({ lead_id: ws.lead.id, message: 'Hello from WF1' });
     assert.strictEqual((await send()).status, 200);

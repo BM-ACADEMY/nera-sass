@@ -16,6 +16,7 @@ const usage = require('../services/messagingApiUsage');
 const rules = require('../services/messagingApiRules');
 const gate = require('../services/messagingApiGate');
 const subscriptions = require('../services/billing/subscriptions');
+const apiPlans = require('../services/billing/apiPlans');
 
 const router = express.Router();
 
@@ -44,7 +45,7 @@ const handle = (fn) => async (req, res) => {
 router.get('/usage', handle(async ({ tenant }) => {
   const { month, row } = await usage.current();
   const live = await subscriptions.active(tenant.id).catch(() => null);
-  return rules.usageSummary({ row, month, apiPlanCode: gate.settingsOf(tenant).api_plan, basePlanCode: live?.plan?.code || null });
+  return rules.usageSummary({ row, month, apiPlan: apiPlans.held(gate.settingsOf(tenant)), basePlanCode: live?.plan?.code || null });
 }));
 
 // One-time codes: 6 digits, 5 minutes, 3 tries, 30 seconds between sends.

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getLocked, isAppLocked, setLocked } from './lockState';
 import { shouldEndSession } from './sessionPolicy';
 
 const axiosClient = axios.create({
@@ -25,7 +26,11 @@ axiosClient.interceptors.request.use(
 // Interceptor to handle auth errors globally. Only an unusable session signs
 // the user out (see sessionPolicy.js); a permission denial is left to the view.
 axiosClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Asked before app lock closed the pages: nobody may keep the answer.
+    if (getLocked() && !response.config.url?.startsWith('/app-lock')) return Promise.reject(new axios.CanceledError('App lock is on'));
+    return response;
+  },
   (error) => {
     // No answer at all: the API server is down or still starting (it waits for
     // the database). Every view shows this instead of its generic failure text.
@@ -36,8 +41,10 @@ axiosClient.interceptors.response.use(
       };
       return Promise.reject(error);
     }
+    if (error.response && isAppLocked(error.response.status, error.response.data)) setLocked(true);
     if (error.response && shouldEndSession(error.response.status, error.response.data)) {
       localStorage.removeItem('adminToken');
+      if (error.response.data?.code === 'APP_LOCK_SESSION_ENDED') sessionStorage.setItem('adminNotice', error.response.data.error);
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }

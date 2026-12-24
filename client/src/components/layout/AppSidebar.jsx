@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { io as socketIO } from 'socket.io-client';
 import { FiSettings, FiLogOut, FiMoreVertical, FiCreditCard, FiMonitor } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
+import { IoSparklesOutline } from 'react-icons/io5';
 import getneraLogo from '../../assets/gn-logo-light.png';
 import {
   BrainIcon, CalendarIcon, CampaignsIcon, DashboardIcon, DeliveryIcon, DocsIcon, KeysIcon, LeadsIcon, NumbersIcon,
@@ -15,15 +16,21 @@ import { canSeeDeveloper } from '../../views/developer/developerPolicy.js';
 import { useApiOnly } from '../../views/developer/ApiOnlyContext.js';
 import { menuForWorkspace } from '../../views/developer/workspaceTypePolicy.js';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useNavCounts } from '../../hooks/useNavCounts.js';
+import { getLogo, setEffectsOff, subscribeTheme } from '../../theme/runtime.js';
+import SidebarLogo from '../../theme/SidebarLogo.jsx';
+import NavBadge from '../../theme/NavBadge.jsx';
+import SeasonalEffect, { useActiveEffect, useEffectsOff } from '../../theme/SeasonalEffect.jsx';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
-  SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar,
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar,
 } from '@/components/ui/sidebar';
 
 // The customer panel menu, in the same sections and look as the admin panel.
 // Settings, Billing and sign-out live in the profile menu at the bottom.
 // `section`: shown only to people given that section (Owners have all);
+// `page`: its number or dot in GET /api/nav/counts.
 // `permission`: shown only with that GET /api/tenant permission flag.
 export const SECTIONS = [
   { label: 'Overview', items: [{ path: '/dashboard', icon: DashboardIcon, label: 'Dashboard', section: 'dashboard' }] },
@@ -31,7 +38,7 @@ export const SECTIONS = [
     label: 'Sales',
     items: [
       { path: '/leads', icon: LeadsIcon, label: 'Leads', section: 'leads' },
-      { path: '/sales-tasks', icon: TasksIcon, label: 'Sales Task', badge: 'tasks', section: 'sales_tasks' },
+      { path: '/sales-tasks', icon: TasksIcon, label: 'Sales Task', page: 'tasks', badgeText: 'unread tasks', section: 'sales_tasks' },
     ],
   },
   // Only for people who may see the team (GET /api/tenant permissions.view_team).
@@ -39,10 +46,10 @@ export const SECTIONS = [
   {
     label: 'WhatsApp',
     items: [
-      { path: '/inbox', label: 'WhatsApp Chat', whatsapp: true, section: 'inbox' },
+      { path: '/inbox', label: 'WhatsApp Chat', whatsapp: true, page: 'inbox', badgeText: 'unread chats', section: 'inbox' },
       // Connecting the number is for Owners.
       { path: '/whatsapp', icon: NumbersIcon, label: 'WhatsApp Number', permission: 'manage_whatsapp' },
-      { path: '/templates', icon: TemplatesIcon, label: 'Templates', section: 'templates' },
+      { path: '/templates', icon: TemplatesIcon, label: 'Templates', page: 'templates', badgeText: 'newly reviewed templates', section: 'templates' },
       { path: '/campaigns', icon: CampaignsIcon, label: 'Campaigns', section: 'campaigns' },
     ],
   },
@@ -75,8 +82,10 @@ const AppSidebar = ({ onLogout, workspace }) => {
   const location = useLocation();
   const { user } = useAuth();
   const { isMobile, setOpenMobile } = useSidebar();
-  const [taskUnread, setTaskUnread] = useState(0);
   const apiOnly = useApiOnly();
+  const logo = useSyncExternalStore(subscribeTheme, getLogo);
+  const effect = useActiveEffect();
+  const effectsOff = useEffectsOff();
   const access = {
     view_team: canSeeTeam(workspace.permissions),
     manage_whatsapp: Boolean(workspace.permissions?.manage_whatsapp),
@@ -84,13 +93,13 @@ const AppSidebar = ({ onLogout, workspace }) => {
     sections: Array.isArray(workspace.sections) ? workspace.sections : mySections(user),
   };
   const canTasks = !apiOnly && hasSection(access.sections, 'sales_tasks');
+  const { counts, dots, refresh } = useNavCounts(location.pathname.startsWith('/templates') ? 'templates' : null);
 
   useEffect(() => {
-    if (!canTasks) return undefined;
-    api.get('/sales-tasks/unread-count').then((d) => setTaskUnread(d.count || 0)).catch(() => {});
     const socket = socketIO(api.baseUrl, { auth: { token: localStorage.getItem('leados_token') }, transports: ['websocket', 'polling'] });
     socket.on('sales_task_update', (data) => {
-      setTaskUnread(data.unread_count || 0);
+      if (!canTasks) return;
+      refresh();
       if (data.event === 'created' && data.task && 'Notification' in window && Notification.permission === 'granted') {
         const labels = { call: 'New demo call booked', hot_lead: 'New hot lead', followup: 'New follow-up task', overdue: 'Overdue follow-up' };
         const notification = new Notification(labels[data.task.task_type] || 'New sales task', { body: 'Click to open the lead conversation.', tag: `sales-task-${data.task.id}` });
@@ -102,8 +111,10 @@ const AppSidebar = ({ onLogout, workspace }) => {
         };
       }
     });
+    socket.on('incoming_message', refresh);
+    socket.on('nav:changed', refresh);
     return () => socket.disconnect();
-  }, [navigate, canTasks]);
+  }, [navigate, canTasks, refresh]);
 
   const go = (path) => {
     if (path === '/sales-tasks' && 'Notification' in window && Notification.permission === 'default') {
@@ -113,15 +124,15 @@ const AppSidebar = ({ onLogout, workspace }) => {
     if (isMobile) setOpenMobile(false);
   };
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(`${path}/`);
-  const badgeOf = (item) => (item.badge === 'tasks' ? taskUnread : 0);
 
   return (
     <Sidebar collapsible="icon" className="getnera-sidebar">
+      <SeasonalEffect />
       <SidebarHeader className="border-b border-sidebar-border/70 px-2 py-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="getnera-brand group-data-[collapsible=icon]:size-9! hover:bg-transparent active:bg-transparent">
-              <img src={getneraLogo} alt="" className="size-9 shrink-0 rounded-lg bg-sidebar-logo object-contain" />
+              <SidebarLogo src={logo} fallback={getneraLogo} className="size-9 rounded-lg" />
               <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate text-[15px] font-bold tracking-tight text-sidebar-accent-foreground">Getnera</span>
                 <span className="truncate text-[11px] text-sidebar-muted">{user?.tenant_name || 'Your workspace'}</span>
@@ -139,21 +150,20 @@ const AppSidebar = ({ onLogout, workspace }) => {
               <SidebarMenu className="gap-0.5">
                 {section.items.map((item) => {
                   const Icon = item.icon;
-                  const badge = badgeOf(item);
+                  const badge = counts[item.page] || 0;
+                  const dot = Boolean(dots[item.page]);
                   return (
                     <SidebarMenuItem key={item.path}>
                       <SidebarMenuButton
                         isActive={isActive(item.path)}
-                        tooltip={badge ? `${item.label} (${badge})` : item.label}
+                        tooltip={badge || dot ? `${item.label} (${badge ? `${badge} ` : ''}${item.badgeText})` : item.label}
                         onClick={() => go(item.path)}
                         className="getnera-nav-item group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!"
                       >
                         <span className="getnera-nav-icon">{item.whatsapp ? <FaWhatsapp className="ni-whatsapp" /> : <Icon />}</span>
                         <span className="getnera-nav-label">{item.label}</span>
+                        <NavBadge count={badge} dot={dot} text={item.badgeText} />
                       </SidebarMenuButton>
-                      {badge > 0 && (
-                        <SidebarMenuBadge className="top-1/2! right-2 -translate-y-1/2 rounded-full bg-teal-300 text-teal-950 peer-data-[active=true]/menu-button:text-teal-950">{badge > 99 ? '99+' : badge}</SidebarMenuBadge>
-                      )}
                     </SidebarMenuItem>
                   );
                 })}
@@ -190,6 +200,7 @@ const AppSidebar = ({ onLogout, workspace }) => {
                 {/* API only workspaces: their plan is on Developer → Usage & Plan. */}
                 {user?.role !== 'staff' && !apiOnly && <DropdownMenuItem onSelect={() => go('/billing')}><FiCreditCard /> Billing</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => go('/account/sessions')}><FiMonitor /> My sessions</DropdownMenuItem>
+                {effect && <DropdownMenuItem onSelect={() => setEffectsOff(!effectsOff)}><IoSparklesOutline /> {effectsOff ? 'Turn on effects' : 'Turn off effects'}</DropdownMenuItem>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={onLogout}><FiLogOut /> Log out</DropdownMenuItem>
               </DropdownMenuContent>

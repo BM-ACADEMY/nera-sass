@@ -1,9 +1,13 @@
 // What the Billing tab shows, worked out from the server's own answers
 // (GET /api/billing/summary and /plans). The server checks every change again.
 
-export const formatInr = (paise) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+// ₹299, but ₹555.50 and never ₹555.5.
+export const formatRupees = (inr) => {
+  const value = Number(inr || 0);
+  return `₹${value.toLocaleString('en-IN', { minimumFractionDigits: value % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+};
 
-export const formatRupees = (inr) => `₹${Number(inr || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+export const formatInr = (paise) => formatRupees(Number(paise || 0) / 100);
 
 export const canManageBilling = (summary) => Boolean(summary?.permissions?.manage_billing);
 
@@ -51,11 +55,13 @@ export function trialLine(summary) {
   return `Free trial · ends ${trialDate(sub.current_period_end)} · AI replies ${used} of ${cap}`;
 }
 
-// Button text on a plan card given the current subscription.
-export function planAction(plan, subscription) {
+// Button text on a plan card given the current subscription. The order of the
+// plans says which one is bigger, not the price (`current`: the plan held now).
+export function planAction(plan, subscription, current = null) {
   if (!subscription || subscription.status !== 'active' || subscription.trial) return 'Choose plan';
   if (subscription.plan_code === plan.code) return 'Renew for a month';
-  return plan.price_inr > (subscription.price_inr || 0) ? 'Upgrade' : 'Switch';
+  const bigger = current?.sort_order != null && plan.sort_order != null ? plan.sort_order > current.sort_order : plan.price_inr > (subscription.price_inr || 0);
+  return bigger ? 'Upgrade' : 'Switch';
 }
 
 // Whole rupees between the server's limits.

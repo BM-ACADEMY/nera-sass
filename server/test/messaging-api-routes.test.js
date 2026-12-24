@@ -370,7 +370,8 @@ test('GET /api/api-keys/usage and GET /api/tenant: this month against the plan, 
   assert.strictEqual(res.body.messages_left, 29999);
   // Same numbers as the API key's own /api/v1/usage.
   const v1 = await request(app).get('/api/v1/usage').set('Authorization', `Bearer ${keys.a}`);
-  const { enabled, payments, plan_until: planUntil, ...rest } = res.body;
+  const { enabled, payments, plan_until: planUntil, api_plans: apiPlans, ...rest } = res.body;
+  assert.deepStrictEqual(apiPlans.map((p) => p.code), ['starter', 'growth', 'scale']);
   assert.deepStrictEqual(rest, v1.body);
   assert.strictEqual(planUntil, null); // set by staff, not paid online
   assert.strictEqual(payments.can_pay, false); // online payment is off in this suite

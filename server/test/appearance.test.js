@@ -4,6 +4,9 @@
  */
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
@@ -14,11 +17,15 @@ const hash = bcrypt.hashSync(PASSWORD, 4);
 let app;
 
 test.before(async () => {
+  process.env.UPLOADS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nera-appearance-'));
   Object.assign(process.env, { NERA_NO_AUTOSTART: 'true', JOBS_ENABLED: 'false', AUTH_RATE_LIMIT: 'off', EMAIL_DELIVERY: 'memory' });
   await startTestDb();
   ({ app } = require('../server'));
 });
-test.after(stopTestDb);
+test.after(async () => {
+  await stopTestDb();
+  fs.rmSync(process.env.UPLOADS_DIR, { recursive: true, force: true });
+});
 
 test('Customization', async (t) => {
   const { Users, Tenants, UserSessions, AuditEvents, PlatformAppearance } = require('../models');
@@ -151,7 +158,7 @@ test('Customization', async (t) => {
   await t.test('save: one panel at a time, audited, public at once', async () => {
     const { founder, login, unlock } = await seedUnlocked();
     const first = await call('get', '', login, { unlock });
-    assert.deepStrictEqual(first.body, { customer: { ...DEFAULT, updated_by: null, updated_at: null }, admin: { ...DEFAULT, updated_by: null, updated_at: null } });
+    assert.deepStrictEqual(first.body, { customer: { ...DEFAULT, updated_by: null, updated_at: null }, admin: { ...DEFAULT, updated_by: null, updated_at: null }, logos: { customer: null, admin: null }, effects: { customer: [], admin: [] } });
     const saved = await call('put', '/customer', login, { unlock, body: NAVY });
     assert.strictEqual(saved.status, 200, JSON.stringify(saved.body));
     const after = (await call('get', '', login, { unlock })).body;
@@ -209,11 +216,142 @@ test('Customization', async (t) => {
     await call('put', '/customer', login, { unlock, body: NAVY });
     const res = await request(app).get('/api/public/appearance/customer');
     assert.strictEqual(res.status, 200);
-    assert.deepStrictEqual(res.body, { panel: 'customer', theme: NAVY_STORED });
+    assert.deepStrictEqual(res.body, { panel: 'customer', theme: NAVY_STORED, logo: null, effects: [] });
     assert.strictEqual(res.headers['cache-control'], 'public, max-age=60');
     assert.strictEqual((await request(app).get('/api/public/appearance/other')).status, 404);
     assert.strictEqual((await request(app).get('/api/public/appearance/__proto__')).status, 404);
     await PlatformAppearance.updateOne({ key: 'platform' }, { $set: { 'customer.sidebarColor': 'red;}' } });
     assert.deepStrictEqual((await request(app).get('/api/public/appearance/customer')).body.theme, DEFAULT);
+  });
+
+  // ── Logo ──
+  const sharp = require('sharp');
+  const folder = path.join(process.env.UPLOADS_DIR, 'platform');
+  const stored = () => (fs.existsSync(folder) ? fs.readdirSync(folder) : []);
+  const picture = (width, height, format = 'png') => sharp({ create: { width, height, channels: 3, background: '#cc2200' } }).toFormat(format).toBuffer();
+  const sendLogo = (panel, login, unlock, file, { fields = {}, name = 'logo.png', type = 'image/png' } = {}) => {
+    const req = request(app).put(`/api/admin/appearance/${panel}/logo`).set('Authorization', `Bearer ${login}`);
+    if (unlock) req.set('x-appearance-unlock', unlock);
+    for (const [key, value] of Object.entries(fields)) req.field(key, value);
+    return file ? req.attach('image', file, { filename: name, contentType: type }) : req;
+  };
+  const publicOf = async (panel) => (await request(app).get(`/api/public/appearance/${panel}`)).body;
+
+  await t.test('logo: always a new 192px WebP; replacing and removing delete the old file', async () => {
+    const { login, unlock } = await seedUnlocked();
+    const jpg = await sharp(await picture(600, 300)).withExif({ IFD0: { Copyright: 'secret-note' } }).jpeg().toBuffer();
+    // The name and type are ignored.
+    const first = await sendLogo('admin', login, unlock, jpg, { name: '../../evil.html', type: 'text/html', fields: { background: '#FFFFFF' } });
+    assert.strictEqual(first.status, 200, JSON.stringify(first.body));
+    assert.match(first.body.logo, /^\/uploads\/platform\/[a-f0-9]{32}\.webp$/);
+    const file = await request(app).get(first.body.logo).buffer(true).parse((res, done) => { const parts = []; res.on('data', (d) => parts.push(d)); res.on('end', () => done(null, Buffer.concat(parts))); });
+    assert.deepStrictEqual([file.status, file.headers['content-type'], file.headers['cache-control']], [200, 'image/webp', 'public, max-age=31536000, immutable']);
+    const meta = await sharp(file.body).metadata();
+    assert.deepStrictEqual([meta.format, meta.width, meta.height, meta.exif], ['webp', 192, 192, undefined]);
+    const { data } = await sharp(file.body).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.ok(data[0] > 240 && data[1] > 240, 'white above a wide logo');
+    const middle = (96 * 192 + 96) * 3;
+    assert.ok(data[middle] > 180 && data[middle + 1] < 60, 'the logo in the middle');
+
+    assert.strictEqual((await publicOf('admin')).logo, first.body.logo);
+    assert.strictEqual((await publicOf('customer')).logo, null);
+    const second = await sendLogo('admin', login, unlock, await picture(300, 300, 'webp'), { fields: { crop: '{"x":50,"y":50,"size":100}', background: 'none' } });
+    assert.strictEqual(second.status, 200, JSON.stringify(second.body));
+    assert.notStrictEqual(second.body.logo, first.body.logo);
+    assert.deepStrictEqual(stored(), [path.basename(second.body.logo)]);
+    assert.strictEqual((await sharp(fs.readFileSync(path.join(folder, stored()[0]))).metadata()).width, 100, 'never enlarged');
+    assert.strictEqual((await request(app).get(first.body.logo)).status, 404);
+    // Saving or resetting the colours leaves the logo alone.
+    await call('put', '/admin', login, { unlock, body: NAVY });
+    await call('post', '/admin/reset', login, { unlock });
+    assert.strictEqual((await publicOf('admin')).logo, second.body.logo);
+
+    assert.strictEqual((await call('delete', '/admin/logo', login, { unlock })).status, 200);
+    assert.strictEqual((await publicOf('admin')).logo, null);
+    assert.deepStrictEqual(stored(), []);
+    assert.strictEqual((await events('APPEARANCE_LOGO_CHANGED')).length, 3);
+  });
+
+  await t.test('logo: fake, broken, animated, huge and unknown input is refused; the old one stays', async () => {
+    const { login, unlock } = await seedUnlocked();
+    const good = (await sendLogo('customer', login, unlock, await picture(200, 200))).body.logo;
+    const png = await picture(200, 200);
+    const noise = await sharp(require('node:crypto').randomBytes(300 * 300 * 3), { raw: { width: 300, height: 300, channels: 3 } }).jpeg().toBuffer();
+    const acTL = Buffer.concat([Buffer.from([0, 0, 0, 8]), Buffer.from('acTL'), Buffer.alloc(12)]);
+    const frames = await sharp(Buffer.alloc(20 * 40 * 3).fill(255, 0, 1200), { raw: { width: 20, height: 40, channels: 3, pageHeight: 20 } }).webp({ loop: 0, delay: [100, 100] }).toBuffer();
+    assert.strictEqual((await sharp(frames).metadata()).pages, 2, 'the test file is animated');
+    const bad = {
+      svg: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><script>alert(1)</script></svg>'),
+      gif: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+      html: Buffer.from('<!doctype html><script>alert(1)</script>'),
+      'a cut-off jpg': noise.subarray(0, 4000),
+      'a png header only': png.subarray(0, 40),
+      'animated png': Buffer.concat([png.subarray(0, 33), acTL, png.subarray(33)]),
+      'animated webp': frames,
+      'too many pixels': await picture(8000, 6000),
+      empty: Buffer.alloc(0),
+    };
+    for (const [name, file] of Object.entries(bad)) {
+      const res = await sendLogo('customer', login, unlock, file);
+      assert.deepStrictEqual([res.status, res.body.code], [400, 'IMAGE_INVALID'], `${name} ${JSON.stringify(res.body)}`);
+    }
+    assert.strictEqual((await sendLogo('customer', login, unlock, Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024)]))).status, 413);
+    assert.strictEqual((await sendLogo('customer', login, unlock, null)).status, 400);
+    for (const fields of [{ crop: 'x' }, { crop: '{"x":0,"y":0}' }, { crop: '{"x":0,"y":0,"size":"9"}' }, { crop: '{"x":900,"y":900,"size":100}' }, { crop: '{"x":0,"y":0,"size":5}' }, { background: 'red' }, { file: '../x' }]) {
+      assert.strictEqual((await sendLogo('customer', login, unlock, png, { fields })).status, 400, JSON.stringify(fields));
+    }
+    assert.strictEqual((await publicOf('customer')).logo, good);
+    assert.deepStrictEqual(stored(), [path.basename(good)]);
+
+    // The database fails: the old logo stays in use and no file is left over.
+    const real = PlatformAppearance.findOneAndUpdate;
+    PlatformAppearance.findOneAndUpdate = () => ({ lean: async () => { throw new Error('database down'); } });
+    try {
+      assert.strictEqual((await sendLogo('customer', login, unlock, png)).status, 500);
+    } finally {
+      PlatformAppearance.findOneAndUpdate = real;
+    }
+    assert.deepStrictEqual(stored(), [path.basename(good)]);
+  });
+
+  const SNOW = { effect: 'snow', start: '2026-12-20', end: '2026-12-26', intensity: 'medium', enabled: true };
+  await t.test('logo and effects: founder only, and only while unlocked', async () => {
+    const { login } = await seed();
+    const ops = makeToken(await staff('ops'), { mfa: true });
+    const png = await picture(64, 64);
+    for (const [who, code] of [[ops, undefined], [login, 'APPEARANCE_LOCKED']]) {
+      for (const res of [await sendLogo('admin', who, null, png), await call('delete', '/admin/logo', who), await call('put', '/admin/effects', who, { body: { effects: [SNOW] } })]) {
+        assert.deepStrictEqual([res.status, res.body.code], [403, code]);
+      }
+    }
+    const { unlock } = await seedUnlocked();
+    assert.strictEqual((await request(app).get('/uploads/platform/..%2f..%2fserver.js')).status, 404);
+    assert.ok(unlock);
+  });
+
+  // ── Seasonal effects ──
+  await t.test('effects: checked, sorted, no overlapping dates', async () => {
+    const { login, unlock } = await seedUnlocked();
+    const put = (effects) => call('put', '/customer/effects', login, { unlock, body: { effects } });
+    const FIREWORKS = { ...SNOW, effect: 'fireworks', start: '2026-12-27', end: '2027-01-01' };
+    const ok = await put([FIREWORKS, SNOW]);
+    assert.deepStrictEqual([ok.status, ok.body.effects], [200, [SNOW, FIREWORKS]]);
+    const bad = [
+      [{ ...SNOW, effect: 'rain' }], [{ ...SNOW, start: '2026-02-30' }], [{ ...SNOW, end: '2026-12-19' }], [{ ...SNOW, intensity: 'max' }],
+      [{ ...SNOW, enabled: 1 }], [{ ...SNOW, css: 'x' }], [null], 'x', [SNOW, { ...FIREWORKS, start: '2026-12-26' }],
+    ];
+    for (const effects of bad) assert.strictEqual((await put(effects)).status, 400, JSON.stringify(effects));
+    assert.deepStrictEqual((await call('get', '', login, { unlock })).body.effects, { customer: [SNOW, FIREWORKS], admin: [] });
+    assert.strictEqual((await events('APPEARANCE_EFFECTS_CHANGED')).length, 1);
+  });
+
+  await t.test('effects: start and stop at midnight in India', () => {
+    const { publicEffects } = require('../services/appearance');
+    const at = (time, row = SNOW) => publicEffects([row], Date.parse(time));
+    const [row] = at('2026-12-21T00:00:00Z');
+    assert.deepStrictEqual(row, { effect: 'snow', intensity: 'medium', starts_at: '2026-12-19T18:30:00.000Z', ends_at: '2026-12-26T18:30:00.000Z' });
+    assert.strictEqual(at('2026-12-26T18:29:59.999Z').length, 1);
+    assert.strictEqual(at('2026-12-26T18:30:00Z').length, 0);
+    assert.strictEqual(at('2026-12-21T00:00:00Z', { ...SNOW, enabled: false }).length, 0);
   });
 });

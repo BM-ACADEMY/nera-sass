@@ -8,7 +8,7 @@ const aiLatency = require('../../services/aiLatency');
 const { reviewTiming } = require('../../services/metaTemplateApi');
 const { MetaWhatsappTemplates, CampaignMessageQueue } = require('../../models');
 const messagingApiReceipts = require('../../services/messagingApiReceipts');
-const { notifyStaff } = require('../../services/realtime');
+const { notifyStaff, notifyWorkspace } = require('../../services/realtime');
 const alerts = require('../../services/alerts');
 const campaignStats = require('../../services/campaignStats');
 const { cleanReasonCode } = require('../../services/templateRejection');
@@ -247,6 +247,7 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
                 { $set: templateStatusUpdate }
               );
               if (updateResult.matchedCount) {
+                notifyWorkspace('nav:changed'); // the Templates dot
                 console.log(`✅ Template "${message_template_name}" updated to ${newStatus} (tenant ${template.tenant_id})`);
               }
               try {

@@ -31,6 +31,7 @@ const usage = require('../services/messagingApiUsage');
 const gate = require('../services/messagingApiGate');
 const usageAlerts = require('../services/messagingApiAlerts');
 const subscriptions = require('../services/billing/subscriptions');
+const apiPlans = require('../services/billing/apiPlans');
 const { runAsSystem } = require('../services/tenantContext');
 const { auth } = require('../middleware/authMiddleware');
 const { requirePermission, can } = require('../services/permissions');
@@ -139,7 +140,9 @@ router.get('/usage', async (req, res) => {
     const paymentsOpen = razorpay.paymentsEnabled(tenantId) && razorpay.isConfigured();
     return res.json({
       enabled: settings.enabled,
-      ...rules.usageSummary({ row, month, apiPlanCode: settings.api_plan, basePlanCode: live?.plan?.code || null }),
+      ...rules.usageSummary({ row, month, apiPlan: apiPlans.held(settings), basePlanCode: live?.plan?.code || null }),
+      // The price list: the plan cards show what the server sells now.
+      api_plans: await apiPlans.onSale(),
       // Set only for a plan paid online; a plan staff set has no end date.
       plan_until: settings.api_plan ? settings.api_plan_until : null,
       // The plan that ended, only while no plan is active. It gives nothing.

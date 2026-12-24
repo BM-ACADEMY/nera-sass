@@ -38,6 +38,13 @@ module.exports = defineModel('user_sessions', {
   stepup_until: { type: Date, default: null },
   stepup_token_version: { type: Number },
   stepup_second_factor: { type: Boolean },
+  // App lock of the Admin panel (services/appLock.js). lock_hash is a bcrypt
+  // hash and never leaves the server.
+  lock_hash: { type: String },
+  lock_timeout_min: { type: Number },
+  lock_activity_at: { type: Date },
+  lock_locked_at: { type: Date },
+  lock_failures: { type: Number },
 }, {
   autoId: true,
   unique: [['session_hash']],

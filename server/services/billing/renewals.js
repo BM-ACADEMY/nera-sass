@@ -14,6 +14,8 @@ const rules = require('../messagingApiRules');
 const workspaceType = require('../workspaceType');
 const { DEFAULT_SEATS } = require('./limits');
 const plansService = require('./plans');
+const apiPlans = require('./apiPlans');
+const periods = require('./paidPeriods');
 const razorpay = require('./razorpay');
 const subscriptions = require('./subscriptions');
 
@@ -69,7 +71,7 @@ async function due(now = new Date()) {
         ends_at: sub.current_period_end, ...at, period_label: 'a month',
         // A plan that is no longer sold cannot be renewed online.
         price: plan?.is_active ? plansService.withGst(plansService.toPaise(plan.price_inr)) : null,
-        stops: subscriptionStops({ sub, plan, tenant, messagingApi: api.enabled }),
+        stops: subscriptionStops({ sub, plan: plansService.withTerms(plan, periods.at(sub.periods, now)?.terms), tenant, messagingApi: api.enabled }),
       });
     }
   }
@@ -78,12 +80,12 @@ async function due(now = new Date()) {
   const until = api.api_plan ? api.api_plan_until : api.last_api_plan_until;
   const at = api.enabled && code && until ? stageOf(until, now) : null;
   if (at) {
-    const plan = rules.API_PLANS[code];
+    const plan = (await apiPlans.load())[code];
     items.push({
       kind: 'api_plan', plan_code: code, plan_name: `${plan.name} API plan`, trial: false,
       ends_at: until, ...at, period_label: 'for 30 days',
-      price: plansService.withGst(plansService.toPaise(plan.price_inr)),
-      stops: apiPlanStops(plan),
+      price: plan.is_active ? plansService.withGst(plansService.toPaise(plan.price_inr)) : null,
+      stops: apiPlanStops(apiPlans.held(api, now) || plan),
     });
   }
 

@@ -133,23 +133,24 @@ function startOfIndiaDay(now = new Date()) {
 
 // Messaging API plans: messages a month (OTPs and notifications together).
 // Customers pay Meta directly for each message; Getnera adds no markup.
-const API_PLANS = Object.freeze({
-  starter: Object.freeze({ code: 'starter', name: 'Starter', price_inr: 299, messages_month: 10000 }),
-  growth: Object.freeze({ code: 'growth', name: 'Growth', price_inr: 799, messages_month: 30000 }),
-  scale: Object.freeze({ code: 'scale', name: 'Scale', price_inr: 1999, messages_month: 100000 }),
-});
+// The list is edited by staff and kept in billing/apiPlans.js.
+const apiPlans = require('./billing/apiPlans');
 // OTPs a month included with the main Getnera plan (plans.code).
 const INCLUDED_OTPS = Object.freeze({ desk: 0, whatsapp: 1000, complete: 5000 });
 
 // India-time month (YYYY-MM) that the monthly usage counts.
 const indiaMonth = (now = new Date()) => indiaDay(now).slice(0, 7);
 
-/** What a workspace has used this month against its plans (pure). */
-function usageSummary({ row, month, apiPlanCode = null, basePlanCode = null }) {
+/**
+ * What a workspace has used this month against its plans (pure). `apiPlan` is
+ * the plan as the workspace holds it (apiPlans.held); a code alone means the
+ * plan as it is sold now.
+ */
+function usageSummary({ row, month, apiPlanCode = null, apiPlan = null, basePlanCode = null }) {
   const n = (v) => Math.max(0, Number(v) || 0);
   const otp = n(row?.otp);
   const notification = n(row?.notification);
-  const plan = API_PLANS[apiPlanCode] || null;
+  const plan = apiPlan || apiPlans.cached()[apiPlanCode] || null;
   const includedOtps = Object.prototype.hasOwnProperty.call(INCLUDED_OTPS, basePlanCode) ? INCLUDED_OTPS[basePlanCode] : 0;
   const total = otp + notification;
   return {
@@ -163,9 +164,10 @@ function usageSummary({ row, month, apiPlanCode = null, basePlanCode = null }) {
 }
 
 module.exports = {
-  API_PLANS, INCLUDED_OTPS, indiaMonth, usageSummary,
+  INCLUDED_OTPS, indiaMonth, usageSummary,
   OTP_DIGITS, NOTIFICATION_DAILY_LIMIT_PER_NUMBER,
-  // Live setting values (otpLimits.js), read each time.
+  // Live values (billing/apiPlans.js, otpLimits.js), read each time.
+  get API_PLANS() { return apiPlans.cached(); },
   get OTP_TTL_SECONDS() { return otpTtlSeconds(); },
   get OTP_MAX_ATTEMPTS() { return otpMaxAttempts(); },
   get OTP_RESEND_SECONDS() { return otpResendSeconds(); },

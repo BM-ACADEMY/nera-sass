@@ -307,6 +307,10 @@ function dropSockets(ids) {
   }
 }
 
+// A session that app lock locked (services/appLock.js): its tabs are told, then cut off.
+let lockSockets = () => {};
+const setLocker = (fn) => { lockSockets = fn; };
+
 async function revokeWhere(filter, reason) {
   const rows = await sys(() => UserSessions.find({ ...filter, revoked_at: null }, { id: 1, _id: 0 }).lean());
   if (!rows.length) return 0;
@@ -339,6 +343,9 @@ async function revokeOne(user, sessionId, reason = 'signed_out') {
   const count = await revokeWhere({ ...activeFilter(user), id }, reason);
   return count === 1;
 }
+
+/** Ends one session by its row id (app lock: too many wrong passwords). */
+const endSession = async (id, reason) => (await revokeWhere({ id }, reason)) === 1;
 
 /** Log out: ends the caller's own session (by its sid). */
 async function revokeCurrent(userId, sid) {
@@ -373,7 +380,10 @@ module.exports = {
   touch,
   listForUser,
   revokeOne,
+  endSession,
   revokeCurrent,
   revokeOthers,
   setDisconnector,
+  setLocker,
+  lockSockets: (ids) => lockSockets(ids),
 };
