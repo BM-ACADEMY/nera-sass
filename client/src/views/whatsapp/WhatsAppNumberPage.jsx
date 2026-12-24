@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiMessageSquare, FiFileText, FiSend, FiMail, FiCheckCircle, FiAlertTriangle, FiClock, FiRefreshCw, FiShield, FiLink } from 'react-icons/fi';
+import { FiMessageSquare, FiFileText, FiSend, FiMail, FiCheckCircle, FiAlertTriangle, FiClock, FiRefreshCw, FiShield } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { api } from '../../services/api.js';
 import { connectWhatsApp } from '../settings/settingsPolicy.js';
+import { launchMetaEmbeddedSignup } from '../../utils/metaEmbeddedSignup.js';
 import BusinessProfileCard from './BusinessProfileCard.jsx';
+import { ConnectGuide, SetupChecklist } from './ConnectGuideDialog.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -18,8 +20,9 @@ const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { dateStyle: 'mediu
 function connectionBadge(data) {
   const status = String(data.number?.connection_status || '').toUpperCase();
   if (status === 'BANNED') return <Badge variant="danger"><FiAlertTriangle /> Banned by Meta</Badge>;
-  if (status === 'CONNECTED' || data.status === 'verified') return <Badge variant="success"><FiCheckCircle /> Connected</Badge>;
-  return <Badge variant="warning"><FiClock /> {status ? title(status) : 'Verification pending'}</Badge>;
+  const pending = data.status === 'verification_pending';
+  if ((status === 'CONNECTED' && !pending) || data.status === 'verified') return <Badge variant="success"><FiCheckCircle /> Connected</Badge>;
+  return <Badge variant="warning"><FiClock /> {status && status !== 'CONNECTED' ? title(status) : 'Verification pending'}</Badge>;
 }
 
 const Stat = ({ label, value, tone }) => (
@@ -36,6 +39,24 @@ const WhatsAppNumberPage = () => {
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [signupConfig, setSignupConfig] = useState(null);
+  const [connecting, setConnecting] = useState(false);
+  const [connectError, setConnectError] = useState(null);
+  const [editRequest, setEditRequest] = useState(0);
+
+  // Embedded Signup: Meta window -> server checks and stores the customer's own token.
+  const startConnect = async () => {
+    setConnecting(true);
+    setConnectError(null);
+    try {
+      const result = await launchMetaEmbeddedSignup(signupConfig);
+      await api.completeMetaEmbeddedSignup(data.brand_id, result);
+      await load();
+    } catch (err) {
+      setConnectError(err?.message || 'Could not connect WhatsApp');
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   const load = async () => {
     try {
@@ -46,9 +67,9 @@ const WhatsAppNumberPage = () => {
     }
   };
   useEffect(() => { load(); }, []);
-  // Whether secure WhatsApp signup is available (shown to Owners/Admins with no number yet).
+  // Whether secure WhatsApp signup is available (shown to Owners/Admins with no number yet, or an unfinished connection).
   useEffect(() => {
-    if (data && !data.connected && data.can_manage && !signupConfig) {
+    if (data && (!data.connected || data.can_retry_connect) && data.can_manage && !signupConfig) {
       api.getMetaEmbeddedSignupConfig().then(setSignupConfig).catch(() => setSignupConfig({ enabled: false }));
     }
   }, [data, signupConfig]);
@@ -77,27 +98,31 @@ const WhatsAppNumberPage = () => {
   }
 
   if (!data.connected) {
+    // Owners/Admins can connect their own number (Embedded Signup): the page is a step-by-step guide.
+    const connect = connectWhatsApp({ permissions: { manage_whatsapp: data.can_manage }, signupConfig });
+    if (connect.visible && (connect.enabled || !signupConfig)) {
+      return (
+        <div className="p-4 md:p-8">
+          <Card className="px-6 py-10">
+            <ConnectGuide onStart={startConnect} connecting={connecting} disabled={!connect.enabled || !data.brand_id} reason={connect.reason} error={connectError} />
+          </Card>
+          <p className="mt-6 mb-8 text-center text-xs text-muted-foreground">
+            Need help? <a className="underline" href="mailto:support@getnera.in?subject=Connect%20WhatsApp%20for%20my%20workspace">Contact Getnera support</a>
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="p-4 md:p-8">
         <Card className="items-center gap-3 px-6 py-16 text-center">
           <span className="flex size-14 items-center justify-center rounded-2xl bg-green-50 text-[#25D366]"><FaWhatsapp size={28} /></span>
           <div className="text-lg font-bold">No WhatsApp number connected yet</div>
           <p className="max-w-md text-sm text-muted-foreground">
-            The Getnera team connects your WhatsApp Business number to this workspace. Once it is connected you can chat with customers, send templates and run campaigns from here.
+            {connect.visible
+              ? 'Connecting your own number is not available yet. The Getnera team can connect your WhatsApp Business number to this workspace.'
+              : 'Ask your workspace Owner or Admin to connect a WhatsApp number. Once it is connected you can chat with customers, send templates and run campaigns from here.'}
           </p>
           <Button asChild variant="outline"><a href="mailto:support@getnera.in?subject=Connect%20WhatsApp%20for%20my%20workspace"><FiMail /> Contact Getnera support</a></Button>
-          {(() => {
-            // "Connect WhatsApp" (secure customer-owned signup) for Owners/Admins,
-            // disabled until the server reports signup as available.
-            const connect = connectWhatsApp({ permissions: { manage_whatsapp: data.can_manage }, signupConfig });
-            if (!connect.visible) return null;
-            return (
-              <div className="mt-2 flex flex-col items-center gap-1.5">
-                <Button disabled={!connect.enabled} title={connect.reason || ''}><FiLink /> Connect WhatsApp</Button>
-                {!connect.enabled && signupConfig && <p className="max-w-sm text-xs text-muted-foreground">{connect.reason}</p>}
-              </div>
-            );
-          })()}
         </Card>
       </div>
     );
@@ -136,11 +161,21 @@ const WhatsAppNumberPage = () => {
           if (!text) return null;
           return (
             <div className={cn('flex items-start gap-2 border-t px-5 py-3 text-[13px]', banned ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-800')}>
-              <FiAlertTriangle className="mt-0.5 shrink-0" /> {text}
+              <FiAlertTriangle className="mt-0.5 shrink-0" />
+              <span className="min-w-0 flex-1">{connectError || text}</span>
+              {!banned && data.can_retry_connect && signupConfig?.enabled && (
+                <Button size="sm" variant="outline" disabled={connecting} onClick={startConnect}>
+                  <FiRefreshCw className={cn(connecting && 'animate-spin')} /> {connecting ? 'Connecting...' : 'Try again'}
+                </Button>
+              )}
             </div>
           );
         })()}
       </Card>
+
+      {data.connection_source === 'embedded_signup' && (
+        <SetupChecklist profile={profile} templates={templates} onEditProfile={data.profile_editable ? () => setEditRequest((n) => n + 1) : null} onTemplates={() => navigate('/templates')} />
+      )}
 
       {/* Templates */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -158,6 +193,7 @@ const WhatsAppNumberPage = () => {
           photoEditable={Boolean(data.photo_editable)}
           canManage={Boolean(data.can_manage)}
           onSaved={load}
+          editRequest={editRequest}
         />
 
         <div className="flex flex-col gap-5">
