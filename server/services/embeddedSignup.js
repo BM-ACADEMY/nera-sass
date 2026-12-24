@@ -9,11 +9,13 @@
  *      platform's token),
  *   2. the token is checked with Meta: issued to our app, valid, and granted
  *      for that WABA (so a caller cannot claim someone else's account),
- *   3. the phone number must belong to that WABA and not be connected to any
- *      other brand,
+ *   3. the phone number must belong to that WABA, not be one of our own and not
+ *      be connected to any other brand,
  *   4. our app is subscribed to the WABA's webhooks and the number is
  *      registered for Cloud API if Meta has not connected it yet,
  *   5. the brand stores the IDs and the token (encrypted by the Clients model).
+ * The brand is "verified" only when both parts of step 4 worked. Otherwise it is
+ * "verification_pending" with the reason, and the customer can run signup again.
  *
  * Env (all three needed, or signup stays off):
  *   NERA_ES_APP_ID      Meta app ID that owns the Embedded Signup configuration
@@ -26,6 +28,8 @@ const { encrypt } = require('../utils/crypto');
 const GRAPH_VERSION = 'v22.0';
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 const ID_FORMAT = /^\d{5,25}$/;
+// Manage the account (templates, webhooks) and send messages from it.
+const REQUIRED_SCOPES = ['whatsapp_business_management', 'whatsapp_business_messaging'];
 
 const envValue = (env, key) => String(env[key] || '').trim();
 
@@ -60,9 +64,12 @@ function validateInput({ code, waba_id: wabaId, phone_number_id: phoneId } = {})
 /**
  * Runs steps 1-4 and returns what to store. Does not write anything.
  * http: { get(url, opts), post(url, body, opts) } (axios-compatible).
- * assertAvailable(phoneId): throws when the number belongs to another brand.
+ * assertAvailable(phoneId, { wabaId, displayPhoneNumber }): throws when the number
+ *   is ours or belongs to another brand.
+ * savedPin(phoneId): the PIN from an earlier attempt for this number, or null. Meta
+ *   may already hold it, and a different PIN would then be refused.
  */
-async function connectCustomerWaba({ input, http, env = process.env, assertAvailable, randomPin }) {
+async function connectCustomerWaba({ input, http, env = process.env, assertAvailable, savedPin = () => null, randomPin }) {
   const cfg = signupConfig(env);
   if (!cfg.enabled) throw new SignupError('WhatsApp signup is not available yet.', 'SECURE_SIGNUP_PENDING', 503);
   const { code, wabaId, phoneId } = validateInput(input);
@@ -90,10 +97,12 @@ async function connectCustomerWaba({ input, http, env = process.env, assertAvail
     throw new SignupError(`Could not check the token with Meta: ${metaMessage(err)}`, 'TOKEN_CHECK_FAILED', 502);
   }
   if (!info || !info.is_valid || String(info.app_id) !== appId) throw new SignupError('Meta returned a token that is not valid for Getnera.', 'TOKEN_INVALID', 403);
-  const mgmt = (info.granular_scopes || []).find((s) => s.scope === 'whatsapp_business_management');
-  if (!mgmt) throw new SignupError('WhatsApp management permission was not granted. Please allow all requested permissions.', 'SCOPE_MISSING', 403);
-  if (Array.isArray(mgmt.target_ids) && mgmt.target_ids.length && !mgmt.target_ids.map(String).includes(wabaId)) {
-    throw new SignupError('This WhatsApp Business account was not shared with Getnera.', 'WABA_NOT_GRANTED', 403);
+  for (const scope of REQUIRED_SCOPES) {
+    const granted = (info.granular_scopes || []).find((s) => s.scope === scope);
+    if (!granted) throw new SignupError('A WhatsApp permission was not granted. Please allow all requested permissions.', 'SCOPE_MISSING', 403);
+    if (Array.isArray(granted.target_ids) && granted.target_ids.length && !granted.target_ids.map(String).includes(wabaId)) {
+      throw new SignupError('This WhatsApp Business account was not shared with Getnera.', 'WABA_NOT_GRANTED', 403);
+    }
   }
   log.push('token-checked');
 
@@ -107,7 +116,7 @@ async function connectCustomerWaba({ input, http, env = process.env, assertAvail
     throw new SignupError(`Could not read the account's phone numbers: ${metaMessage(err)}`, 'PHONE_LOOKUP_FAILED', 502);
   }
   if (!phone) throw new SignupError('That phone number is not in the selected WhatsApp Business account.', 'PHONE_NOT_IN_WABA', 403);
-  await assertAvailable(phoneId);
+  await assertAvailable(phoneId, { wabaId, displayPhoneNumber: phone.display_phone_number || null });
   log.push('phone-checked');
 
   // 4a. Subscribe our app to the WABA (inbound messages and statuses).
@@ -120,10 +129,11 @@ async function connectCustomerWaba({ input, http, env = process.env, assertAvail
   }
 
   // 4b. Register the number for Cloud API unless Meta already connected it.
-  let pin = null;
+  const earlierPin = savedPin(phoneId);
+  let pin = earlierPin;
   let registerError = null;
   if (String(phone.status || '').toUpperCase() !== 'CONNECTED') {
-    pin = (randomPin || (() => String(crypto.randomInt(0, 1000000)).padStart(6, '0')))();
+    pin = earlierPin || (randomPin || (() => String(crypto.randomInt(0, 1000000)).padStart(6, '0')))();
     try {
       await http.post(`${GRAPH}/${phoneId}/register`, { messaging_product: 'whatsapp', pin }, auth);
       log.push('registered');
@@ -133,7 +143,11 @@ async function connectCustomerWaba({ input, http, env = process.env, assertAvail
   }
 
   const digits = String(phone.display_phone_number || '').replace(/\D/g, '');
-  const ok = !registerError;
+  const ok = !registerError && !webhookError;
+  const problem = [
+    registerError && `Number registration failed: ${registerError}`,
+    webhookError && `Incoming messages could not be turned on: ${webhookError}`,
+  ].filter(Boolean).join(' ') || null;
   return {
     log,
     phone: { id: phoneId, display_phone_number: phone.display_phone_number || null, verified_name: phone.verified_name || null },
@@ -144,10 +158,10 @@ async function connectCustomerWaba({ input, http, env = process.env, assertAvail
       wa_access_token: token, // encrypted by the Clients model on write
       wa_connection_source: 'embedded_signup',
       wa_meta_app_id: appId,
-      ...(pin ? { wa_two_step_pin_enc: encrypt(pin) } : {}),
+      wa_two_step_pin_enc: pin ? encrypt(pin) : null,
       whatsapp_status: ok ? 'verified' : 'verification_pending',
       whatsapp_verified_at: ok ? new Date() : null,
-      whatsapp_verification_error: registerError ? `Number registration failed: ${registerError}` : null,
+      whatsapp_verification_error: problem,
       whatsapp_webhook_subscribed: !webhookError,
       whatsapp_webhook_error: webhookError,
       updated_at: new Date(),
@@ -155,4 +169,7 @@ async function connectCustomerWaba({ input, http, env = process.env, assertAvail
   };
 }
 
-module.exports = { GRAPH_VERSION, signupConfig, connectCustomerWaba, validateInput, SignupError };
+/** True when the brand's own signup was saved but did not finish, so it may be run again. */
+const canRetry = (brand) => brand?.wa_connection_source === 'embedded_signup' && brand.whatsapp_status !== 'verified';
+
+module.exports = { GRAPH_VERSION, canRetry, signupConfig, connectCustomerWaba, validateInput, SignupError };

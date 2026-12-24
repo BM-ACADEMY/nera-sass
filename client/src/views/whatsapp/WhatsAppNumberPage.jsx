@@ -20,8 +20,9 @@ const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { dateStyle: 'mediu
 function connectionBadge(data) {
   const status = String(data.number?.connection_status || '').toUpperCase();
   if (status === 'BANNED') return <Badge variant="danger"><FiAlertTriangle /> Banned by Meta</Badge>;
-  if (status === 'CONNECTED' || data.status === 'verified') return <Badge variant="success"><FiCheckCircle /> Connected</Badge>;
-  return <Badge variant="warning"><FiClock /> {status ? title(status) : 'Verification pending'}</Badge>;
+  const pending = data.status === 'verification_pending';
+  if ((status === 'CONNECTED' && !pending) || data.status === 'verified') return <Badge variant="success"><FiCheckCircle /> Connected</Badge>;
+  return <Badge variant="warning"><FiClock /> {status && status !== 'CONNECTED' ? title(status) : 'Verification pending'}</Badge>;
 }
 
 const Stat = ({ label, value, tone }) => (
@@ -66,9 +67,9 @@ const WhatsAppNumberPage = () => {
     }
   };
   useEffect(() => { load(); }, []);
-  // Whether secure WhatsApp signup is available (shown to Owners/Admins with no number yet).
+  // Whether secure WhatsApp signup is available (shown to Owners/Admins with no number yet, or an unfinished connection).
   useEffect(() => {
-    if (data && !data.connected && data.can_manage && !signupConfig) {
+    if (data && (!data.connected || data.can_retry_connect) && data.can_manage && !signupConfig) {
       api.getMetaEmbeddedSignupConfig().then(setSignupConfig).catch(() => setSignupConfig({ enabled: false }));
     }
   }, [data, signupConfig]);
@@ -160,7 +161,13 @@ const WhatsAppNumberPage = () => {
           if (!text) return null;
           return (
             <div className={cn('flex items-start gap-2 border-t px-5 py-3 text-[13px]', banned ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-800')}>
-              <FiAlertTriangle className="mt-0.5 shrink-0" /> {text}
+              <FiAlertTriangle className="mt-0.5 shrink-0" />
+              <span className="min-w-0 flex-1">{connectError || text}</span>
+              {!banned && data.can_retry_connect && signupConfig?.enabled && (
+                <Button size="sm" variant="outline" disabled={connecting} onClick={startConnect}>
+                  <FiRefreshCw className={cn(connecting && 'animate-spin')} /> {connecting ? 'Connecting...' : 'Try again'}
+                </Button>
+              )}
             </div>
           );
         })()}

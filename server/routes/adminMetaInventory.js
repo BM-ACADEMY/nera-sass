@@ -189,8 +189,11 @@ function createMetaInventoryRouter({ permit, fail, syncMetaWhatsAppInventory, gr
       if (phone.phone_number_id === platformPhoneId()) {
         return res.status(409).json({ error: 'This is the platform\'s own number (admin WhatsApp Chat). It cannot be assigned to a workspace.', code: 'PLATFORM_NUMBER' });
       }
-      const brand = await Clients.findOne({ id: clientId }, { _id: 0, id: 1, tenant_id: 1, phone_number_id: 1, wa_business_id: 1 }).lean();
+      const brand = await Clients.findOne({ id: clientId }, { _id: 0, id: 1, tenant_id: 1, phone_number_id: 1, wa_business_id: 1, wa_connection_source: 1 }).lean();
       if (!brand) return res.status(404).json({ error: 'Workspace brand not found' });
+      if (brand.phone_number_id === phone.phone_number_id && brand.wa_connection_source === 'embedded_signup') {
+        return res.status(409).json({ error: 'The customer connected this number themselves. Assigning it would replace their own access token.', code: 'CUSTOMER_OWNED' });
+      }
       if (phone.client_id != null && phone.client_id !== brand.id) {
         return res.status(409).json({ error: 'This number is assigned to another workspace. Unassign it first.', code: 'PHONE_ASSIGNED' });
       }
@@ -305,7 +308,8 @@ function createMetaInventoryRouter({ permit, fail, syncMetaWhatsAppInventory, gr
         await runAsTenant(brand.tenant_id, () => Clients.updateOne({ id: brand.id }, { $set: {
           phone_number_id: null, wa_business_id: null, whatsapp_number: null, wa_access_token_enc: null, wa_token_last4: null,
           whatsapp_status: 'not_configured', whatsapp_verified_at: null, whatsapp_verification_error: null,
-          whatsapp_webhook_subscribed: null, whatsapp_webhook_error: null, updated_at: new Date(),
+          whatsapp_webhook_subscribed: null, whatsapp_webhook_error: null,
+          wa_connection_source: null, wa_meta_app_id: null, wa_two_step_pin_enc: null, updated_at: new Date(),
         } }));
       }
       await MetaWhatsappPhoneNumbers.updateOne({ phone_number_id: phone.phone_number_id }, { $set: { client_id: null } });

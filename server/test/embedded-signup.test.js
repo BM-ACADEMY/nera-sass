@@ -14,7 +14,7 @@ const sig = require('../services/metaWebhookSignature');
 const ENV = { NERA_ES_APP_ID: '1823481688909030', NERA_ES_APP_SECRET: 'test-secret', NERA_ES_CONFIG_ID: '999' };
 const INPUT = { code: 'abc', waba_id: '28853692357597693', phone_number_id: '1342695798933834' };
 
-function fakeMeta({ targetIds = ['28853692357597693'], appId = ENV.NERA_ES_APP_ID, phones = [{ id: '1342695798933834', display_phone_number: '+1 555-674-0157', verified_name: 'Test', status: 'PENDING' }], failRegister = false } = {}) {
+function fakeMeta({ targetIds = ['28853692357597693'], appId = ENV.NERA_ES_APP_ID, phones = [{ id: '1342695798933834', display_phone_number: '+1 555-674-0157', verified_name: 'Test', status: 'PENDING' }], failRegister = false, failSubscribe = false, scopes = ['whatsapp_business_management', 'whatsapp_business_messaging'], messagingIds = targetIds } = {}) {
   const calls = [];
   return {
     calls,
@@ -25,7 +25,7 @@ function fakeMeta({ targetIds = ['28853692357597693'], appId = ENV.NERA_ES_APP_I
         return { data: { access_token: 'CUSTOMER_TOKEN' } };
       }
       if (url.endsWith('/debug_token')) {
-        return { data: { data: { is_valid: true, app_id: appId, granular_scopes: [{ scope: 'whatsapp_business_management', target_ids: targetIds }, { scope: 'whatsapp_business_messaging', target_ids: targetIds }] } } };
+        return { data: { data: { is_valid: true, app_id: appId, granular_scopes: scopes.map((scope) => ({ scope, target_ids: scope === 'whatsapp_business_messaging' ? messagingIds : targetIds })) } } };
       }
       if (url.endsWith('/phone_numbers')) {
         assert.equal(opts.headers.Authorization, 'Bearer CUSTOMER_TOKEN', 'uses the customer token, not the platform one');
@@ -36,6 +36,7 @@ function fakeMeta({ targetIds = ['28853692357597693'], appId = ENV.NERA_ES_APP_I
     async post(url, body, opts) {
       calls.push(['POST', url.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/, ''), body]);
       assert.equal(opts.headers.Authorization, 'Bearer CUSTOMER_TOKEN');
+      if (url.endsWith('/subscribed_apps') && failSubscribe) throw Object.assign(new Error('x'), { response: { data: { error: { message: 'Subscribe refused' } } } });
       if (url.endsWith('/register') && failRegister) throw Object.assign(new Error('x'), { response: { data: { error: { message: 'PIN mismatch' } } } });
       return { data: { success: true } };
     },
@@ -74,7 +75,7 @@ test('connect: already CONNECTED number is not re-registered', async () => {
   const meta = fakeMeta({ phones: [{ id: '1342695798933834', display_phone_number: '15556740157', status: 'CONNECTED' }] });
   const out = await es.connectCustomerWaba({ input: INPUT, http: meta, env: ENV, assertAvailable: free });
   assert.ok(!meta.calls.some((c) => c[1].endsWith('/register')));
-  assert.equal(out.update.wa_two_step_pin_enc, undefined);
+  assert.equal(out.update.wa_two_step_pin_enc, null, 'a PIN of another number is never kept');
 });
 
 test('connect: refuses a WABA the token does not cover, a token for another app, a number outside the WABA, a taken number', async () => {
@@ -98,6 +99,30 @@ test('connect: registration failure is saved as pending with the reason, not as 
   const out = await es.connectCustomerWaba({ input: INPUT, http: fakeMeta({ failRegister: true }), env: ENV, assertAvailable: free });
   assert.equal(out.update.whatsapp_status, 'verification_pending');
   assert.match(out.update.whatsapp_verification_error, /PIN mismatch/);
+});
+
+test('connect: both WhatsApp permissions are required, for this account', async () => {
+  for (const missing of ['whatsapp_business_management', 'whatsapp_business_messaging']) {
+    const scopes = ['whatsapp_business_management', 'whatsapp_business_messaging'].filter((s) => s !== missing);
+    const meta = fakeMeta({ scopes });
+    await assert.rejects(es.connectCustomerWaba({ input: INPUT, http: meta, env: ENV, assertAvailable: free }), { code: 'SCOPE_MISSING' }, missing);
+    assert.ok(!meta.calls.some((c) => c[0] === 'POST'));
+  }
+  await assert.rejects(es.connectCustomerWaba({ input: INPUT, http: fakeMeta({ messagingIds: ['111111'] }), env: ENV, assertAvailable: free }), { code: 'WABA_NOT_GRANTED' });
+});
+
+test('connect: a failed webhook subscription is pending with the reason, not verified', async () => {
+  const out = await es.connectCustomerWaba({ input: INPUT, http: fakeMeta({ failSubscribe: true }), env: ENV, assertAvailable: free });
+  assert.equal(out.update.whatsapp_status, 'verification_pending');
+  assert.equal(out.update.whatsapp_verified_at, null);
+  assert.equal(out.update.whatsapp_webhook_subscribed, false);
+  assert.match(out.update.whatsapp_verification_error, /Subscribe refused/);
+});
+
+test('connect: a retry registers with the PIN of the earlier attempt', async () => {
+  const meta = fakeMeta();
+  await es.connectCustomerWaba({ input: INPUT, http: meta, env: ENV, assertAvailable: free, savedPin: (id) => (id === INPUT.phone_number_id ? '654321' : null), randomPin: () => '000000' });
+  assert.equal(meta.calls.find((c) => c[1].endsWith('/register'))[2].pin, '654321');
 });
 
 test('webhook signature: either Getnera app secret passes; primary secret still required', () => {
