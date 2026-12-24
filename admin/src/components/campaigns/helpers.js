@@ -8,6 +8,9 @@ export const C = {
   green: '#16a34a', purple: '#7c3aed', text: '#1e293b', muted: '#64748b', dim: '#94a3b8',
 };
 
+// Main buttons, active tabs and links: the panel's theme (src/theme), teal without one.
+export const BRAND = { fill: `var(--brand-600, ${C.accent})`, onFill: 'var(--primary-foreground)', text: `var(--brand-text, ${C.accent})` };
+
 export const SOURCE_LABELS = {
   name: "Contact's name",
   phone: "Contact's phone number",

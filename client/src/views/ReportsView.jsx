@@ -127,7 +127,7 @@ function Report({ stats, range, clients }) {
         </div>
         {total > 0 && (
           <details data-no-pdf className="border-t border-border px-5 py-3 text-[13px] sm:px-6">
-            <summary className="w-fit cursor-pointer font-medium text-teal-800">Show as a table</summary>
+            <summary className="w-fit cursor-pointer font-medium text-[color:var(--brand-text,var(--color-teal-800))]">Show as a table</summary>
             <div className="mt-3 max-h-64 overflow-y-auto">
               <Table>
                 <TableHeader><TableRow><TableHead>Day</TableHead><TableHead className="text-right">New leads</TableHead><TableHead className="text-right">Converted</TableHead></TableRow></TableHeader>

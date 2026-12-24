@@ -121,7 +121,7 @@ function BusinessForm({ form, set, routing = false }) {
                 type="button"
                 aria-pressed={(hours.days || []).includes(day)}
                 onClick={() => toggleDay(day)}
-                className={cn('h-9 min-w-11 rounded-md border px-2.5 text-[13px] font-medium', (hours.days || []).includes(day) ? 'border-blue-600 bg-blue-600 text-white' : 'border-border bg-transparent')}
+                className={cn('h-9 min-w-11 rounded-md border px-2.5 text-[13px] font-medium', (hours.days || []).includes(day) ? 'border-brand-600 bg-brand-600 text-primary-foreground' : 'border-border bg-transparent')}
               >
                 {name}
               </button>

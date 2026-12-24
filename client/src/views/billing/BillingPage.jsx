@@ -254,7 +254,7 @@ export default function BillingPage() {
           {plans.map((plan) => {
             const currentPlan = active && sub.plan_code === plan.code;
             return (
-              <div key={plan.code} className={cn('flex flex-col gap-2 rounded-xl border p-4 sm:p-5', currentPlan ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500' : 'border-border')}>
+              <div key={plan.code} className={cn('flex flex-col gap-2 rounded-xl border p-4 sm:p-5', currentPlan ? 'border-brand-500 bg-brand-50/50 ring-1 ring-brand-500' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-semibold">{plan.name}</span>
                   {currentPlan && <Badge variant="info">{trial ? 'On free trial' : 'Current plan'}</Badge>}

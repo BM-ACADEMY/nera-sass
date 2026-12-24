@@ -1,0 +1,132 @@
+/* Theme variables of the panel (Customization in the admin panel). The values
+   here are the default theme; engine.js overrides them on :root. This file is
+   the same in admin/src/theme and client/src/theme. */
+
+/* Film grain: neutral grey noise in one repeating SVG tile per grain size. */
+:root {
+  --grain-fine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.8 0 0 0 -.4 1.8 0 0 0 -.4 1.8 0 0 0 -.4 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-medium: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.8 0 0 0 -.4 1.8 0 0 0 -.4 1.8 0 0 0 -.4 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-coarse: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.36' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.8 0 0 0 -.4 1.8 0 0 0 -.4 1.8 0 0 0 -.4 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* `brand-*`: hardcoded blues that are brand actions (links, active steps,
+   selected cards). Each keeps its blue (or panel.css's teal) until a theme is
+   applied to the page. `text-primary` and `text-brand-*` use a shade that reads on white. */
+@theme inline {
+  --color-primary-hover: var(--primary-hover);
+  --text-color-primary: var(--primary-text);
+  --color-brand-50: var(--brand-50, var(--color-blue-50, oklch(97% 0.014 254.604)));
+  --color-brand-200: var(--brand-200, var(--color-blue-200, oklch(88.2% 0.059 254.128)));
+  --color-brand-300: var(--brand-300, var(--color-blue-300, oklch(80.9% 0.105 251.813)));
+  --color-brand-500: var(--brand-600, var(--color-blue-500, oklch(62.3% 0.214 259.815)));
+  --color-brand-600: var(--brand-600, var(--color-blue-600, oklch(54.6% 0.245 262.881)));
+  --text-color-brand-600: var(--brand-text, var(--color-blue-600, oklch(54.6% 0.245 262.881)));
+  --text-color-brand-700: var(--brand-text, var(--color-blue-700, oklch(48.8% 0.243 264.376)));
+  --text-color-brand-800: var(--brand-text, var(--color-blue-800, oklch(42.4% 0.199 265.638)));
+  --text-color-brand-900: var(--brand-text, var(--color-blue-900, oklch(37.9% 0.146 265.522)));
+  --color-sidebar-item: var(--sidebar-item);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-label: var(--sidebar-label);
+  --color-sidebar-subtle: var(--sidebar-subtle);
+  --color-sidebar-logo: var(--sidebar-logo);
+}
+
+:root, .theme-scope {
+  --primary-hover: color-mix(in oklab, var(--primary) 90%, transparent);
+  --primary-text: var(--primary);
+  --sidebar-item: #e6f6f6;
+  --sidebar-muted: #9ad5d4;
+  --sidebar-label: color-mix(in oklab, #80d0cf 80%, transparent);
+  --sidebar-subtle: oklch(70.4% 0.04 256.788);
+  --sidebar-logo: transparent;
+}
+
+/* The settings preview: starts from the default theme whatever theme the admin
+   panel itself is using, and takes the previewed one as inline variables. */
+.theme-scope {
+  --primary: #086561; /* the panels' teal (components/layout/panel.css) */
+  --primary-foreground: #ffffff;
+  --ring: #0d9488;
+  --brand-50: initial;
+  --brand-200: initial;
+  --brand-300: initial;
+  --brand-600: initial;
+  --brand-hover: initial;
+  --brand-text: initial;
+  --sidebar: #064b4d;
+  --sidebar-foreground: #f7ffff;
+  --sidebar-primary: #f7ffff;
+  --sidebar-primary-foreground: #064b4d;
+  --sidebar-accent: #155f61;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #155759;
+  --sidebar-ring: #80d0cf;
+  --sidebar-active-subtle: initial;
+  --sidebar-glow: initial;
+  --sidebar-shade: initial;
+  --noise-image: initial;
+  --noise-blend: initial;
+  --noise-opacity: initial;
+}
+
+/* Login, invitation and password pages keep the default colours, popups included. */
+body:has(.default-theme-page) {
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --primary-hover: color-mix(in oklab, #2563eb 90%, transparent);
+  --primary-text: #2563eb;
+  --ring: #2563eb;
+  --brand-50: initial;
+  --brand-200: initial;
+  --brand-300: initial;
+  --brand-600: initial;
+  --brand-hover: initial;
+  --brand-text: initial;
+}
+
+/* Sidebar surface: the flat colour, then a soft light and shade of the same
+   colour, then the grain. Both layers sit behind the content (negative z-index
+   in the surface's own stacking context), so text and icons stay sharp. Used by
+   the desktop sidebar and icon rail, the mobile drawer and the preview. */
+[data-slot="sidebar-inner"],
+[data-slot="sidebar"][data-mobile="true"],
+.sidebar-surface {
+  isolation: isolate;
+}
+[data-slot="sidebar-inner"]::before,
+[data-slot="sidebar-inner"]::after,
+[data-slot="sidebar"][data-mobile="true"]::before,
+[data-slot="sidebar"][data-mobile="true"]::after,
+.sidebar-surface::before,
+.sidebar-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+[data-slot="sidebar-inner"]::before,
+[data-slot="sidebar"][data-mobile="true"]::before,
+.sidebar-surface::before {
+  background:
+    radial-gradient(130% 55% at 15% 0%, var(--sidebar-glow, transparent), transparent 70%),
+    radial-gradient(130% 55% at 90% 100%, var(--sidebar-shade, transparent), transparent 70%);
+}
+[data-slot="sidebar-inner"]::after,
+[data-slot="sidebar"][data-mobile="true"]::after,
+.sidebar-surface::after {
+  background: var(--noise-image, none) 0 0 / 200px 200px;
+  mix-blend-mode: var(--noise-blend, normal);
+  opacity: var(--noise-opacity, 0);
+}
+
+/* The email under the name, while the account button is the active item. */
+.getnera-account-button[data-active="true"] {
+  --sidebar-subtle: var(--sidebar-active-subtle, oklch(70.4% 0.04 256.788));
+}
+
+/* A new colour spreading over the sidebar (reveal.js): the grain follows it in. */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-revealing::after { animation: grain-in 500ms ease-out 150ms backwards; }
+}
+@keyframes grain-in { from { opacity: 0; } }

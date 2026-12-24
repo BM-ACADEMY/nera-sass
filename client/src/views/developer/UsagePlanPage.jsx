@@ -111,7 +111,7 @@ export default function UsagePlanPage() {
           {API_PLANS.map((p) => {
             const current = plan?.code === p.code;
             return (
-              <div key={p.code} className={cn('flex flex-col gap-2 rounded-xl border p-5', current ? 'border-teal-600 bg-teal-50/50 ring-1 ring-teal-600' : 'border-border')}>
+              <div key={p.code} className={cn('flex flex-col gap-2 rounded-xl border p-5', current ? 'border-[color:var(--brand-600,var(--color-teal-600))] bg-[color:var(--brand-50,var(--color-teal-50))]/50 ring-1 ring-[color:var(--brand-600,var(--color-teal-600))]' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-semibold">{p.name}</span>
                   {current && <Badge variant="info">Current plan</Badge>}

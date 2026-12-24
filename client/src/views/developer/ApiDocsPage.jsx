@@ -165,7 +165,7 @@ export default function ApiDocsPage() {
             {NAV.map(([id, label]) => (
               <li key={id}>
                 <button type="button" onClick={() => go(id)}
-                  className={`w-full cursor-pointer rounded-md px-3 py-2 text-left text-sm whitespace-nowrap transition-colors ${active === id ? 'bg-blue-50 font-semibold text-blue-700' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                  className={`w-full cursor-pointer rounded-md px-3 py-2 text-left text-sm whitespace-nowrap transition-colors ${active === id ? 'bg-brand-50 font-semibold text-brand-700' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
                   {label}
                 </button>
               </li>

@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { C } from '../constants/theme.js';
+import { BRAND, C } from '../constants/theme.js';
 
 export const Badge = ({status}) => {
   const M = {
@@ -64,7 +64,7 @@ export const SectionHeader = ({title, action, label}) => (
   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:18}}>
     <h2 style={{fontFamily:"'Inter',sans-serif",fontSize:15,fontWeight:700,color:C.text}}>{title}</h2>
     {label && (
-      <button onClick={action} style={{background:C.accent,border:'none',color:'#fff',padding:'6px 14px',borderRadius:7,fontSize:12,fontWeight:600,display:'flex',alignItems:'center',gap:5}}>
+      <button onClick={action} style={{background:BRAND.fill,border:'none',color:BRAND.onFill,padding:'6px 14px',borderRadius:7,fontSize:12,fontWeight:600,display:'flex',alignItems:'center',gap:5}}>
         <Plus size={12} />
         {label}
       </button>

@@ -59,7 +59,7 @@ const WaitlistView = ({ canRecord }) => {
     return <div className="flex flex-wrap items-center gap-2 text-xs">
       {row.otp_at && <span className="text-green-700">OTP Starter {position >= 0 ? ' #' + (position + 1) + ' free month' : ' waitlist'}</span>}
       {offers.whatsapp.includes(row.id) ? <span>WhatsApp prepaid</span> :
-        canRecord && offers.whatsapp.length < offers.whatsappLimit && <button disabled={busy} className="text-blue-700 underline" onClick={() => record(row)}>Record WhatsApp prepayment</button>}
+        canRecord && offers.whatsapp.length < offers.whatsappLimit && <button disabled={busy} className="text-brand-700 underline" onClick={() => record(row)}>Record WhatsApp prepayment</button>}
     </div>;
   };
   const signups = data.signups || [];

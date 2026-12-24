@@ -444,7 +444,7 @@ export function LoginScreen({ login, completeSession, authLoading, initialNotice
   );
 
   return (
-    <div className="relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
+    <div className="default-theme-page relative flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#fbfcfb] text-[#0d1b14]" style={{ fontFamily: "'Inter', system-ui, sans-serif", colorScheme: 'light' }}>
       <LoginNetworkBg />
       <LoginSideArt />
 

@@ -1,8 +1,10 @@
-import { useCallback, useState, useEffect, useLayoutEffect } from 'react';
+import { useCallback, useState, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import { Building2, Globe, Mail, Phone, MapPin, FileText, ShieldCheck, ArrowRight, Lock } from 'lucide-react';
 import { STYLE } from './constants/theme.js';
+import { pageBrand } from './theme/engine.js';
+import { getTheme, subscribeTheme } from './theme/runtime.js';
 import { PrivacyPolicy } from './views/PrivacyPolicy.jsx';
 import { TermsAndConditions } from './views/TermsAndConditions.jsx';
 import { DataDeletion } from './views/DataDeletion.jsx';
@@ -67,7 +69,7 @@ import { Toaster } from 'react-hot-toast';
 function TemplatesRoute() {
   const { itemId } = useParams();
   // Main buttons (Create template, Next, Submit) in the teal of the rest of the panel.
-  return <div className="contents" style={{ '--primary': '#086561' }}><TemplatesPage itemId={itemId} basePath="/templates" /></div>;
+  return <div className="contents" style={{ '--primary': 'var(--brand-600, #086561)', '--primary-hover': 'var(--brand-hover, color-mix(in oklab, #086561 90%, transparent))', '--primary-text': 'var(--brand-text, #086561)' }}><TemplatesPage itemId={itemId} basePath="/templates" /></div>;
 }
 
 // A page this person was not given (Settings > Team sections). The server
@@ -258,7 +260,22 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   );
 }
 
+// antd needs real colours, not CSS variables. `brand` is null while the theme
+// leaves the page alone (theme/engine.js).
+const antdBrand = (brand) => (brand ? {
+  token: { colorPrimary: brand.color, colorPrimaryHover: brand.hover, colorLink: brand.text },
+  components: {
+    Button: { primaryColor: brand.foreground },
+    Radio: { colorPrimary: brand.text, colorPrimaryHover: brand.text },
+    Tabs: { inkBarColor: brand.color },
+    Menu: { itemSelectedBg: brand.tint, itemSelectedColor: brand.text },
+    Input: { activeShadow: `0 0 0 3px ${brand.text}26` },
+    Select: { optionSelectedBg: brand.tint },
+  },
+} : { token: {}, components: {} });
+
 export default function App() {
+  const brand = antdBrand(pageBrand(useSyncExternalStore(subscribeTheme, getTheme)));
   const { user, login, logout, completeSession, loading: authLoading, error: authError } = useAuth();
   const [selectedLead, setSelectedLead] = useState(null);
   const [leadRefresh, setLeadRefresh] = useState(0);
@@ -286,16 +303,18 @@ export default function App() {
           borderRadiusLG: 12,
           controlHeight: 36,
           boxShadowTertiary: '0 1px 2px 0 rgb(0 0 0 / 0.05)',
+          ...brand.token,
         },
         components: {
           Card: { headerFontSize: 15, paddingLG: 20 },
           Table: { headerBg: '#f8fafc', headerColor: '#475569', headerSplitColor: 'transparent', rowHoverBg: '#f8fafc', borderColor: '#e2e8f0' },
-          Button: { fontWeight: 500, primaryShadow: 'none', defaultShadow: 'none', dangerShadow: 'none' },
+          Button: { fontWeight: 500, primaryShadow: 'none', defaultShadow: 'none', dangerShadow: 'none', ...brand.components.Button },
           Modal: { titleFontSize: 17 },
-          Tabs: { itemSelectedColor: '#0f172a', inkBarColor: '#2563eb', titleFontSize: 14 },
-          Menu: { itemSelectedBg: '#eff6ff', itemSelectedColor: '#1d4ed8' },
-          Input: { activeShadow: '0 0 0 3px rgb(37 99 235 / 0.15)' },
-          Select: { optionSelectedBg: '#eff6ff' },
+          Tabs: { itemSelectedColor: '#0f172a', inkBarColor: '#2563eb', titleFontSize: 14, ...brand.components.Tabs },
+          Menu: { itemSelectedBg: '#eff6ff', itemSelectedColor: '#1d4ed8', ...brand.components.Menu },
+          Input: { activeShadow: '0 0 0 3px rgb(37 99 235 / 0.15)', ...brand.components.Input },
+          Radio: { ...brand.components.Radio },
+          Select: { optionSelectedBg: '#eff6ff', ...brand.components.Select },
         },
       }}
     >

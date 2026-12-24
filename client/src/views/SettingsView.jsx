@@ -104,8 +104,8 @@ export const SettingsView = () => {
             {sections.map((s) => (
               <Link key={s.key} to={`/settings/${s.key}`} aria-current={s.key === section ? 'page' : undefined}
                 className={cn('group flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring lg:py-2.5',
-                  s.key === open ? 'text-slate-700 lg:bg-teal-50 lg:font-semibold lg:text-teal-900' : 'text-slate-700 hover:bg-muted')}>
-                <SectionIcon section={s.key} className="text-slate-500 lg:group-aria-[current=page]:text-teal-800" />
+                  s.key === open ? 'text-slate-700 lg:bg-[color:var(--brand-50,var(--color-teal-50))] lg:font-semibold lg:text-[color:var(--brand-text,var(--color-teal-900))]' : 'text-slate-700 hover:bg-muted')}>
+                <SectionIcon section={s.key} className="text-slate-500 lg:group-aria-[current=page]:text-[color:var(--brand-text,var(--color-teal-800))]" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{s.title}</span>
                   <span className="block truncate text-xs font-normal text-muted-foreground lg:hidden">{s.text}</span>
@@ -118,7 +118,7 @@ export const SettingsView = () => {
         </aside>
 
         <div key={open} className={cn('page-enter min-w-0', !section && 'hidden lg:block')}>
-          <Link to="/settings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-teal-800 lg:hidden"><FiArrowLeft /> All settings</Link>
+          <Link to="/settings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-[color:var(--brand-text,var(--color-teal-800))] lg:hidden"><FiArrowLeft /> All settings</Link>
           {open === 'profile' && <ProfileSection key={version} {...props} />}
           {open === 'brand' && <BrandProfileSection key={version} {...props} />}
           {open === 'two-step' && <TwoStepSection key={version} {...props} />}

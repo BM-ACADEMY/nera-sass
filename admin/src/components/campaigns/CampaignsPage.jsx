@@ -20,7 +20,7 @@ import { ContactPicker } from './ContactPicker';
 import { TestSendModal } from './TestSendModal';
 import { ValuePicker } from './ValuePicker';
 import {
-  C, NO_VALUES, SOURCE_GROUPS, SOURCE_HINTS, SOURCE_LABELS, STATUS_META, TIER_TEXT, audienceText, defaultValues, failureAdvice, formatLocalInput, formatNumber,
+  BRAND, C, NO_VALUES, SOURCE_GROUPS, SOURCE_HINTS, SOURCE_LABELS, STATUS_META, TIER_TEXT, audienceText, defaultValues, failureAdvice, formatLocalInput, formatNumber,
   formatTime, friendlyError, headerFormatOf, isActive, isMarketing, renderPreview, slotsOf, statusOf, templateKey, toLocalInput, valueOf, withValue,
 } from './helpers';
 
@@ -68,9 +68,9 @@ const Field = ({ label, hint, children, action }) => (
 );
 
 const inputStyle = { width: '100%', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, padding: '9px 11px', fontSize: 13, outline: 'none' };
-const linkButton = { background: 'transparent', border: 'none', color: C.accent, fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0 };
+const linkButton = { background: 'transparent', border: 'none', color: BRAND.text, fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0 };
 const secondaryButton = { background: C.surface, border: `1px solid ${C.border}`, color: C.text, padding: '9px 14px', borderRadius: 8, fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
-const primaryButton = { whiteSpace: 'nowrap', flexShrink: 0, background: C.accent, border: 'none', color: '#fff', padding: '10px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
+const primaryButton = { whiteSpace: 'nowrap', flexShrink: 0, background: BRAND.fill, border: 'none', color: BRAND.onFill, padding: '10px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
 
 const Modal = ({ label, children, maxWidth = 560 }) => (
   <div role="dialog" aria-label={label} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: 16 }}>
@@ -624,7 +624,7 @@ const CampaignsPage = ({ itemId, basePath }) => {
 
       <div role="tablist" style={{ display: 'flex', background: C.card, border: `1px solid ${C.border}`, borderRadius: 9, overflow: 'hidden', marginBottom: 18, width: 'fit-content' }}>
         {[['list', 'Campaign List'], ['create', 'Create Campaign']].map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key} type="button" onClick={() => setTab(key)} style={{ padding: '8px 18px', fontSize: 12, fontWeight: 600, border: 'none', background: tab === key ? C.accent : 'transparent', color: tab === key ? '#fff' : C.muted }}>{label}</button>
+          <button key={key} role="tab" aria-selected={tab === key} type="button" onClick={() => setTab(key)} style={{ padding: '8px 18px', fontSize: 12, fontWeight: 600, border: 'none', background: tab === key ? BRAND.fill : 'transparent', color: tab === key ? BRAND.onFill : C.muted }}>{label}</button>
         ))}
       </div>
 
@@ -943,7 +943,7 @@ const CampaignsPage = ({ itemId, basePath }) => {
             <Field label="When to send" hint={sendType === 'later' ? 'India time (IST). It sends automatically; you can edit or cancel it until then.' : undefined}>
               <div style={{ display: 'flex', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, overflow: 'hidden', maxWidth: 360 }}>
                 {[['now', 'Send now', Send], ['later', 'Schedule later', Clock]].map(([key, label, Icon]) => (
-                  <button key={key} type="button" aria-pressed={sendType === key} onClick={() => { setSendType(key); if (key === 'later' && !scheduledAt) setScheduledAt(toLocalInput(Date.now() + 3600000)); }} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '9px 12px', fontSize: 12, fontWeight: 600, border: 'none', background: sendType === key ? C.accent : 'transparent', color: sendType === key ? '#fff' : C.muted }}>
+                  <button key={key} type="button" aria-pressed={sendType === key} onClick={() => { setSendType(key); if (key === 'later' && !scheduledAt) setScheduledAt(toLocalInput(Date.now() + 3600000)); }} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '9px 12px', fontSize: 12, fontWeight: 600, border: 'none', background: sendType === key ? BRAND.fill : 'transparent', color: sendType === key ? BRAND.onFill : C.muted }}>
                     <Icon size={14} /> {label}
                   </button>
                 ))}
@@ -1103,7 +1103,7 @@ const CampaignsPage = ({ itemId, basePath }) => {
             {campaignLogs.length > 0 && (
               <div style={{ display: 'flex', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, overflow: 'hidden', width: 'fit-content', marginBottom: 12, flexWrap: 'wrap' }}>
                 {[['all', `All (${campaignLogs.length})`], ['success', `Sent (${successLogs.length})`], ['failed', `Failed (${failedLogs.length})`], ['skipped', `Skipped (${skippedLogs.length})`]].map(([key, label]) => (
-                  <button key={key} type="button" onClick={() => { setReportFilter(key); setShownLogs(REPORT_PAGE); }} style={{ padding: '6px 12px', fontSize: 12, fontWeight: 600, border: 'none', background: reportFilter === key ? C.accent : 'transparent', color: reportFilter === key ? '#fff' : C.muted }}>{label}</button>
+                  <button key={key} type="button" onClick={() => { setReportFilter(key); setShownLogs(REPORT_PAGE); }} style={{ padding: '6px 12px', fontSize: 12, fontWeight: 600, border: 'none', background: reportFilter === key ? BRAND.fill : 'transparent', color: reportFilter === key ? BRAND.onFill : C.muted }}>{label}</button>
                 ))}
               </div>
             )}

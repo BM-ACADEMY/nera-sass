@@ -22,7 +22,7 @@ const CHOICES = [
 
 const Workspace = ({ payment }) => (
   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-    <Link to={`/dashboard/workspaces/${payment.tenant_id}`} className="font-medium text-teal-700 hover:underline">{payment.workspace_name || `Workspace ${payment.tenant_id}`}</Link>
+    <Link to={`/dashboard/workspaces/${payment.tenant_id}`} className="font-medium text-[color:var(--brand-text,var(--color-teal-700))] hover:underline">{payment.workspace_name || `Workspace ${payment.tenant_id}`}</Link>
     {payment.workspace_type && <Badge variant={payment.workspace_type === 'api_only' ? 'info' : 'muted'}>{payment.workspace_type === 'api_only' ? 'API only' : 'Full app'}</Badge>}
   </span>
 );

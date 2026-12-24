@@ -580,7 +580,7 @@ app.use(cors({
   origin: corsOrigin,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-internal-key', 'x-data-mode'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-internal-key', 'x-data-mode', 'x-appearance-unlock'],
   // Browsers may reuse a preflight answer for 10 minutes instead of sending an
   // OPTIONS before every API call from app.getnera.in.
   maxAge: 600,
@@ -628,6 +628,8 @@ app.use('/api/public/plans', require('./routes/publicPlans'));
 // Public waitlist form on getnera.in (no login, opt-in required, rate-limited).
 app.use('/api/public/waitlist', require('./routes/publicWaitlist'));
 app.use('/api/public/otp-demo', require('./routes/publicOtpDemo'));
+// Theme of the Customer and Admin panels, loaded by both apps at startup.
+app.use('/api/public/appearance', require('./routes/publicAppearance'));
 // Public support form on getnera.in/customer-support: opens a ticket, replies go by email.
 app.use('/api/public/support', require('./routes/publicSupport'));
 // Settings > API keys (owner login): create, list, revoke Getnera API keys.

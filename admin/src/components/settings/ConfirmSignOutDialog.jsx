@@ -107,7 +107,7 @@ export default function ConfirmSignOutDialog({ open, onClose, mfaMethods = [], s
               {sends && sentTo && <p className="text-xs text-muted-foreground">Code sent to {sentTo}.</p>}
               <div className="flex flex-wrap gap-3">
                 {choices.filter((m) => m !== method).map((m) => (
-                  <button key={m} type="button" className="w-fit text-xs font-semibold text-blue-600 underline"
+                  <button key={m} type="button" className="w-fit text-xs font-semibold text-brand-600 underline"
                     onClick={() => { setMethod(m); setCode(''); setSentTo(null); setError(null); }}>
                     Use {m === 'recovery' ? 'a' : 'my'} {SWITCH[m]} instead
                   </button>

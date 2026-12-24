@@ -18,7 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 const RANGES = [['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days']];
 const PAYMENT_BADGE = { captured: ['success', 'Paid'], pending: ['warning', 'Pending'] };
-const linkStyle = 'inline-flex items-center gap-1 text-[13px] font-semibold text-teal-800 hover:underline';
+const linkStyle = 'inline-flex items-center gap-1 text-[13px] font-semibold text-[color:var(--brand-text,var(--color-teal-800))] hover:underline';
 const rowStyle = 'group flex w-full cursor-pointer items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-muted/60 sm:px-6';
 
 const greeting = () => {

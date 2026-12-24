@@ -42,7 +42,7 @@ export default function UsageChart({ data, days, money, scale }) {
       <div className="absolute inset-0 flex" onMouseLeave={() => setHover(null)}>
         {buckets.map((b,i) => <button type="button" key={b.period} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => setHover(i)}
           aria-label={b.period + ' ' + (b.missing ? 'Incomplete' : fmt(b.sum))}
-          className="relative flex min-w-0 flex-1 flex-col-reverse items-center hover:bg-slate-100/60 focus-visible:outline-teal-600">
+          className="relative flex min-w-0 flex-1 flex-col-reverse items-center hover:bg-slate-100/60 focus-visible:outline-[color:var(--brand-text,var(--color-teal-600))]">
           {b.missing ? <span className="text-amber-700">?</span> : b.rows.map(r => <span key={r.name} className="w-[76%] max-w-16 [&:last-of-type]:rounded-t-sm"
             style={{height:step ? r[metric]/(4*step)*100+'%' : 0,backgroundColor:color(index(r.name))}} />)}
           {i % Math.ceil(buckets.length / 6) === 0 && <small className={'absolute top-full text-[11px] mt-2 whitespace-nowrap '+(i % (2*Math.ceil(buckets.length/6)) ? 'hidden sm:inline' : '')}>{b.label}</small>}

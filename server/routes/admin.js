@@ -88,7 +88,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   const router = express.Router();
 
   router.get('/me', (req, res) => res.json({ user: req.user, assistant_enabled: assistant.enabled() && can(req.identity, 'platform.tenants.view'), permissions: Object.fromEntries(
-    ['platform.tenants.view', 'platform.tenants.manage', 'platform.tenants.export', 'platform.tenants.delete', 'platform.tenants.create', 'platform.users.manage', 'platform.staff.manage', 'platform.audit.view', 'platform.meta', 'platform.meta.admin', 'platform.inbox', 'platform.campaigns', 'platform.billing.view', 'platform.billing.manage', 'platform.openrouter.view', 'platform.support']
+    ['platform.tenants.view', 'platform.tenants.manage', 'platform.tenants.export', 'platform.tenants.delete', 'platform.tenants.create', 'platform.users.manage', 'platform.staff.manage', 'platform.audit.view', 'platform.meta', 'platform.meta.admin', 'platform.inbox', 'platform.campaigns', 'platform.billing.view', 'platform.billing.manage', 'platform.openrouter.view', 'platform.appearance.manage', 'platform.support']
       .map((p) => [p, can(req.identity, p)]),
   ) }));
 
@@ -105,6 +105,8 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
   // Customer support tickets.
   require('./adminSupport')(router, { permit, fail });
   require('./adminCampaigns')(router, { permit, fail });
+  // Theme of the Customer and Admin panels (Customization).
+  require('./adminAppearance')(router, { permit, fail });
   require('./adminTemplates')(router, { permit, fail, metaGraphVersion: metaInventory?.metaGraphVersion });
 
   // ── Tenants ───────────────────────────────────────────────

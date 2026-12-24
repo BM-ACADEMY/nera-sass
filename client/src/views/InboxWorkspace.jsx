@@ -4,7 +4,7 @@ import { Virtuoso } from 'react-virtuoso';
 import { useFloating, autoUpdate, offset, flip, shift, FloatingPortal, useDismiss, useInteractions } from '@floating-ui/react';
 import { MessageCircle, Search, Send, ChevronLeft, ChevronRight, ChevronDown, Check, Clock, Paperclip, Copy, Edit2, Trash2, X, MoreVertical, Image, Film, Music, FileText, Smile, Mic, Square, CornerUpLeft, CornerUpRight, Pin, Star, CheckSquare, Forward, Download, ZoomIn, ZoomOut, Phone, Video, Sparkles, ExternalLink, Plus, Tag, Camera } from 'lucide-react';
 import { io as socketIO } from 'socket.io-client';
-import { C } from '../constants/theme.js';
+import { BRAND, C } from '../constants/theme.js';
 import { useLeads, useLead, useAllianceInbox, useAllianceLead } from '../hooks/useLeads.js';
 import { api, allianceInboxApi } from '../services/api.js';
 import { labelsAsInboxTags } from './leads/labels/labelsApi.js';
@@ -1518,7 +1518,7 @@ return (
                       onChange={() => {
                         setSelectedMessageIds(prev => prev.includes(m.id) ? prev.filter(id => id !== m.id) : [...prev, m.id]);
                       }}
-                      style={{ width: 18, height: 18, accentColor: C.accent, cursor: 'pointer' }}
+                      style={{ width: 18, height: 18, accentColor: BRAND.fill, cursor: 'pointer' }}
                     />
                   </div>
                 )}
@@ -1607,7 +1607,7 @@ return (
                       <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)} style={{ width: '100%', background: C.bg, color: C.text, border: '1px solid ' + C.border, borderRadius: 5, padding: 5, fontSize: 12, minHeight: 40 }} />
                       <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
                         <button onClick={() => setEditingMessageId(null)} style={{ background: 'transparent', border: 'none', color: C.muted, fontSize: 11, cursor: 'pointer' }}>Cancel</button>
-                        <button onClick={saveEdit} disabled={editSaving} style={{ background: C.accent, border: 'none', color: '#fff', fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer', opacity: editSaving ? 0.6 : 1 }}>
+                        <button onClick={saveEdit} disabled={editSaving} style={{ background: BRAND.fill, border: 'none', color: BRAND.onFill, fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer', opacity: editSaving ? 0.6 : 1 }}>
                           {editSaving ? 'Saving...' : 'Save'}
                         </button>
                       </div>
@@ -2335,7 +2335,7 @@ return (
 
                       </span>
                       <div ref={tagMenuRef} style={{ position: 'relative' }}>
-                        <button onClick={() => setShowTagMenu(!showTagMenu)} style={{ background: 'transparent', border: 'none', color: C.accent, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                        <button onClick={() => setShowTagMenu(!showTagMenu)} style={{ background: 'transparent', border: 'none', color: BRAND.text, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600 }}>
                           <Plus size={14} /> Add Tag
                         </button>
                         {showTagMenu && (
@@ -2399,7 +2399,7 @@ return (
                                   await inboxApi.assignTag(activeObj.id, newTag.id);
                                   refetchLeadsList();
                                 } catch(e) { console.error(e); }
-                              }} style={{ width: '100%', background: C.accent, color: '#fff', border: 'none', padding: '6px', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: newTagName.trim() ? 'pointer' : 'not-allowed', opacity: newTagName.trim() ? 1 : 0.5 }}>
+                              }} style={{ width: '100%', background: BRAND.fill, color: BRAND.onFill, border: 'none', padding: '6px', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: newTagName.trim() ? 'pointer' : 'not-allowed', opacity: newTagName.trim() ? 1 : 0.5 }}>
                                 Create & Assign
                               </button>
                             </div>
@@ -2522,15 +2522,15 @@ return (
             {!(pinMessageModal.pinned_until && new Date(pinMessageModal.pinned_until) > new Date()) && (
               <div style={{ padding: '12px 24px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', margin: '10px 0' }}>
-                  <input type="radio" name="pin_duration" value="24" checked={pinDuration === 24} onChange={() => setPinDuration(24)} style={{ accentColor: C.accent, width: 18, height: 18 }} />
+                  <input type="radio" name="pin_duration" value="24" checked={pinDuration === 24} onChange={() => setPinDuration(24)} style={{ accentColor: BRAND.fill, width: 18, height: 18 }} />
                   <span style={{ color: C.text, fontSize: 15 }}>24 hours</span>
                 </label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', margin: '10px 0' }}>
-                  <input type="radio" name="pin_duration" value="168" checked={pinDuration === 168} onChange={() => setPinDuration(168)} style={{ accentColor: C.accent, width: 18, height: 18 }} />
+                  <input type="radio" name="pin_duration" value="168" checked={pinDuration === 168} onChange={() => setPinDuration(168)} style={{ accentColor: BRAND.fill, width: 18, height: 18 }} />
                   <span style={{ color: C.text, fontSize: 15 }}>7 days</span>
                 </label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', margin: '10px 0' }}>
-                  <input type="radio" name="pin_duration" value="720" checked={pinDuration === 720} onChange={() => setPinDuration(720)} style={{ accentColor: C.accent, width: 18, height: 18 }} />
+                  <input type="radio" name="pin_duration" value="720" checked={pinDuration === 720} onChange={() => setPinDuration(720)} style={{ accentColor: BRAND.fill, width: 18, height: 18 }} />
                   <span style={{ color: C.text, fontSize: 15 }}>30 days</span>
                 </label>
               </div>
@@ -2539,14 +2539,14 @@ return (
             <div style={{ padding: 24, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
               <button
                 onClick={() => setPinMessageModal(null)}
-                style={{ background: 'transparent', border: 'none', color: C.accent, fontSize: 15, fontWeight: 500, cursor: 'pointer', padding: '8px 16px' }}
+                style={{ background: 'transparent', border: 'none', color: BRAND.text, fontSize: 15, fontWeight: 500, cursor: 'pointer', padding: '8px 16px' }}
               >
                 Cancel
               </button>
               <button
                 onClick={handlePin}
                 disabled={pinning}
-                style={{ background: C.accent, color: '#fff', border: 'none', borderRadius: 24, fontSize: 15, fontWeight: 500, cursor: pinning ? 'not-allowed' : 'pointer', padding: '8px 24px', opacity: pinning ? 0.7 : 1 }}
+                style={{ background: BRAND.fill, color: BRAND.onFill, border: 'none', borderRadius: 24, fontSize: 15, fontWeight: 500, cursor: pinning ? 'not-allowed' : 'pointer', padding: '8px 24px', opacity: pinning ? 0.7 : 1 }}
               >
                 {pinMessageModal.pinned_until && new Date(pinMessageModal.pinned_until) > new Date() ? 'Unpin' : 'Pin'}
               </button>
@@ -2594,8 +2594,8 @@ return (
                       <div style={{ color: C.text, fontSize: 15, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lead.name}</div>
                       <div style={{ color: C.muted, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lead.phone}</div>
                     </div>
-                    <div style={{ width: 22, height: 22, borderRadius: 4, border: `2px solid ${isSelected ? C.accent : C.muted}`, background: isSelected ? C.accent : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      {isSelected && <Check size={16} color="#fff" strokeWidth={3} />}
+                    <div style={{ width: 22, height: 22, borderRadius: 4, border: `2px solid ${isSelected ? BRAND.fill : C.muted}`, background: isSelected ? BRAND.fill : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      {isSelected && <Check size={16} color={BRAND.onFill} strokeWidth={3} />}
                     </div>
                   </div>
                 );
@@ -2607,7 +2607,7 @@ return (
                 <button
                   onClick={handleForward}
                   disabled={forwarding}
-                  style={{ background: C.accent, color: '#fff', border: 'none', borderRadius: 50, width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: forwarding ? 'not-allowed' : 'pointer', opacity: forwarding ? 0.7 : 1, boxShadow: '0 4px 10px rgba(0,0,0,0.2)' }}
+                  style={{ background: BRAND.fill, color: BRAND.onFill, border: 'none', borderRadius: 50, width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: forwarding ? 'not-allowed' : 'pointer', opacity: forwarding ? 0.7 : 1, boxShadow: '0 4px 10px rgba(0,0,0,0.2)' }}
                 >
                   <Send size={20} style={{ marginLeft: 3 }} />
                 </button>
@@ -2741,7 +2741,7 @@ return (
               </div>
               <div style={{ padding: '16px 24px', borderTop: '1px solid ' + C.border, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
                 <button type="button" onClick={() => setShowEditContactModal(false)} style={{ background: 'transparent', border: 'none', color: C.text, fontSize: 14, fontWeight: 500, cursor: 'pointer', padding: '8px 16px' }}>Cancel</button>
-                <button type="submit" disabled={savingContact} style={{ background: C.accent, color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 500, cursor: savingContact ? 'not-allowed' : 'pointer', padding: '8px 24px', opacity: savingContact ? 0.7 : 1 }}>{savingContact ? 'Saving...' : 'Save Changes'}</button>
+                <button type="submit" disabled={savingContact} style={{ background: BRAND.fill, color: BRAND.onFill, border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 500, cursor: savingContact ? 'not-allowed' : 'pointer', padding: '8px 24px', opacity: savingContact ? 0.7 : 1 }}>{savingContact ? 'Saving...' : 'Save Changes'}</button>
               </div>
             </form>
           </div>

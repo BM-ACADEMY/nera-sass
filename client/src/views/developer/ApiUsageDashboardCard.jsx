@@ -34,7 +34,7 @@ export default function ApiUsageDashboardCard() {
   if (!card) return null;
   const tone = card.bar?.tone || 'ok';
   return (
-    <Panel title="Messaging API this month" action={<Link to="/developer/usage" className="inline-flex items-center gap-1 text-[13px] font-semibold text-teal-800 hover:underline">Usage &amp; Plan <ArrowRight size={15} /></Link>}>
+    <Panel title="Messaging API this month" action={<Link to="/developer/usage" className="inline-flex items-center gap-1 text-[13px] font-semibold text-[color:var(--brand-text,var(--color-teal-800))] hover:underline">Usage &amp; Plan <ArrowRight size={15} /></Link>}>
       <div className="flex flex-col gap-4 p-5 sm:px-6">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Figure label="Messages sent" value={num(card.sent)} />

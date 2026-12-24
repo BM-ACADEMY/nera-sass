@@ -18,7 +18,7 @@ export default function NotificationBell() {
     <DropdownMenu modal={false} onOpenChange={shown => { if (shown) reload(); }}>
       <DropdownMenuTrigger asChild>
         <button type="button" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-          className="notice-bell relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-background text-slate-600 transition-colors duration-200 outline-none hover:border-slate-300 hover:bg-card hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-teal-600 data-[state=open]:border-teal-200 data-[state=open]:bg-teal-50 data-[state=open]:text-teal-800">
+          className="notice-bell relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-background text-slate-600 transition-colors duration-200 outline-none hover:border-slate-300 hover:bg-card hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[color:var(--brand-text,var(--color-teal-600))] data-[state=open]:border-teal-200 data-[state=open]:bg-[color:var(--brand-50,var(--color-teal-50))] data-[state=open]:text-[color:var(--brand-text,var(--color-teal-800))]">
           <Bell size={18} />
           {unread > 0 && (
             <span key={unread} className="notice-count absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] leading-4 font-bold text-white ring-2 ring-white">
@@ -32,7 +32,7 @@ export default function NotificationBell() {
         <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border px-4 py-3">
           <DropdownMenuLabel className="p-0 text-base">Notifications</DropdownMenuLabel>
           {unread > 0 && (
-            <DropdownMenuItem className="gap-1 px-1 text-xs font-medium text-teal-800" onSelect={event => {
+            <DropdownMenuItem className="gap-1 px-1 text-xs font-medium text-[color:var(--brand-text,var(--color-teal-800))]" onSelect={event => {
               event.preventDefault();
               markAllRead();
             }}>
