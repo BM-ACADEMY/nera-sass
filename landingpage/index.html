@@ -14,8 +14,43 @@
 <meta property="og:title" content="Getnera | AI WhatsApp CRM for Businesses">
 <meta property="og:description" content="Every WhatsApp enquiry, answered and followed up.">
 <meta property="og:type" content="website">
+<style>
+.gn-load { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #f8faf7; transition: opacity 250ms ease; }
+.gn-load img { display: block; width: 128px; height: 128px; }
+.gn-load[data-done] { opacity: 0; pointer-events: none; }
+</style>
 </head>
 <body>
+<script>
+// The Getnera loader, once a visit: until the page has loaded and the logo is
+// drawn, at most 3 seconds. The page below it is complete and keeps loading.
+// Not for links to a section, reduced motion, or without JavaScript.
+(function () {
+  try {
+    if (location.hash.length > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches || sessionStorage.getItem('gn_loaded')) return
+    sessionStorage.setItem('gn_loaded', '1')
+  } catch (e) { return }
+  var DRAWN_MS = 1500 // the "Gn" is complete
+  var box = document.createElement('div')
+  box.className = 'gn-load'
+  box.setAttribute('aria-hidden', 'true')
+  var img = new Image(128, 128)
+  img.alt = ''
+  img.fetchPriority = 'high'
+  var end = function () {
+    if (box.hasAttribute('data-done')) return
+    box.setAttribute('data-done', '')
+    setTimeout(function () { box.remove() }, 300)
+  }
+  var drawn = new Promise(function (done) { img.onload = function () { setTimeout(done, DRAWN_MS) }; img.onerror = done })
+  var page = new Promise(function (done) { addEventListener('load', done) })
+  Promise.all([drawn, page]).then(end)
+  setTimeout(end, 3000)
+  img.src = '/gn-loader.webp'
+  box.append(img)
+  document.body.append(box)
+})()
+</script>
 <div id="root"><!--app-html--></div>
 <script type="module" src="/src/entries/home.jsx"></script>
 </body>
