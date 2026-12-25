@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { IconArrow } from '../components/Icons'
+import BusyLabel from '../components/BusyLabel'
 import { getUtmParams, trackEvent } from '../lib/tracking'
 
 // #515: until Meta approves the Messaging API, businesses join a waitlist.
@@ -89,7 +89,7 @@ export default function WaitlistForm({ plan, onPlan }) {
       {err('opt_in')}
       {state.error && <p className="wl-err" role="alert">{state.error}</p>}
       <button className="btn btn-primary btn-lg" type="submit" disabled={state.status === 'sending'}>
-        {state.status === 'sending' ? 'Joining…' : 'Join the waitlist'} <IconArrow width={20} height={20} />
+        <BusyLabel busy={state.status === 'sending'} idle="Join the waitlist" sending="Joining…" />
       </button>
     </form>
   )

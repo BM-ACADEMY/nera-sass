@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 const STATUS_VARIANT = { APPROVED: 'success', PENDING: 'warning', IN_APPEAL: 'warning', REJECTED: 'danger', PAUSED: 'muted', DISABLED: 'muted' };
 const STATUS_FILTERS = [['all', 'All'], ['APPROVED', 'Approved'], ['PENDING', 'Pending'], ['REJECTED', 'Rejected']];
@@ -179,7 +180,7 @@ const TemplatesPage = ({ itemId, basePath, canManage }) => {
 
   // Editor routes: <base>/new and <base>/<template_id>
   if (itemId) {
-    if (loading) return <Skeleton className="h-96 rounded-xl" />;
+    if (loading) return <Loader onRetry={loadPlatform} />;
     if (itemId === 'new') {
       return <TemplateEditor onCancel={() => navigate(basePath)} onSaved={async () => { await loadPlatform(); navigate(basePath); }} />;
     }

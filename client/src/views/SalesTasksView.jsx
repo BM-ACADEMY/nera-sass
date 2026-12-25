@@ -18,11 +18,11 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 // Customer Sales Tasks: tasks the team adds by hand plus the automatic ones
 // (hot lead, demo call, follow-up) created from each lead. Every request runs
@@ -616,15 +616,7 @@ export const SalesTasksView = () => {
   };
 
   // ── Loading and error states ──
-  if (!loaded && loading) {
-    return (
-      <div className="space-y-4 mx-auto w-full max-w-[86rem] p-4 sm:p-6 xl:p-8">
-        <div className="flex flex-wrap gap-3"><Skeleton className="h-9 w-32" /><Skeleton className="h-9 w-32" /><Skeleton className="h-9 w-32" /></div>
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-80 w-full rounded-xl" />
-      </div>
-    );
-  }
+  if (!loaded && loading) return <Loader onRetry={load} />;
   if (!loaded && loadError) {
     return (
       <div className="p-4 md:p-8">

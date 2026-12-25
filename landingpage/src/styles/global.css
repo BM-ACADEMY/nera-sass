@@ -79,6 +79,16 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .btn-ghost { color: var(--ink); border: 1px solid var(--line); background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(8px); }
 .btn-ghost:hover { border-color: var(--ink); }
 .btn-lg { padding: 18px 32px; font-size: 1.08rem; }
+.btn-label { display: inline-grid; justify-items: center; }
+.btn-label > span { grid-area: 1 / 1; }
+.btn-label > [data-off] { visibility: hidden; }
+.btn-dot { display: inline-flex; flex-shrink: 0; align-items: flex-end; justify-content: center; width: 20px; height: 20px; }
+.btn-dot::before { content: ""; width: 40%; height: 40%; border-radius: 50%; background: currentColor; animation: btn-hop 900ms infinite; }
+@keyframes btn-hop {
+  0%, 100% { transform: scale(1.15, 0.85); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  50% { transform: translateY(-140%); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+}
+@media (prefers-reduced-motion: reduce) { .btn-dot::before { animation: none; margin-bottom: 30%; } }
 .magnetic { display: inline-block; }
 
 .pill {

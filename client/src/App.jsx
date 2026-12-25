@@ -15,7 +15,6 @@ import { Button } from '@/components/ui/button';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import WhatsAppNumberPage from './views/whatsapp/WhatsAppNumberPage.jsx';
 import { Header } from './components/layout/Header.jsx';
-import { AppSkeleton } from './components/layout/PageKit.jsx';
 import './components/layout/panel.css';
 import NoticesProvider from './components/NoticesProvider.jsx';
 import { useAuth, syncCurrentUser } from './hooks/useAuth.js';
@@ -70,6 +69,7 @@ function LoginPage({ login, completeSession, authLoading }) {
 }
 
 import { Toaster } from 'react-hot-toast';
+import { Loader } from '@/components/ui/loader';
 
 // /templates, /templates/new, /templates/<template id>
 function TemplatesRoute() {
@@ -145,7 +145,7 @@ const openPageLocked = (data) => pageLocked(MENU, window.location.pathname, data
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { workspace, failed, reload } = useWorkspace(openPageLocked);
+  const { workspace, failed, reload, retry } = useWorkspace(openPageLocked);
   const planAccess = useMemo(() => ({ access: workspace?.plan_access || null, manage: Boolean(workspace?.permissions?.manage_billing) }), [workspace]);
   const [reminderBusy, setReminderBusy] = useState(true);
   const [chatOpen, setChatOpen] = useState(false);
@@ -175,7 +175,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
 
   // Mount navigation and routes together from the same tenant response.
   if (!workspace) {
-    if (!failed) return <AppSkeleton />;
+    if (!failed) return <Loader full text="Loading your workspace…" onRetry={retry} />;
     return (
       <div className="flex h-svh items-center justify-center gap-3 p-4 text-sm text-muted-foreground" role="alert">
             Could not load your workspace.

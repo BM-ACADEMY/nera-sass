@@ -7,6 +7,7 @@ import { FormField, IconInput } from './FormField';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 const STATUS_META = {
   verified: { label: 'Verified · service enabled', className: 'border-green-200 bg-green-50 text-green-700', icon: <FiCheckCircle /> },
@@ -106,7 +107,7 @@ const WhatsAppConfigModal = ({ tenantId, tenantName, onClose }) => {
   };
 
   if (loading) {
-    return <div className="flex justify-center py-12"><Spinner className="size-7 text-primary" /></div>;
+    return <Loader size="section" onRetry={loadClient} />;
   }
 
   const status = STATUS_META[activeClient?.whatsapp_status] || STATUS_META.not_configured;

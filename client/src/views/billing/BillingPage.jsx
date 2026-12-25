@@ -19,12 +19,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { useBillingChanged } from '../../hooks/useBillingChanged.js';
 import { InvoiceDetails, InvoicesCard } from './InvoiceCards.jsx';
 import { payOrder } from './razorpayCheckout.js';
+import { Loader } from '@/components/ui/loader';
 
 const when = (value) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -165,15 +165,7 @@ export default function BillingPage() {
       </div>
     );
   }
-  if (!summary) {
-    return (
-      <div className="flex max-w-6xl flex-col gap-5 p-4 md:p-8">
-        <Skeleton className="h-10 w-48 rounded-lg" />
-        <div className="grid gap-4 md:grid-cols-3"><Skeleton className="h-40 rounded-xl" /><Skeleton className="h-40 rounded-xl" /><Skeleton className="h-40 rounded-xl" /></div>
-        <Skeleton className="h-64 rounded-xl" />
-      </div>
-    );
-  }
+  if (!summary) return <Loader onRetry={load} />;
 
   const sub = summary.subscription;
   const active = sub?.status === 'active';

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Brain } from 'lucide-react';
 import { BRAND, C } from '../constants/theme.js';
 import { api } from '../services/api.js';
+import { Loader } from '@/components/ui/loader';
 
 const DEFAULT_BOT_BEHAVIOR = `ABM Groups — Master Bot Behaviour Spec
 
@@ -523,7 +524,7 @@ Use only the current BM TechX product/pricing memory. No service facts are store
       </div>
 
       {loading ? (
-        <div style={{ textAlign: 'center', padding: 40, color: C.muted }}>Loading AI Brain Configuration...</div>
+        <Loader size="section" text="Loading your AI Brain…" />
       ) : (
         <>
           <div className="flex-col-mobile" style={{ background: C.accent + '10', border: '1px solid ' + C.accentDim, borderRadius: 11, padding: '11px 15px', marginBottom: 18, display: 'flex', alignItems: 'flex-start', gap: 9 }}>

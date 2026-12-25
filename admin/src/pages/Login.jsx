@@ -20,16 +20,6 @@ import { cn } from '@/lib/utils';
 
 const YEAR = new Date().getFullYear();
 
-// Three white dots that hop one after another, like a chat typing indicator.
-const GnDots = () => (
-  <span role="status" aria-label="Loading" className="inline-flex items-center gap-[5px]">
-    <style>{'@keyframes gn-btn-dot{0%,80%,100%{transform:translateY(0);opacity:.55}40%{transform:translateY(-5px);opacity:1}}'}</style>
-    {[0, 150, 300].map((d) => (
-      <span key={d} className="h-[7px] w-[7px] rounded-full bg-white" style={{ animation: `gn-btn-dot 900ms ease-in-out ${d}ms infinite` }} />
-    ))}
-  </span>
-);
-
 // Counts down the seconds until another email code may be requested.
 const useCountdown = () => {
   const [left, setLeft] = useState(0);
@@ -469,7 +459,7 @@ const Login = () => {
                   <PasswordInput id="password" name="password" autoComplete="current-password" required placeholder="Enter your password" value={values.password} onChange={handleChange} className="h-11" />
                 </div>
                 <Button type="submit" size="lg" disabled={loading} aria-busy={loading} className="mt-2 h-11 w-full rounded-xl bg-[#15803d] text-[15px] font-semibold text-white hover:bg-[#166534] aria-busy:opacity-100">
-                  {loading ? <GnDots /> : 'Sign in'}
+                  {loading ? <Spinner className="size-5" /> : 'Sign in'}
                 </Button>
               </form>
             )}
@@ -484,7 +474,7 @@ const Login = () => {
                   </div>
                 </div>
                 <Button type="submit" size="lg" disabled={loading || !forgot.email.trim()} className="h-11 w-full rounded-xl bg-[#15803d] font-semibold text-white hover:bg-[#166534]">
-                  {loading ? <GnDots /> : 'Send code'}
+                  {loading ? <Spinner className="size-5" /> : 'Send code'}
                 </Button>
               </form>
             )}
@@ -493,7 +483,7 @@ const Login = () => {
               <form onSubmit={(e) => { e.preventDefault(); verifyResetCode(); }} className="flex flex-col gap-5">
                 <OtpInput value={code} onChange={setCode} onComplete={verifyResetCode} invalid={invalid} disabled={loading} />
                 <Button type="submit" size="lg" disabled={loading || code.length !== 6} className="h-11 w-full rounded-xl bg-[#15803d] font-semibold text-white hover:bg-[#166534]">
-                  {loading ? <GnDots /> : 'Verify code'}
+                  {loading ? <Spinner className="size-5" /> : 'Verify code'}
                 </Button>
                 <div className="flex flex-col items-center gap-2 text-[13px]">
                   <button type="button" disabled={resendIn > 0 || loading} onClick={() => sendResetCode()} className="cursor-pointer text-primary hover:underline disabled:cursor-default disabled:text-slate-400 disabled:no-underline">
@@ -516,7 +506,7 @@ const Login = () => {
                   {newPass.confirm && newPass.confirm !== newPass.password && <p className="text-xs text-red-600">The two passwords do not match.</p>}
                 </div>
                 <Button type="submit" size="lg" disabled={loading || !newPass.password || newPass.password !== newPass.confirm} className="h-11 w-full rounded-xl bg-[#15803d] font-semibold text-white hover:bg-[#166534]">
-                  {loading ? <GnDots /> : 'Save new password'}
+                  {loading ? <Spinner className="size-5" /> : 'Save new password'}
                 </Button>
               </form>
             )}

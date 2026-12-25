@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, X, Check } from 'lucide-react';
 import { campaignsApi } from '../../services/campaignsApi.js';
+import { Loader } from '@/components/ui/loader';
 
 // Selected and clickable things follow the panel's theme (src/theme); teal without one.
 const C = { text: '#0f172a', muted: '#64748b', border: '#e2e8f0', accent: 'var(--brand-text, #0f766e)', accentDim: 'var(--brand-50, #ccfbf1)', surface: '#fff', soft: '#f8fafc', red: '#b91c1c' };
@@ -118,7 +119,7 @@ export function LeadPicker({ clientId, statuses = [], labels = [], marketing, in
           })}
           {!loading && !data.leads.length && !error && <p style={{ padding: 20, textAlign: 'center', fontSize: 13, color: C.muted }}>No leads match. Try another name or number.</p>}
           {error && <p role="alert" style={{ padding: 20, fontSize: 13, color: C.red }}>{error}</p>}
-          {loading && <p style={{ padding: 12, textAlign: 'center', fontSize: 12, color: C.muted }}>Loading…</p>}
+          {loading && <Loader size="section" />}
           {!loading && data.leads.length < data.total && (
             <button type="button" onClick={() => load(data.page + 1)} style={{ display: 'block', margin: '8px auto', background: 'transparent', border: 'none', color: C.accent, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               Show more ({data.total - data.leads.length} left)

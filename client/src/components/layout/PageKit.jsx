@@ -62,10 +62,6 @@ export const Empty = ({ icon: Icon, title, text, children, className }) => (
 );
 
 // ── Loading placeholders, shaped like what they stand for ──
-export const HeaderSkeleton = () => (
-  <div className="flex flex-col gap-2"><Skeleton className="h-7 w-44" /><Skeleton className="h-4 w-72 max-w-full" /></div>
-);
-
 export const TableSkeleton = ({ rows = 5 }) => (
   <div role="status" aria-label="Loading" className="divide-y divide-border">
     {Array.from({ length: rows }, (_, i) => (
@@ -81,24 +77,6 @@ export const TableSkeleton = ({ rows = 5 }) => (
 export const CardsSkeleton = ({ count = 4, className = 'grid-cols-2 lg:grid-cols-4', height = 'h-28' }) => (
   <div role="status" aria-label="Loading" className={cn('grid gap-4', className)}>
     {Array.from({ length: count }, (_, i) => <Skeleton key={i} className={cn('rounded-2xl', height)} />)}
-  </div>
-);
-
-export const PageSkeleton = () => (
-  <Page><HeaderSkeleton /><CardsSkeleton /><Skeleton className="h-72 rounded-2xl" /></Page>
-);
-
-// The whole app before the workspace is known: the sidebar, the top bar, a page.
-export const AppSkeleton = () => (
-  <div role="status" aria-label="Loading workspace" className="flex h-svh overflow-hidden bg-background">
-    <div className="hidden w-64 shrink-0 flex-col gap-3 bg-sidebar p-4 md:flex">
-      <div className="app-pulse mb-4 h-9 w-36 rounded-lg bg-white/15" />
-      {Array.from({ length: 8 }, (_, i) => <div key={i} className="app-pulse h-8 rounded-lg bg-white/10" />)}
-    </div>
-    <div className="min-w-0 flex-1">
-      <div className="flex h-16 items-center justify-between border-b border-border bg-card px-4 md:px-6"><Skeleton className="h-5 w-40" /><Skeleton className="h-9 w-24 rounded-lg md:w-56" /></div>
-      <PageSkeleton />
-    </div>
   </div>
 );
 

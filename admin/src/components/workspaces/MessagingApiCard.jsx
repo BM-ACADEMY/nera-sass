@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { fullDateTime, shortDate } from '../../utils/time';
+import { Loader } from '@/components/ui/loader';
 
 const apiError = (err, fallback) => err.response?.data?.error || fallback;
 // Radix Select items cannot use '' as a value.
@@ -136,7 +137,7 @@ const MessagingApiCard = ({ tenantId, workspaceType }) => {
           </div>
         )}
         {!data ? (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground"><Spinner /> Loading</div>
+          <Loader size="section" />
         ) : (
           <>
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">

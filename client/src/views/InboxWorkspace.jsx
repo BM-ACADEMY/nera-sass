@@ -16,11 +16,13 @@ import { SendPreview, toPending, MAX_FILE, MAX_FILES } from '../components/chat/
 import { WaButtons, WaFailure, WaTemplate, WaTextWithMeta } from '../components/chat/WaMessageParts.jsx';
 import { failureReason, templateParts } from '../utils/waText.js';
 import { ERROR_MESSAGES } from '../utils/friendlyError.js';
+import { Loader } from '@/components/ui/loader';
+import { Spinner } from '@/components/ui/spinner';
 
 // The emoji picker is large and only opens on demand: load it then, in its own chunk.
 const EmojiPickerLazy = lazy(() => import('emoji-picker-react'));
 const EmojiPicker = (props) => (
-  <Suspense fallback={<div style={{ width: props.width || 300, height: props.height || 400, background: '#fff', borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }} />}>
+  <Suspense fallback={<div style={{ width: props.width || 300, height: props.height || 400, background: '#fff', borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.15)', display: 'grid', placeItems: 'center' }}><Loader size="section" /></div>}>
     <EmojiPickerLazy {...props} />
   </Suspense>
 );
@@ -1143,7 +1145,7 @@ return (
               }
             }}
             components={{
-              Footer: () => loadingMoreLeads ? <div style={{ padding: 10, textAlign: 'center', color: C.muted, fontSize: 11 }}>Loading more...</div> : null
+              Footer: () => loadingMoreLeads ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 10, color: C.muted, fontSize: 11 }}><Spinner aria-hidden="true" /> Loading more…</div> : null
             }}
             itemContent={(index, l) => {
               const active = activeLeadId === l.id;
@@ -1396,7 +1398,7 @@ return (
                 }
               }}
               components={{
-                Header: () => loadingMore ? <div style={{ padding: 10, textAlign: 'center', color: C.muted, fontSize: 11 }}>Loading older messages...</div> : <div style={{ height: 60 }} />,
+                Header: () => loadingMore ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 10, color: C.muted, fontSize: 11 }}><Spinner aria-hidden="true" /> Loading older messages…</div> : <div style={{ height: 60 }} />,
                 Footer: () => (
                   <div style={{ padding: '0 18px' }}>
                     {isActiveLeadTyping && (

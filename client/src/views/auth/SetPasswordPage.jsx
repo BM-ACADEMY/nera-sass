@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Lock, Eye, EyeOff, User, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
+import { Lock, Eye, EyeOff, User, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import leadosLogo from '../../assets/getnera-logo.png';
 import { api } from '../../services/api.js';
+import { Loader } from '@/components/ui/loader';
 
 // The same rules the server checks (server/utils/passwordPolicy.js).
 const passwordProblem = (password, email = '') => {
@@ -72,9 +74,8 @@ export function SetPasswordPage({ mode = 'reset' }) {
   };
 
   let content;
-  if (loading) {
-    content = <div className="flex justify-center py-10 text-slate-400"><Loader2 className="animate-spin" /></div>;
-  } else if (linkError) {
+  if (loading) return <Loader full text="Checking your link…" />;
+  if (linkError) {
     content = (
       <div className="text-center">
         <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-amber-50 text-amber-600"><AlertTriangle /></div>
@@ -132,7 +133,7 @@ export function SetPasswordPage({ mode = 'reset' }) {
         </label>
         {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         <button type="submit" disabled={busy} className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 text-[15px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-          {busy && <Loader2 size={16} className="animate-spin" />} {invite ? 'Join and set password' : 'Save password'}
+          {busy && <Spinner />} {invite ? 'Join and set password' : 'Save password'}
         </button>
       </form>
     );

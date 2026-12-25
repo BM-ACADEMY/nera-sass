@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 const apiError = (err, fallback) => err.response?.data?.error || err.message || fallback;
 
@@ -872,7 +873,7 @@ const MetaInventoryCard = ({ inventory, onRefresh, focusTenantId = null, onClear
                     <TableBody>
                       {templatesLoading && !templatesByWaba[wabaId] ? (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={6} className="py-10 text-center"><Spinner className="mx-auto size-5 text-primary" /></TableCell>
+                          <TableCell colSpan={6} className="py-10 text-center"><Loader size="section" /></TableCell>
                         </TableRow>
                       ) : wabaTemplates.length === 0 ? (
                         <TableRow className="hover:bg-transparent">
@@ -894,7 +895,7 @@ const MetaInventoryCard = ({ inventory, onRefresh, focusTenantId = null, onClear
                   </Table>
                 </div>
                 <div className="flex flex-col gap-2 md:hidden">
-                  {templatesLoading && !templatesByWaba[wabaId] && <div className="flex justify-center rounded-lg border border-border py-8"><Spinner className="size-5 text-primary" /></div>}
+                  {templatesLoading && !templatesByWaba[wabaId] && <div className="rounded-lg border border-border"><Loader size="section" /></div>}
                   {!templatesLoading && wabaTemplates.length === 0 && <div className="rounded-lg border border-border py-8 text-center text-xs text-muted-foreground">No templates found for this account.</div>}
                   {wabaTemplates.map((t) => (
                     <div key={t.template_id} className="flex flex-col gap-1.5 rounded-lg border border-border p-3">

@@ -1,0 +1,49 @@
+/* The Getnera loader (loader.jsx). The dot sits where the first picture of
+   gn-loader.webp has it, so the animation takes over without a jump. The same
+   dot is written into index.html (.gn-first): change both together. */
+.gn-loader { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.gn-loader-page { min-height: calc(100svh - 12rem); }
+.gn-loader-full { position: fixed; inset: 0; z-index: 40; min-height: 0; background: #f8fafc; }
+.gn-loader-section { min-height: 6.5rem; padding: 1rem; }
+.gn-loader-body { position: relative; display: flex; flex-direction: column; align-items: center; }
+.gn-loader-body[data-fade] { animation: gn-loader-in 150ms ease-out; }
+.gn-art { position: relative; display: block; flex-shrink: 0; width: 6rem; height: 6rem; }
+.gn-loader-section .gn-art { width: 3.5rem; height: 3.5rem; }
+.gn-art img { display: block; width: 100%; height: 100%; max-width: none; }
+.gn-art-dot { position: absolute; left: 33.3%; top: 47.7%; width: 7%; height: 7%; border-radius: 50%; background: #2be68e; animation: gn-hop 900ms infinite; }
+.gn-loader-note { display: flex; flex-direction: column; align-items: center; gap: 0.625rem; width: max-content; max-width: min(20rem, 80vw); color: #475569; font-size: 0.875rem; line-height: 1.25rem; text-align: center; }
+/* Below the picture without moving it. */
+.gn-loader-page .gn-loader-note { position: absolute; top: 100%; }
+.gn-loader-label-quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.gn-ghost { position: fixed; z-index: 60; pointer-events: none; }
+
+/* The small one for buttons and lines of text: only the dot. */
+.gn-spinner { position: relative; display: inline-flex; flex-shrink: 0; align-items: flex-end; justify-content: center; color: #2be68e; }
+button .gn-spinner, [data-slot='button'] .gn-spinner { color: inherit; }
+.gn-spinner::before { content: ''; width: 40%; height: 40%; border-radius: 50%; background: currentColor; animation: gn-hop-small 900ms infinite; }
+
+@keyframes gn-hop {
+  0%, 100% { transform: scale(1.1, 0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  50% { transform: translateY(-400%); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+}
+@keyframes gn-hop-small {
+  0%, 100% { transform: scale(1.15, 0.85); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  50% { transform: translateY(-140%); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+}
+@keyframes gn-loader-in { from { opacity: 0; } }
+@keyframes gn-breathe { 50% { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gn-art-dot { animation: none; }
+  .gn-spinner::before { margin-bottom: 30%; animation: gn-breathe 1.8s ease-in-out infinite; }
+  .gn-loader-label-quiet { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}
+
+/* A saving button keeps its width (button.jsx). When "Saving…" does not fit in
+   the room "Save" had, only the dot shows; screen readers still read the text. */
+@layer components {
+  [data-slot='button'][data-tight] { position: relative; }
+}
+[data-slot='button'][data-tight] { -webkit-text-fill-color: transparent; }
+[data-slot='button'][data-tight] > svg { visibility: hidden; }
+[data-slot='button'][data-tight] .gn-spinner { position: absolute; inset: 0; margin: auto; }

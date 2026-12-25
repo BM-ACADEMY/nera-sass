@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Lock, Eye, EyeOff, Loader2, LogOut } from 'lucide-react';
+import { Lock, Eye, EyeOff, LogOut } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import leadosLogo from '../../assets/getnera-logo.png';
 import { api } from '../../services/api.js';
 import { passwordProblem } from '../settings/teamPolicy.js';
@@ -71,7 +72,7 @@ export function ChangePasswordRequired({ user, onSignOut }) {
           {field('Confirm new password', confirm, setConfirm, 'new-password')}
           {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
           <button type="submit" disabled={busy} className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 text-[15px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-            {busy && <Loader2 size={16} className="animate-spin" />} Save and continue
+            {busy && <Spinner />} Save and continue
           </button>
           <button type="button" onClick={onSignOut} className="flex cursor-pointer items-center justify-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800">
             <LogOut size={14} /> Sign out

@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import BrainGuide from './BrainGuide.jsx';
 import { AddBrandDialog, DeleteBrandDialog } from './BrandDialogs.jsx';
+import { Loader } from '@/components/ui/loader';
 
 // ABM's own server keeps its multi-brand editor.
 const LegacyBrainEditor = lazy(() => import('../AIBrainView.jsx').then((m) => ({ default: m.AIBrainView })));
@@ -520,8 +521,8 @@ export default function BrainPage() {
   const canAddBrand = multi ? brands.length < maxBrands : Boolean(brain?.profile?.brand_scope || brain?.profile?.brand_skip_keywords?.length);
 
   if (error) return <div className="p-6"><Card className="items-center p-10 text-center text-sm text-muted-foreground">{error}</Card></div>;
-  if (!brain) return <div className="flex flex-col gap-4 p-6" aria-busy="true"><Skeleton className="h-20" /><Skeleton className="h-96" /></div>;
-  if (brain.legacy_editor) return <Suspense fallback={<div className="p-6"><Skeleton className="h-96" /></div>}><LegacyBrainEditor /></Suspense>;
+  if (!brain) return <Loader />;
+  if (brain.legacy_editor) return <Suspense fallback={<Loader />}><LegacyBrainEditor /></Suspense>;
 
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">

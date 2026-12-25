@@ -13,9 +13,21 @@
         for (const name in vars) if (name.startsWith('--')) document.documentElement.style.setProperty(name, vars[name]);
       } catch {}
     </script>
+    <style>
+      /* The dot of the loader until the app arrives (src/components/ui/loader.css has the same one). */
+      .gn-first { position: fixed; inset: 0; display: grid; place-items: center; background: #f8fafc; }
+      .gn-first span { position: relative; width: 96px; height: 96px; }
+      .gn-first i { position: absolute; left: 33.3%; top: 47.7%; width: 7%; height: 7%; border-radius: 50%; background: #2be68e; animation: gn-first-hop 900ms infinite; }
+      @keyframes gn-first-hop {
+        0%, 100% { transform: scale(1.1, 0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+        50% { transform: translateY(-400%); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+      }
+      @media (prefers-reduced-motion: reduce) { .gn-first i { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="gn-first" aria-hidden="true"><span><i></i></span></div></div>
+    <script>document.querySelector('.gn-first i').style.animationDelay = -(performance.now() % 900) + 'ms';</script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -4,9 +4,9 @@ import { FiFileText } from 'react-icons/fi';
 import axiosClient from '../../api/axiosClient';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Amount, InvoiceLink, None, PaymentId, StatusBadge, VIA, When, errorText, whatFor } from '../payments/paymentCells';
+import { Loader } from '@/components/ui/loader';
 
 const SHOWN = 10;
 
@@ -60,7 +60,7 @@ const PaymentsCard = ({ tenantId, refreshKey = 0 }) => {
             <Button size="sm" variant="outline" disabled={loading} onClick={load}>Try again</Button>
           </div>
         )}
-        {!data && !error && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Spinner /> Loading</div>}
+        {!data && !error && <Loader size="section" onRetry={load} />}
         {data && !payments.length && <p className="text-sm text-muted-foreground">No online payments yet.</p>}
         {payments.length > 0 && (
           <Table>

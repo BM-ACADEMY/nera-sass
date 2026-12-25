@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { fullDateTime, shortDate } from '../../utils/time';
+import { Loader } from '@/components/ui/loader';
 
 const DAY_MS = 86400000;
 const MODES = {
@@ -101,7 +102,7 @@ const PlanAccessCard = ({ tenantId, refreshKey }) => {
         {data?.can_open && access.state !== 'api_only' && choices.length > 0 && <Button size="sm" variant="outline" onClick={() => setOpening(true)}>Open a section</Button>}
       </CardHeader>
       <CardContent className="flex flex-col gap-5 px-4 sm:px-6">
-        {data === null && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Spinner /> Loading</div>}
+        {data === null && <Loader size="section" onRetry={load} />}
         {data === false && <p className="text-sm text-muted-foreground">Plan access could not be loaded. <button type="button" className="text-primary underline" onClick={load}>Try again</button></p>}
         {access && (
           <>

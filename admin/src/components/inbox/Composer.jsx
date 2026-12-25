@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { QuotedMessage } from './ChatCards';
 import { CameraDialog } from './CameraDialog';
 import { VoiceRecorder, voiceFileName } from './VoiceRecorder';
+import { Loader } from '@/components/ui/loader';
 
 // The picker is large; load it the first time someone opens it.
 const EmojiPicker = lazy(() => import('emoji-picker-react'));
@@ -134,7 +135,7 @@ export const Composer = ({ ref, onSendText, onFiles, onSendVoice, onTemplate, on
               </Button>
               {emojiLoaded && (
                 <div className={cn('absolute bottom-full left-0 z-30 mb-2 overflow-hidden rounded-xl shadow-2xl', emojiOpen ? 'wa-pop' : 'hidden')}>
-                  <Suspense fallback={<div className="flex h-[420px] w-[352px] items-center justify-center bg-card"><Spinner /></div>}>
+                  <Suspense fallback={<div className="flex h-[420px] w-[352px] items-center justify-center bg-card"><Loader size="section" /></div>}>
                     <EmojiPicker
                       onEmojiClick={(e) => insertEmoji(e.emoji)}
                       emojiStyle="apple"
