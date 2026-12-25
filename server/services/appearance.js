@@ -95,7 +95,7 @@ async function publicTheme(panel) {
 // Everything a panel loads at startup, and nothing about who changed it.
 async function publicAppearance(panel) {
   const row = await load();
-  return { theme: themeOf(row?.[panel]), logo: images.publicPath(row?.[`${panel}_logo`]?.file), effects: publicEffects(row?.[`${panel}_effects`]) };
+  return { theme: themeOf(row?.[panel]), ...logoOf(row, panel), effects: publicEffects(row?.[`${panel}_effects`]) };
 }
 
 const settingsOf = (stored) => ({ ...themeOf(stored), updated_by: stored?.updated_by ?? null, updated_at: stored?.updated_at ?? null });
@@ -105,29 +105,52 @@ async function allSettings() {
   const each = (value) => Object.fromEntries(PANELS.map((panel) => [panel, value(panel)]));
   return {
     ...each((panel) => settingsOf(row?.[panel])),
-    logos: each((panel) => images.publicPath(row?.[`${panel}_logo`]?.file)),
+    logos: each((panel) => logoOf(row, panel)),
     effects: each((panel) => storedEffects(row?.[`${panel}_effects`])),
   };
 }
 
-// Sets one field of the row and returns the row as it was before.
-async function setField(field, value) {
-  const write = () => PlatformAppearance.findOneAndUpdate({ key: KEY }, { $set: { [field]: value } }, { upsert: true, new: false, projection: { _id: 0 } }).lean();
+// Sets fields of the row and returns the row as it was before.
+async function setFields(fields) {
+  const write = () => PlatformAppearance.findOneAndUpdate({ key: KEY }, { $set: fields }, { upsert: true, new: false, projection: { _id: 0 } }).lean();
   // Two first saves at the same moment both try to insert the row.
   return write().catch((error) => { if (error.code !== 11000) throw error; return write(); });
 }
 
 async function saveTheme(panel, theme, userId) {
   const next = { ...theme, updated_by: userId, updated_at: new Date() };
-  await setField(panel, next);
+  await setFields({ [panel]: next });
   return settingsOf(next);
 }
 
 // ── Logo ────────────────────────────────────────────────────
 
-// The form fields sent with a logo: `crop` (JSON) and `background`.
+const LOGO_SIZES = ['small', 'medium', 'large'];
+const SIZE_ERROR = 'Choose Small, Medium or Large.';
+const isSize = (value) => typeof value === 'string' && LOGO_SIZES.includes(value);
+const isShape = (value) => typeof value === 'string' && Object.hasOwn(images.LOGO_RATIOS, value);
+
+// The logo of one panel as the apps get it. `logo` is null for the bundled one.
+// A logo saved before sizes and shapes existed is a square one in the default size.
+function logoOf(row, panel) {
+  const stored = row?.[`${panel}_logo`];
+  const size = row?.[`${panel}_logo_size`];
+  const [least, most] = images.LOGO_RATIOS[isShape(stored?.shape) ? stored.shape : 'square'];
+  const valid = isShape(stored?.shape) && stored.ratio >= least - 0.01 && stored.ratio <= most + 0.01;
+  return {
+    logo: images.publicPath(stored?.file),
+    logo_look: { size: isSize(size) ? size : 'medium', shape: valid ? stored.shape : 'square', ratio: valid ? stored.ratio : 1 },
+  };
+}
+
+function validateLogoSize(body) {
+  if (!body || typeof body !== 'object' || Object.keys(body).join() !== 'size' || !isSize(body.size)) throw new AppearanceError('The logo size is not valid.', { size: SIZE_ERROR });
+  return body.size;
+}
+
+// The form fields sent with a logo: `crop` (JSON), `shape`, `size` and `background`.
 function validateLogoOptions(body) {
-  const { crop, background, ...rest } = body || {};
+  const { crop, background, shape, size, ...rest } = body || {};
   const errors = Object.fromEntries(Object.keys(rest).map((key) => [key, 'Unknown setting.']));
   let area = null;
   if (crop !== undefined) {
@@ -137,18 +160,31 @@ function validateLogoOptions(body) {
       area = undefined;
     }
     const keys = area && typeof area === 'object' && !Array.isArray(area) ? Object.keys(area).sort().join() : '';
-    if (keys !== 'size,x,y' || !Object.values(area).every(Number.isFinite)) errors.crop = 'Choose the part of the image to use.';
+    if (keys !== 'height,width,x,y' || !Object.values(area).every(Number.isFinite)) errors.crop = 'Choose the part of the image to use.';
   }
+  if (shape !== undefined && !isShape(shape)) errors.shape = 'Choose Square or Wide.';
+  if (size !== undefined && !isSize(size)) errors.size = SIZE_ERROR;
   if (background !== undefined && background !== 'none' && !isHex(background)) errors.background = 'Use a 6-digit hex colour, or none.';
   if (Object.keys(errors).length) throw new AppearanceError('Some logo settings are not valid.', errors);
-  return { crop: area, background: background && background !== 'none' ? background : null };
+  return { crop: area, shape, size, background: background && background !== 'none' ? background : null };
 }
 
-// Puts `file` (from platformImages.saveLogo) in use; null brings the bundled logo back.
-async function saveLogo(panel, file, userId) {
-  const next = file ? { file, updated_by: userId, updated_at: new Date() } : null;
-  await images.replace(file ? [file] : [], async () => (await setField(`${panel}_logo`, next))?.[`${panel}_logo`]?.file);
-  return images.publicPath(file);
+// Puts `made` (from platformImages.saveLogo) in use; null brings the bundled
+// logo back. Without a `size` the panel keeps the one it has.
+async function saveLogo(panel, made, userId, { shape = 'square', size } = {}) {
+  const next = made ? { file: made.file, shape, ratio: made.ratio, updated_by: userId, updated_at: new Date() } : null;
+  const fields = { [`${panel}_logo`]: next, ...(size && { [`${panel}_logo_size`]: size }) };
+  let before;
+  await images.replace(made ? [made.file] : [], async () => {
+    before = await setFields(fields);
+    return before?.[`${panel}_logo`]?.file;
+  });
+  return logoOf({ ...before, ...fields }, panel);
+}
+
+async function saveLogoSize(panel, size) {
+  const fields = { [`${panel}_logo_size`]: size };
+  return logoOf({ ...(await setFields(fields)), ...fields }, panel);
 }
 
 // ── Seasonal effects ────────────────────────────────────────
@@ -203,7 +239,7 @@ const publicEffects = (stored, now = Date.now()) => storedEffects(stored)
 
 // Returns the schedule before and after.
 async function saveEffects(panel, effects) {
-  const before = await setField(`${panel}_effects`, effects);
+  const before = await setFields({ [`${panel}_effects`]: effects });
   return { from: storedEffects(before?.[`${panel}_effects`]), to: effects };
 }
 
@@ -237,5 +273,5 @@ function isUnlocked(token, req, tokenVersion) {
 module.exports = {
   PANELS, DEFAULT_THEME, UNLOCK_MINUTES, AppearanceError,
   isPanel, validateTheme, publicTheme, publicAppearance, publicEffects, allSettings, saveTheme,
-  validateLogoOptions, saveLogo, validateEffects, saveEffects, issueUnlockToken, isUnlocked,
+  validateLogoOptions, validateLogoSize, saveLogo, saveLogoSize, validateEffects, saveEffects, issueUnlockToken, isUnlocked,
 };

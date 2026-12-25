@@ -37,6 +37,9 @@ test('Customization', async (t) => {
   const NAVY = { sidebarColor: '#14264B', noiseEnabled: true, noiseIntensity: 60, noiseSize: 'fine', applyToPage: true, buttonColor: '#AA3300' };
   const NAVY_STORED = { ...NAVY, sidebarColor: '#14264b', buttonColor: '#aa3300' };
 
+  const LOOK = { size: 'medium', shape: 'square', ratio: 1 };
+  const BUNDLED = { logo: null, logo_look: LOOK };
+
   const staff = async (role, email = `${role}@nera.test`) => (await sys(() => Users.create({
     tenant_id: null, is_platform_staff: true, staff_role: role, email, name: role, password_hash: hash, is_active: true, token_version: 0,
   }))).toObject();
@@ -158,7 +161,7 @@ test('Customization', async (t) => {
   await t.test('save: one panel at a time, audited, public at once', async () => {
     const { founder, login, unlock } = await seedUnlocked();
     const first = await call('get', '', login, { unlock });
-    assert.deepStrictEqual(first.body, { customer: { ...DEFAULT, updated_by: null, updated_at: null }, admin: { ...DEFAULT, updated_by: null, updated_at: null }, logos: { customer: null, admin: null }, effects: { customer: [], admin: [] } });
+    assert.deepStrictEqual(first.body, { customer: { ...DEFAULT, updated_by: null, updated_at: null }, admin: { ...DEFAULT, updated_by: null, updated_at: null }, logos: { customer: BUNDLED, admin: BUNDLED }, effects: { customer: [], admin: [] } });
     const saved = await call('put', '/customer', login, { unlock, body: NAVY });
     assert.strictEqual(saved.status, 200, JSON.stringify(saved.body));
     const after = (await call('get', '', login, { unlock })).body;
@@ -216,7 +219,7 @@ test('Customization', async (t) => {
     await call('put', '/customer', login, { unlock, body: NAVY });
     const res = await request(app).get('/api/public/appearance/customer');
     assert.strictEqual(res.status, 200);
-    assert.deepStrictEqual(res.body, { panel: 'customer', theme: NAVY_STORED, logo: null, effects: [] });
+    assert.deepStrictEqual(res.body, { panel: 'customer', theme: NAVY_STORED, ...BUNDLED, effects: [] });
     assert.strictEqual(res.headers['cache-control'], 'public, max-age=60');
     assert.strictEqual((await request(app).get('/api/public/appearance/other')).status, 404);
     assert.strictEqual((await request(app).get('/api/public/appearance/__proto__')).status, 404);
@@ -255,7 +258,7 @@ test('Customization', async (t) => {
 
     assert.strictEqual((await publicOf('admin')).logo, first.body.logo);
     assert.strictEqual((await publicOf('customer')).logo, null);
-    const second = await sendLogo('admin', login, unlock, await picture(300, 300, 'webp'), { fields: { crop: '{"x":50,"y":50,"size":100}', background: 'none' } });
+    const second = await sendLogo('admin', login, unlock, await picture(300, 300, 'webp'), { fields: { crop: '{"x":50,"y":50,"width":100,"height":100}', background: 'none' } });
     assert.strictEqual(second.status, 200, JSON.stringify(second.body));
     assert.notStrictEqual(second.body.logo, first.body.logo);
     assert.deepStrictEqual(stored(), [path.basename(second.body.logo)]);
@@ -297,7 +300,7 @@ test('Customization', async (t) => {
     }
     assert.strictEqual((await sendLogo('customer', login, unlock, Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024)]))).status, 413);
     assert.strictEqual((await sendLogo('customer', login, unlock, null)).status, 400);
-    for (const fields of [{ crop: 'x' }, { crop: '{"x":0,"y":0}' }, { crop: '{"x":0,"y":0,"size":"9"}' }, { crop: '{"x":900,"y":900,"size":100}' }, { crop: '{"x":0,"y":0,"size":5}' }, { background: 'red' }, { file: '../x' }]) {
+    for (const fields of [{ crop: 'x' }, { crop: '{"x":0,"y":0}' }, { crop: '{"x":0,"y":0,"width":"9","height":9}' }, { crop: '{"x":0,"y":0,"size":100}' }, { crop: '{"x":900,"y":900,"width":100,"height":100}' }, { crop: '{"x":0,"y":0,"width":5,"height":5}' }, { crop: '{"x":0,"y":0,"width":200,"height":100}' }, { crop: '{"x":0,"y":0,"width":100,"height":100}', shape: 'wide' }, { crop: '{"x":0,"y":0,"width":180,"height":60}', shape: 'wide' }, { shape: 'round' }, { shape: 'constructor' }, { size: 'huge' }, { size: '' }, { background: 'red' }, { file: '../x' }]) {
       assert.strictEqual((await sendLogo('customer', login, unlock, png, { fields })).status, 400, JSON.stringify(fields));
     }
     assert.strictEqual((await publicOf('customer')).logo, good);
@@ -312,6 +315,71 @@ test('Customization', async (t) => {
       PlatformAppearance.findOneAndUpdate = real;
     }
     assert.deepStrictEqual(stored(), [path.basename(good)]);
+  });
+
+  const pixels = async (res) => sharp(fs.readFileSync(path.join(folder, path.basename(res.body.logo)))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  // A red block on an empty canvas.
+  const bordered = async (canvas, block, left, top) => sharp({ create: { width: canvas[0], height: canvas[1], channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: await picture(...block), left, top }]).png().toBuffer();
+
+  await t.test('logo: size and shape are kept for each panel; the size also without a logo', async () => {
+    const { login, unlock } = await seedUnlocked();
+    const setSize = (panel, body) => call('put', `/${panel}/logo-size`, login, { unlock, body });
+    assert.deepStrictEqual((await setSize('admin', { size: 'large' })).body, { panel: 'admin', logo: null, logo_look: { ...LOOK, size: 'large' } });
+    assert.deepStrictEqual((await publicOf('customer')).logo_look, LOOK);
+    const wide = await sendLogo('admin', login, unlock, await picture(900, 600), { fields: { shape: 'wide', crop: '{"x":0,"y":0,"width":900,"height":600}' } });
+    assert.deepStrictEqual([wide.status, wide.body.logo_look], [200, { size: 'large', shape: 'wide', ratio: 1.5 }]);
+    const { info } = await pixels(wide);
+    assert.deepStrictEqual([info.width, info.height], [288, 192]);
+    // Wider than 2.2 times: the box stops there, with empty space above and below.
+    const banner = await sendLogo('admin', login, unlock, await picture(1200, 300), { fields: { shape: 'wide', size: 'small' } });
+    assert.deepStrictEqual(banner.body.logo_look, { size: 'small', shape: 'wide', ratio: 2.198 });
+    assert.deepStrictEqual((await publicOf('admin')).logo_look, banner.body.logo_look);
+    assert.deepStrictEqual((await call('get', '', login, { unlock })).body.logos.admin, { logo: banner.body.logo, logo_look: banner.body.logo_look });
+    for (const body of [{}, { size: 'huge' }, { size: 'Large' }, { size: ['large'] }, { size: null }, { size: 'large', shape: 'wide' }, ['large']]) {
+      const res = await setSize('admin', body);
+      assert.deepStrictEqual([res.status, res.body.code], [400, 'APPEARANCE_INVALID'], JSON.stringify(body));
+    }
+    assert.strictEqual((await setSize('landing', { size: 'large' })).status, 404);
+    assert.strictEqual((await call('put', '/admin/logo-size', login, { body: { size: 'large' } })).body.code, 'APPEARANCE_LOCKED');
+    // The bundled logo keeps the chosen size.
+    assert.deepStrictEqual((await call('delete', '/admin/logo', login, { unlock })).body.logo_look, { ...LOOK, size: 'small' });
+  });
+
+  await t.test('logo: empty transparent borders are removed; a fully transparent image is refused', async () => {
+    const { login, unlock } = await seedUnlocked();
+    const file = await bordered([1000, 800], [400, 200], 300, 500);
+    const whole = await sendLogo('customer', login, unlock, file, { fields: { shape: 'wide' } });
+    assert.deepStrictEqual([whole.status, whole.body.logo_look.ratio], [200, 2]);
+    const { data, info } = await pixels(whole);
+    assert.deepStrictEqual([info.width, info.height], [384, 192]);
+    for (const at of [0, info.width - 1, data.length / 4 - 1]) assert.ok(data[at * 4 + 3] > 250, `corner ${at} is filled`);
+    // The crop counts from the edge of what is left: this one reaches 100 px above it.
+    const crop = await sendLogo('customer', login, unlock, file, { fields: { shape: 'square', crop: '{"x":0,"y":-100,"width":200,"height":200}' } });
+    assert.strictEqual(crop.status, 200, JSON.stringify(crop.body));
+    const square = await pixels(crop);
+    const alphaAt = (y) => square.data[(y * square.info.width + 90) * 4 + 3];
+    assert.deepStrictEqual([square.info.width, alphaAt(20) < 5, alphaAt(170) > 250], [192, true, true]);
+
+    const empty = await sharp({ create: { width: 300, height: 300, channels: 4, background: { r: 255, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+    const refused = await sendLogo('customer', login, unlock, empty);
+    assert.deepStrictEqual([refused.status, refused.body.code], [400, 'IMAGE_INVALID']);
+    assert.match(refused.body.error, /fully transparent/);
+    assert.strictEqual((await publicOf('customer')).logo, crop.body.logo);
+  });
+
+  await t.test('logo: one saved before sizes and shapes existed keeps working', async () => {
+    const { login, unlock } = await seedUnlocked();
+    const file = `${'a'.repeat(32)}.webp`;
+    const store = ($set) => PlatformAppearance.updateOne({ key: 'platform' }, { $set }, { upsert: true });
+    await store({ admin_logo: { file, updated_by: 1, updated_at: new Date() } });
+    const old = { logo: `/uploads/platform/${file}`, logo_look: LOOK };
+    const { logo, logo_look: look } = await publicOf('admin');
+    assert.deepStrictEqual({ logo, logo_look: look }, old);
+    assert.deepStrictEqual((await call('put', '/admin/logo-size', login, { unlock, body: { size: 'small' } })).body, { panel: 'admin', logo: old.logo, logo_look: { ...LOOK, size: 'small' } });
+    // A bad row can never reach a page.
+    await store({ admin_logo: { file, shape: 'wide', ratio: 99 }, admin_logo_size: 'x;}' });
+    assert.deepStrictEqual((await publicOf('admin')).logo_look, LOOK);
   });
 
   const SNOW = { effect: 'snow', start: '2026-12-20', end: '2026-12-26', intensity: 'medium', enabled: true };

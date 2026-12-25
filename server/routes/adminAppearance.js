@@ -83,16 +83,24 @@ module.exports = function registerAdminAppearanceRoutes(router, { permit, fail }
     const { panel } = req.params;
     const options = appearance.validateLogoOptions(req.body);
     if (!req.file) throw new images.ImageError('Choose an image.');
-    const logo = await appearance.saveLogo(panel, await images.saveLogo(req.file.buffer, options), req.user.id);
-    await log(audit.EVENTS.APPEARANCE_LOGO_CHANGED, req, panel, `${PANEL_NAMES[panel]} logo changed`, { logo });
-    res.json({ panel, logo });
+    const saved = await appearance.saveLogo(panel, await images.saveLogo(req.file.buffer, options), req.user.id, options);
+    await log(audit.EVENTS.APPEARANCE_LOGO_CHANGED, req, panel, `${PANEL_NAMES[panel]} logo changed`, saved);
+    res.json({ panel, ...saved });
   }));
 
   router.delete('/appearance/:panel/logo', can, panelParam, unlocked, handle(async (req, res) => {
     const { panel } = req.params;
-    await appearance.saveLogo(panel, null, req.user.id);
+    const saved = await appearance.saveLogo(panel, null, req.user.id);
     await log(audit.EVENTS.APPEARANCE_LOGO_CHANGED, req, panel, `${PANEL_NAMES[panel]} logo set back to the default`, { logo: null });
-    res.json({ panel, logo: null });
+    res.json({ panel, ...saved });
+  }));
+
+  // The size alone, also of the bundled logo.
+  router.put('/appearance/:panel/logo-size', can, panelParam, unlocked, handle(async (req, res) => {
+    const { panel } = req.params;
+    const saved = await appearance.saveLogoSize(panel, appearance.validateLogoSize(req.body));
+    await log(audit.EVENTS.APPEARANCE_LOGO_CHANGED, req, panel, `${PANEL_NAMES[panel]} logo size changed`, saved);
+    res.json({ panel, ...saved });
   }));
 
   router.put('/appearance/:panel/effects', can, panelParam, unlocked, handle(async (req, res) => {

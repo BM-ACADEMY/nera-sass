@@ -132,11 +132,24 @@ body:has(.default-theme-page) {
 @keyframes grain-in { from { opacity: 0; } }
 
 /* The sidebar logo changing (SidebarLogo.jsx). */
+/* The logo's box (SidebarLogo.jsx), in the open sidebar and on the icon rail. */
+.sidebar-logo { width: var(--logo-w); height: var(--logo-h); transition: width 200ms linear, height 200ms linear; }
+[data-collapsible="icon"] > .getnera-sidebar .sidebar-logo,
+.logo-rail .sidebar-logo { width: var(--logo-rail-w); height: var(--logo-rail-h); }
+
+/* Settled snow lies over the border of the profile area, and the menu ends
+   above it, so no menu text is ever in front of white. */
+[data-effect="snow"] ~ [data-sidebar="footer"],
+[data-effect="snow"] ~ [data-effect-floor] { border-top-color: transparent; }
+[data-effect="snow"] ~ [data-sidebar="content"] { margin-bottom: 24px; }
+[data-collapsible="icon"] > .getnera-sidebar [data-effect="snow"] ~ [data-sidebar="content"] { margin-bottom: 12px; }
+
 .logo-entering { animation: logo-in 350ms ease-out both; }
 .logo-leaving { animation: logo-out 350ms ease-in both; }
 @keyframes logo-in { from { opacity: 0; transform: scale(0.7); } }
 @keyframes logo-out { to { opacity: 0; transform: scale(0.7); } }
 @media (prefers-reduced-motion: reduce) {
+  .sidebar-logo { transition: none; }
   .logo-entering { animation: none; }
   .logo-leaving { display: none; }
 }
