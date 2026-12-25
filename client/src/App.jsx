@@ -150,7 +150,8 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const [reminderBusy, setReminderBusy] = useState(true);
   const [chatOpen, setChatOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
-  const ownLook = OWN_LOOK.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  // A locked page is the panel's own page, so it has the panel's colours.
+  const ownLook = OWN_LOOK.some((path) => pathname === path || pathname.startsWith(`${path}/`)) && !pageLocked(MENU, pathname, workspace?.plan_access);
   useLayoutEffect(() => {
     if (ownLook) return undefined;
     document.documentElement.dataset.panel = 'teal';
