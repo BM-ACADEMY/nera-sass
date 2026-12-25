@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card';
 import { formatRupees } from '../../views/settings/billingPolicy.js';
 import { SECTION_TEXT } from '../../utils/planAccess.js';
 import { usePlanAccess } from './PlanAccessContext.js';
+import './planlocked.css';
 
 const Upgrade = ({ plan, label }) => {
   const navigate = useNavigate();
@@ -20,8 +21,8 @@ export function PlanLocked({ lock, title }) {
   const { plan } = lock;
   return (
     <div className="p-4 md:p-8">
-      <Card className="mx-auto max-w-lg items-center gap-4 rounded-2xl px-6 py-12 text-center shadow-xs">
-        <span className="grid size-12 place-items-center rounded-full bg-muted text-slate-500"><Lock className="size-5" aria-hidden="true" /></span>
+      <Card key={lock.section + title} className="plan-locked mx-auto max-w-lg items-center gap-4 rounded-2xl px-6 py-12 text-center shadow-xs">
+        <span className="plan-locked-icon grid size-14 place-items-center rounded-full"><Lock className="size-6" aria-hidden="true" /></span>
         <div>
           <h2 className="text-lg font-bold text-slate-900">{title || lock.label}</h2>
           <p className="mx-auto mt-1! max-w-sm text-sm text-muted-foreground">{SECTION_TEXT[lock.section]}</p>
