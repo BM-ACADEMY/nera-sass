@@ -8,22 +8,23 @@ const HOUR = 3600000;
 /**
  * One canvas behind the content of a sidebar. The drawing code (effects.js) is
  * only loaded when an effect plays; if it cannot be, the sidebar stays plain.
+ * `grown`: how much settled snow is there at the start, 0 to 1.
  * The same file in admin/src/theme and client/src/theme.
  */
-export const EffectCanvas = ({ effect, intensity, color }) => {
+export const EffectCanvas = ({ effect, intensity, color, grown }) => {
   const canvas = useRef(null);
   const light = contrast('#ffffff', color) < 4.5; // a light sidebar gets dark particles
   useEffect(() => {
     let stop = null;
     let gone = false;
     import('./effects.js').then(({ startEffect }) => {
-      if (!gone && canvas.current) stop = startEffect(canvas.current, { effect, intensity, light });
+      if (!gone && canvas.current) stop = startEffect(canvas.current, { effect, intensity, light, grown });
     }).catch(() => {});
     return () => {
       gone = true;
       stop?.();
     };
-  }, [effect, intensity, light]);
+  }, [effect, intensity, light, grown]);
   return <canvas ref={canvas} aria-hidden="true" data-effect={effect} className="pointer-events-none absolute inset-0 -z-1 size-full" />;
 };
 

@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { DEFAULT_THEME, NOISE_SIZES, cleanTheme, contrast, sameTheme } from '../../theme/engine';
-import { applyLogo, applyTheme, logoUrl, reloadEffects } from '../../theme/runtime';
+import { DEFAULT_LOOK, applyLogo, applyTheme, cleanLook, logoUrl, reloadEffects } from '../../theme/runtime';
 import { revealSidebar } from '../../theme/reveal';
 import { ColorField, Swatches } from './ColorPicker';
 import { Choice, Switch, Tabs } from './controls';
@@ -24,6 +24,8 @@ const TABS = [['sidebar', 'Sidebar'], ['logo', 'Logo'], ['effects', 'Seasonal ef
 const PANELS = [['customer', 'Customer panel'], ['admin', 'Admin panel']];
 const SIZE_NAMES = { fine: 'Fine', medium: 'Medium', coarse: 'Coarse' };
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const logoOf = (data) => ({ logo: data.logo, look: cleanLook(data.logo_look) });
+const BUNDLED = { logo: null, look: DEFAULT_LOOK };
 const DEFAULTS = { customer: DEFAULT_THEME, admin: DEFAULT_THEME };
 const EXPIRED = 'This page locks after 15 minutes. Enter your login password to continue.';
 const KEPT = ' Your unsaved changes are kept.';
@@ -46,8 +48,10 @@ const CustomizationPage = ({ guardRef }) => {
   const [drafts, setDrafts] = useState(DEFAULTS);
   const [tab, setTab] = useState('sidebar');
   const [panel, setPanel] = useState('customer');
-  // Saved logo addresses, and a chosen image that is not saved yet (LogoTab).
-  const [logos, setLogos] = useState({ customer: null, admin: null });
+  // Saved logos with their size and shape, and a chosen image or size that is
+  // not saved yet, else null (LogoTab).
+  const [logos, setLogos] = useState({ customer: BUNDLED, admin: BUNDLED });
+  const [logoSizes, setLogoSizes] = useState({ customer: null, admin: null });
   const [logoDrafts, setLogoDrafts] = useState({ customer: null, admin: null });
   const [savedEffects, setSavedEffects] = useState({ customer: [], admin: [] });
   const [effects, setEffects] = useState({ customer: [], admin: [] });
@@ -65,7 +69,7 @@ const CustomizationPage = ({ guardRef }) => {
   const draft = drafts[panel];
   const dirtyIn = {
     sidebar: (key) => !sameTheme(drafts[key], saved[key]),
-    logo: (key) => Boolean(logoDrafts[key]),
+    logo: (key) => Boolean(logoDrafts[key] || logoSizes[key]),
     effects: (key) => !sameList(effects[key], savedEffects[key]),
   };
   const isDirty = dirtyIn[tab];
@@ -103,7 +107,7 @@ const CustomizationPage = ({ guardRef }) => {
     // Unsaved changes from before the page locked itself stay.
     setDrafts((old) => Object.fromEntries(PANELS.map(([key]) => [key, sameTheme(old[key], saved[key]) ? fresh[key] : old[key]])));
     setSaved(fresh);
-    setLogos(data.logos);
+    setLogos({ customer: logoOf(data.logos.customer), admin: logoOf(data.logos.admin) });
     setEffects((old) => Object.fromEntries(PANELS.map(([key]) => [key, sameList(old[key], savedEffects[key]) ? data.effects[key] : old[key]])));
     setSavedEffects(data.effects);
     setMotion({ reveal: null, live: false });
@@ -194,17 +198,27 @@ const CustomizationPage = ({ guardRef }) => {
   };
 
   const afterRefresh = panel === 'customer' ? '. Customers see it after a refresh.' : '';
-  const putLogo = (request, message) => attempt(async () => {
-    const { logo } = (await request()).data;
-    setLogos((all) => ({ ...all, [panel]: logo }));
+  // null while it is the saved one.
+  const changeLogoSize = (size) => setLogoSizes((all) => ({ ...all, [panel]: size === logos[panel].look.size ? null : size }));
+  const discardLogo = () => {
     setLogoDrafts((all) => ({ ...all, [panel]: null }));
-    if (panel === 'admin') applyLogo(logo);
+    setLogoSizes((all) => ({ ...all, [panel]: null }));
+  };
+  const putLogo = (request, message) => attempt(async () => {
+    const next = logoOf((await request()).data);
+    setLogos((all) => ({ ...all, [panel]: next }));
+    discardLogo();
+    if (panel === 'admin') applyLogo(next.logo, next.look);
     toast.success(message + afterRefresh);
   }, 'Could not save the logo. Try again.');
   const saveLogo = () => {
     const chosen = logoDrafts[panel];
+    const size = logoSizes[panel] || logos[panel].look.size;
+    if (!chosen) return putLogo(() => call('put', `/${panel}/logo-size`, { size }), `${panelName} logo size saved`);
     const form = new FormData();
     form.append('crop', JSON.stringify(cropArea(chosen)));
+    form.append('shape', chosen.shape);
+    form.append('size', size);
     form.append('background', chosen.background || 'none');
     form.append('image', chosen.file);
     return putLogo(() => call('put', `/${panel}/logo`, form, { 'Content-Type': 'multipart/form-data' }), `${panelName} logo saved`);
@@ -245,11 +259,11 @@ const CustomizationPage = ({ guardRef }) => {
         <div className="mb-5"><Tabs label="Panel" value={panel} options={PANELS} onChange={switchPanel} isDirty={isDirty} /></div>
 
         {tab === 'logo' && (
-          <LogoTab key={panel} panel={panel} panelName={panelName} theme={saved[panel]} saved={logos[panel]} draft={logoDrafts[panel]}
-            onDraft={(next) => setLogoDrafts((all) => ({ ...all, [panel]: next }))} onSave={saveLogo} onReset={resetLogo} busy={busy} />
+          <LogoTab key={panel} panel={panel} panelName={panelName} theme={saved[panel]} saved={logos[panel]} size={logoSizes[panel] || logos[panel].look.size} onSize={changeLogoSize} draft={logoDrafts[panel]}
+            onDraft={(next) => setLogoDrafts((all) => ({ ...all, [panel]: next }))} onSave={saveLogo} onDiscard={discardLogo} onReset={resetLogo} busy={busy} />
         )}
         {tab === 'effects' && (
-          <EffectsTab key={panel} panel={panel} theme={saved[panel]} logo={logoUrl(logos[panel])} effects={effects[panel]} dirty={dirtyIn.effects(panel)} errors={effectErrors[panel]}
+          <EffectsTab key={panel} panel={panel} theme={saved[panel]} logo={logoUrl(logos[panel].logo)} look={logos[panel].look} effects={effects[panel]} dirty={dirtyIn.effects(panel)} errors={effectErrors[panel]}
             onChange={changeEffects} onSave={saveEffects} onDiscard={() => changeEffects(savedEffects[panel])} busy={busy} />
         )}
 
@@ -345,7 +359,7 @@ const CustomizationPage = ({ guardRef }) => {
               <h2 className="text-sm font-semibold">Preview</h2>
               <span className="text-xs text-muted-foreground">{dirty ? 'Not saved yet' : 'Same as the live panel'}</span>
             </div>
-            <ThemePreview panel={panel} theme={draft} logo={logoUrl(logos[panel])} reveal={motion.reveal} live={motion.live} />
+            <ThemePreview panel={panel} theme={draft} logo={logoUrl(logos[panel].logo)} look={logos[panel].look} reveal={motion.reveal} live={motion.live} />
           </section>
         </div>
       </div>

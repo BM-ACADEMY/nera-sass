@@ -16,7 +16,7 @@ import { useApiOnly } from '../../views/developer/ApiOnlyContext.js';
 import { menuForWorkspace } from '../../views/developer/workspaceTypePolicy.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useNavCounts } from '../../hooks/useNavCounts.js';
-import { getLogo, setEffectsOff, subscribeTheme } from '../../theme/runtime.js';
+import { getLogo, getLogoLook, setEffectsOff, subscribeTheme } from '../../theme/runtime.js';
 import SidebarLogo from '../../theme/SidebarLogo.jsx';
 import NavItem from './NavItem.jsx';
 import { lockOf } from '../../utils/planAccess.js';
@@ -85,6 +85,7 @@ const AppSidebar = ({ onLogout, workspace }) => {
   const { isMobile, setOpenMobile } = useSidebar();
   const apiOnly = useApiOnly();
   const logo = useSyncExternalStore(subscribeTheme, getLogo);
+  const logoLook = useSyncExternalStore(subscribeTheme, getLogoLook);
   const effect = useActiveEffect();
   const effectsOff = useEffectsOff();
   const access = {
@@ -137,9 +138,9 @@ const AppSidebar = ({ onLogout, workspace }) => {
       <SidebarHeader className="border-b border-sidebar-border/70 px-2 py-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="getnera-brand group-data-[collapsible=icon]:size-9! hover:bg-transparent active:bg-transparent">
-              <SidebarLogo src={logo} fallback={getneraLogo} className="size-9 rounded-lg" />
-              <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+            <SidebarMenuButton size="lg" className="getnera-brand h-auto min-h-12 group-data-[collapsible=icon]:size-auto! hover:bg-transparent active:bg-transparent">
+              <SidebarLogo src={logo} fallback={getneraLogo} look={logoLook} className="rounded-lg" />
+              <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate text-[15px] font-bold tracking-tight text-sidebar-accent-foreground">Getnera</span>
                 <span className="truncate text-[11px] text-sidebar-muted">{user?.tenant_name || 'Your workspace'}</span>
               </div>

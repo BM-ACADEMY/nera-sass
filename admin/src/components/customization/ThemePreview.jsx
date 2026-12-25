@@ -4,6 +4,8 @@ import getneraLogo from '@/assets/getnera-logo.png';
 import { NumbersIcon, ReportsIcon, TemplatesIcon, UsersIcon, WorkspacesIcon } from '../NavIcons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import SidebarLogo from '../../theme/SidebarLogo';
+import { DEFAULT_LOOK } from '../../theme/runtime';
 import { themeVars } from '../../theme/engine';
 import { revealFrom } from '../../theme/reveal';
 
@@ -13,17 +15,18 @@ const MENU = {
 };
 
 // `logo`: the address of the panel's own logo, null for the bundled one.
-// `rail`: folded to icons. `children`: a seasonal effect.
-export const MiniSidebar = React.forwardRef(({ panel, theme, logo = null, rail = false, className, children }, ref) => {
+// `look`: its size and shape. `rail`: folded to icons. `real`: the header in its
+// real size, not a small copy. `children`: a seasonal effect.
+export const MiniSidebar = React.forwardRef(({ panel, theme, logo = null, look = DEFAULT_LOOK, rail = false, real = false, className, children }, ref) => {
   const menu = MENU[panel];
   return (
     <div ref={ref} style={themeVars(theme)} className={cn('theme-scope sidebar-surface absolute inset-0 flex flex-col bg-sidebar text-sidebar-foreground', className)}>
       {children}
-      <div className="flex items-center gap-2 border-b border-sidebar-border/70 px-2.5 py-2.5">
-        <img src={logo || getneraLogo} alt="" className={cn('size-7 shrink-0 rounded-md object-contain', !logo && 'bg-sidebar-logo p-0.5')} />
+      <div className={cn('flex items-center gap-2 border-b border-sidebar-border/70', real ? 'px-4 py-[1.125rem]' : 'px-2.5 py-2.5', rail && 'logo-rail justify-center px-0', rail && real && 'py-3')}>
+        <SidebarLogo src={logo} fallback={getneraLogo} look={look} scale={real ? 1 : 0.6} className={real ? 'rounded-lg' : 'rounded-md'} />
         <div className={cn('min-w-0 leading-tight', rail && 'hidden')}>
-          <div className="truncate text-[12px] font-bold text-sidebar-accent-foreground">{menu.name}</div>
-          <div className="truncate text-[10px] text-sidebar-muted">{menu.sub}</div>
+          <div className={cn('truncate font-bold text-sidebar-accent-foreground', real ? 'text-[15px] tracking-tight' : 'text-[12px]')}>{menu.name}</div>
+          <div className={cn('truncate text-sidebar-muted', real ? 'text-[11px]' : 'text-[10px]')}>{menu.sub}</div>
         </div>
       </div>
       <div className="flex-1 px-2 py-2.5">
@@ -64,7 +67,7 @@ MiniSidebar.displayName = 'MiniSidebar';
  * covered ones go when the one above them finishes. So nothing waits in a
  * queue and no old colour flashes back.
  */
-const ThemePreview = ({ panel, theme, logo, reveal, live }) => {
+const ThemePreview = ({ panel, theme, logo, look, reveal, live }) => {
   const [layers, setLayers] = useState([{ id: 0, panel, theme }]);
   const newest = useRef(null);
   const top = layers.at(-1);
@@ -99,6 +102,7 @@ const ThemePreview = ({ panel, theme, logo, reveal, live }) => {
             panel={panel}
             theme={layer.theme}
             logo={logo}
+            look={look}
             className={layer.origin && 'theme-revealing'}
           />
         ))}

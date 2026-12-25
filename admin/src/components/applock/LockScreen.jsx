@@ -4,7 +4,7 @@ import { FiLock } from 'react-icons/fi';
 import getneraLogo from '@/assets/getnera-logo.png';
 import { unlock, useLockState } from '../../api/appLock';
 import { signOut } from '../../api/signOut';
-import { getLogo, subscribeTheme } from '../../theme/runtime';
+import { getLogo, getLogoLook, subscribeTheme } from '../../theme/runtime';
 import SidebarLogo from '../../theme/SidebarLogo';
 import PasswordInput from '../security/PasswordInput';
 import UserAvatar from '../UserAvatar';
@@ -16,6 +16,7 @@ const LockScreen = () => {
   const navigate = useNavigate();
   const state = useLockState();
   const logo = useSyncExternalStore(subscribeTheme, getLogo);
+  const look = useSyncExternalStore(subscribeTheme, getLogoLook);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,7 +46,7 @@ const LockScreen = () => {
   return (
     <main className="flex min-h-svh flex-col bg-background">
       <header className="flex items-center gap-2.5 bg-sidebar px-5 py-3 text-sidebar-accent-foreground">
-        <SidebarLogo src={logo} fallback={getneraLogo} className="size-9 rounded-lg" />
+        <SidebarLogo src={logo} fallback={getneraLogo} look={{ ...look, size: 'small' }} className="rounded-lg" />
         <span className="text-[15px] font-bold tracking-tight">Getnera Admin</span>
       </header>
       <div className="flex flex-1 items-center justify-center p-4">

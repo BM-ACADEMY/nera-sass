@@ -3,7 +3,7 @@ import { FiLogOut, FiMoreVertical, FiSettings, FiUser, FiShield, FiMonitor, FiLo
 import getneraLogo from '@/assets/getnera-logo.png';
 import { FaWhatsapp } from 'react-icons/fa';
 import { IoColorPaletteOutline, IoSparklesOutline } from 'react-icons/io5';
-import { getLogo, setEffectsOff, subscribeTheme } from '../theme/runtime';
+import { getLogo, getLogoLook, setEffectsOff, subscribeTheme } from '../theme/runtime';
 import SidebarLogo from '../theme/SidebarLogo';
 import NavBadge from '../theme/NavBadge';
 import SeasonalEffect, { useActiveEffect, useEffectsOff } from '../theme/SeasonalEffect';
@@ -42,6 +42,7 @@ const AppSidebar = ({
 }) => {
   const { isMobile, setOpenMobile } = useSidebar();
   const logo = useSyncExternalStore(subscribeTheme, getLogo);
+  const logoLook = useSyncExternalStore(subscribeTheme, getLogoLook);
   const effect = useActiveEffect();
   const effectsOff = useEffectsOff();
 
@@ -60,9 +61,9 @@ const AppSidebar = ({
       <SidebarHeader className="border-b border-sidebar-border/70 px-2 py-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="getnera-brand group-data-[collapsible=icon]:size-9! hover:bg-transparent active:bg-transparent">
-              <SidebarLogo src={logo} fallback={getneraLogo} alt="Getnera" className="size-9 rounded-lg" />
-              <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+            <SidebarMenuButton size="lg" className="getnera-brand h-auto min-h-12 group-data-[collapsible=icon]:size-auto! hover:bg-transparent active:bg-transparent">
+              <SidebarLogo src={logo} fallback={getneraLogo} alt="Getnera" look={logoLook} className="rounded-lg" />
+              <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate text-[15px] font-bold tracking-tight text-sidebar-accent-foreground">Getnera Admin</span>
                 <span className="truncate text-[11px] text-sidebar-muted">
                   {workspaceCount} workspace{workspaceCount === 1 ? '' : 's'} · {userCount} users

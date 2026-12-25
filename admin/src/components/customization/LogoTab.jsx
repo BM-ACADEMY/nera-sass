@@ -4,24 +4,26 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
-import { logoUrl } from '../../theme/runtime';
+import { LOGO_HEIGHTS, logoUrl } from '../../theme/runtime';
 import { ColorField } from './ColorPicker';
 import { Choice } from './controls';
-import { MAX_ZOOM, MIN_ZOOM, cropArea, drawCrop, moveCrop, startCrop } from './logoCrop';
+import { MAX_ZOOM, MIN_ZOOM, contentBox, cropArea, cropRatio, drawCrop, moveCrop, startCrop } from './logoCrop';
 import { MiniSidebar } from './ThemePreview';
 
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const SIZES = Object.keys(LOGO_HEIGHTS).map((size) => [size, size[0].toUpperCase() + size.slice(1)]);
+const SHARP_FROM = LOGO_HEIGHTS.large * 3; // px: sharp on every screen
 const CHECKERS = 'repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 0 0 / 16px 16px';
 
-// The square that is dragged, with the image behind it.
+// The cut that is dragged, with the image behind it.
 const CropStage = ({ draft, onChange }) => {
   const canvas = useRef(null);
   const drag = useRef(null);
-  useEffect(() => { drawCrop(canvas.current, draft, 448); }, [draft]);
+  useEffect(() => { drawCrop(canvas.current, draft, 400); }, [draft]);
 
-  const perPixel = () => cropArea(draft).size / canvas.current.getBoundingClientRect().width;
+  const perPixel = () => cropArea(draft).width / canvas.current.getBoundingClientRect().width;
   const onKeyDown = (event) => {
-    const step = cropArea(draft).size / 40;
+    const step = cropArea(draft).height / 40;
     const move = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[event.key];
     if (!move) return;
     event.preventDefault();
@@ -44,17 +46,18 @@ const CropStage = ({ draft, onChange }) => {
       }}
       onPointerUp={() => { drag.current = null; }}
       onPointerCancel={() => { drag.current = null; }}
-      style={{ background: draft.background ? undefined : CHECKERS }}
-      className="aspect-square w-56 max-w-full cursor-grab touch-none rounded-xl border border-border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing"
+      style={{ background: draft.background ? undefined : CHECKERS, aspectRatio: cropRatio(draft) }}
+      className={cn('max-w-full shrink-0 self-start cursor-grab touch-none rounded-xl border border-border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing', draft.shape === 'wide' ? 'w-72' : 'w-56')}
     />
   );
 };
 
 /**
  * The sidebar logo of one panel. `draft` is the chosen image with its crop
- * (logoCrop.js), or null. Nothing is uploaded before Save.
+ * (logoCrop.js), or null; `saved` is { logo, look }. The size can be changed
+ * without a new image. Nothing is uploaded before Save.
  */
-const LogoTab = ({ panel, panelName, theme, saved, draft, onDraft, onSave, onReset, busy }) => {
+const LogoTab = ({ panel, panelName, theme, saved, size, onSize, draft, onDraft, onSave, onDiscard, onReset, busy }) => {
   const input = useRef(null);
   const [over, setOver] = useState(false);
   const [error, setError] = useState('');
@@ -71,7 +74,9 @@ const LogoTab = ({ panel, panelName, theme, saved, draft, onDraft, onSave, onRes
     image.src = url;
     try {
       await image.decode();
-      onDraft({ file, image, background: null, ...startCrop(image.naturalWidth, image.naturalHeight) });
+      const box = contentBox(image);
+      if (box) onDraft({ file, image, background: null, ...startCrop(box) });
+      else setError('This image is fully transparent. Choose one with a visible logo.');
     } catch {
       setError('This image could not be opened. Try another one.');
     } finally {
@@ -82,11 +87,13 @@ const LogoTab = ({ panel, panelName, theme, saved, draft, onDraft, onSave, onRes
   };
 
   const preview = useMemo(() => {
-    if (!draft) return logoUrl(saved);
+    if (!draft) return logoUrl(saved.logo);
     const canvas = document.createElement('canvas');
-    drawCrop(canvas, draft, 144);
+    drawCrop(canvas, draft, 192);
     return canvas.toDataURL();
   }, [draft, saved]);
+  const look = { ...saved.look, size, ...(draft && { shape: draft.shape, ratio: cropRatio(draft) }) };
+  const dirty = Boolean(draft) || size !== saved.look.size;
   const zoom = (value) => onDraft({ ...draft, zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value)) });
   const background = !draft?.background ? 'none' : draft.background === '#ffffff' ? 'white' : 'custom';
 
@@ -101,6 +108,10 @@ const LogoTab = ({ panel, panelName, theme, saved, draft, onDraft, onSave, onRes
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <span className="text-[12.5px] font-semibold">Logo size</span>
+              <Choice label="Logo size" value={size} options={SIZES} onChange={onSize} />
+            </div>
             <div
               onDragOver={(event) => { event.preventDefault(); setOver(true); }}
               onDragLeave={() => setOver(false)}
@@ -120,6 +131,10 @@ const LogoTab = ({ panel, panelName, theme, saved, draft, onDraft, onSave, onRes
                 <CropStage draft={draft} onChange={onDraft} />
                 <div className="flex min-w-0 flex-1 flex-col gap-4">
                   <div className="flex flex-col gap-2">
+                    <span className="text-[12.5px] font-semibold">Shape</span>
+                    <Choice label="Logo shape" value={draft.shape} options={[['square', 'Square'], ['wide', 'Wide']]} onChange={(shape) => onDraft({ ...draft, shape })} />
+                  </div>
+                  <div className="flex flex-col gap-2">
                     <label htmlFor="logo-zoom" className="text-[12.5px] font-semibold">Zoom</label>
                     <div className="flex items-center gap-2">
                       <Button type="button" size="icon" variant="outline" className="size-8" aria-label="Zoom out" onClick={() => zoom(draft.zoom / 1.15)}><FiMinus /></Button>
@@ -134,26 +149,27 @@ const LogoTab = ({ panel, panelName, theme, saved, draft, onDraft, onSave, onRes
                     {background === 'custom' && <ColorField id="logo-background" label="Logo background" value={draft.background} onChange={(hex) => onDraft({ ...draft, background: hex })} />}
                   </div>
                   <p className="text-xs text-muted-foreground">Drag the image to move it.</p>
+                  {cropArea(draft).height < SHARP_FROM && <p className="text-xs text-amber-700">This part of the image is small and can look soft. A logo at least {SHARP_FROM} px tall stays sharp.</p>}
                 </div>
               </div>
             )}
           </CardContent>
         </Card>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={onSave} disabled={!draft || busy}>{busy && <Spinner />} Save</Button>
-          <Button variant="outline" onClick={() => { setError(''); onDraft(null); }} disabled={!draft || busy}>Discard changes</Button>
-          <Button variant="ghost" onClick={onReset} disabled={busy || !saved} className="sm:ml-auto"><FiRotateCcw /> Use default logo</Button>
+          <Button onClick={onSave} disabled={!dirty || busy}>{busy && <Spinner />} Save</Button>
+          <Button variant="outline" onClick={() => { setError(''); onDiscard(); }} disabled={!dirty || busy}>Discard changes</Button>
+          <Button variant="ghost" onClick={onReset} disabled={busy || !saved.logo} className="sm:ml-auto"><FiRotateCcw /> Use default logo</Button>
         </div>
       </div>
 
       <section aria-label="Preview" className="min-w-0 lg:sticky lg:top-24">
         <div className="mb-2 flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold">Preview</h2>
-          <span className="text-xs text-muted-foreground">{draft ? 'Not saved yet' : 'Same as the live panel'}</span>
+          <span className="text-xs text-muted-foreground">{dirty ? 'Not saved yet' : 'Same as the live panel'}</span>
         </div>
-        <div aria-hidden="true" inert className="flex h-[25rem] gap-6 rounded-xl border border-border bg-background p-5 shadow-sm select-none">
-          <div className="relative w-44 overflow-hidden rounded-lg"><MiniSidebar panel={panel} theme={theme} logo={preview} /></div>
-          <div className="relative w-12 overflow-hidden rounded-lg"><MiniSidebar panel={panel} theme={theme} logo={preview} rail /></div>
+        <div aria-hidden="true" inert className="flex h-[25rem] gap-3 rounded-xl border border-border bg-background p-3 shadow-sm select-none sm:gap-6 sm:p-5">
+          <div className="relative w-64 min-w-0 overflow-hidden rounded-lg"><MiniSidebar panel={panel} theme={theme} logo={preview} look={look} real /></div>
+          <div className="relative w-14 shrink-0 overflow-hidden rounded-lg"><MiniSidebar panel={panel} theme={theme} logo={preview} look={look} real rail /></div>
         </div>
       </section>
     </div>

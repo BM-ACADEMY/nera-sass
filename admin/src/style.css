@@ -192,18 +192,14 @@
   width: 100% !important;
 }
 [data-collapsible="icon"] > .getnera-sidebar .getnera-brand {
-  width: 2.25rem !important;
-  height: 2.25rem !important;
+  width: auto !important; /* the logo's box (theme/theme.css) */
+  height: auto !important;
+  min-height: 2.25rem;
   justify-content: center !important;
   align-items: center !important;
   padding: 0 !important;
   gap: 0 !important;
   margin: 0 auto !important;
-}
-[data-collapsible="icon"] > .getnera-sidebar .getnera-brand img {
-  width: 2rem;
-  height: 2rem;
-  object-fit: contain;
 }
 [data-collapsible="icon"] > .getnera-sidebar .getnera-nav-group {
   padding: 0.25rem 0 !important;

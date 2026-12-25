@@ -7,7 +7,8 @@
  *
  * Every effect is a function ({ light, amount, rail }) => ({ resize, step, draw }):
  * step(seconds) moves it, draw(ctx, seconds) paints it. Sizes are in `box`:
- * { w, h, floor }, floor being the top of the profile area.
+ * { w, h, floor, ratio }, floor being the top of the profile area and ratio the
+ * canvas pixels per CSS pixel.
  */
 const FRAME = 1000 / 30;
 const MAX_RATIO = 2;
@@ -49,32 +50,340 @@ function stamp(ctx, sprite, x, y, radius, alpha) {
 
 // ── Snow ────────────────────────────────────────────────────
 
-function snow({ light, amount }) {
-  const color = light ? '71 98 130' : '255 255 255';
-  const sprite = softDot(color);
-  let box;
-  // x and y are shares of the width and of the way down to the floor.
-  const flakes = many(25 * amount, () => ({
-    x: Math.random(), y: Math.random(), size: between(1.6, 4.4), speed: between(11, 27), drift: between(4, 11), phase: between(0, TAU), alpha: between(0.3, light ? 0.6 : 0.7),
-  }));
-  return {
-    resize: (next) => { box = next; },
-    step(dt) {
-      for (const flake of flakes) {
-        flake.y += (flake.speed * dt) / box.floor;
-        if (flake.y > 1) Object.assign(flake, { y: -0.02, x: Math.random() });
+// Smooth random noise from 0 to 1 along one axis; `seed` picks the curve.
+function hash(n, seed) {
+  let h = Math.imul(n ^ seed, 0x27d4eb2d);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+function noise(x, seed) {
+  const n = Math.floor(x);
+  const f = x - n;
+  return hash(n, seed) + (hash(n + 1, seed) - hash(n, seed)) * f * f * (3 - 2 * f);
+}
+function noise2(x, y, seed) {
+  const row = Math.floor(y);
+  const f = y - row;
+  const above = noise(x, seed + row * 7919);
+  return above + (noise(x, seed + (row + 1) * 7919) - above) * f * f * (3 - 2 * f);
+}
+const ease = (x) => { const f = Math.min(1, Math.max(0, x)); return f * f * (3 - 2 * f); };
+const newSeed = () => Math.floor(Math.random() * 1e9);
+
+function flakeSprite(size, blur, color, paint) {
+  const sprite = document.createElement('canvas');
+  sprite.width = size;
+  sprite.height = size;
+  const ctx = sprite.getContext('2d');
+  ctx.translate(size / 2, size / 2);
+  ctx.fillStyle = `rgb(${color})`;
+  ctx.strokeStyle = `rgb(${color})`;
+  ctx.shadowColor = `rgb(${color})`;
+  ctx.shadowBlur = blur;
+  paint(ctx, size / 2);
+  return sprite;
+}
+
+// A soft, irregular clump of ice.
+const clump = (color) => flakeSprite(40, 0, color, (ctx, r) => {
+  for (let i = 0; i < 9; i += 1) {
+    const size = r * between(0.28, 0.6);
+    const away = i ? between(0.1, 1) * (r - size) : 0;
+    const angle = between(0, TAU);
+    ctx.save();
+    ctx.translate(Math.cos(angle) * away, Math.sin(angle) * away);
+    const fill = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
+    fill.addColorStop(0, `rgb(${color} / 0.8)`);
+    fill.addColorStop(0.45, `rgb(${color} / 0.45)`);
+    fill.addColorStop(1, `rgb(${color} / 0)`);
+    ctx.fillStyle = fill;
+    ctx.fillRect(-size, -size, size * 2, size * 2);
+    ctx.restore();
+  }
+});
+
+// A six-armed crystal, slightly out of focus.
+const crystal = (color, twigs) => flakeSprite(26, 3, color, (ctx, r) => {
+  const arm = r * 0.78;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i += 1) {
+    ctx.rotate(TAU / 6);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -arm);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const [at, length] of twigs) {
+      ctx.moveTo(-length * arm * 0.85, -(at + length * 0.6) * arm);
+      ctx.lineTo(0, -at * arm);
+      ctx.lineTo(length * arm * 0.85, -(at + length * 0.6) * arm);
+    }
+    ctx.stroke();
+  }
+});
+
+// Far, middle and near flakes. `wind`: how much of it moves them.
+const DEPTHS = [
+  { count: 42, size: [0.9, 1.7], speed: [8, 14], sway: [1.5, 4], alpha: [0.3, 0.5], wind: 0.35, turn: 0.4 },
+  { count: 17, size: [2, 3.6], speed: [16, 26], sway: [4, 10], alpha: [0.5, 0.75], wind: 1, turn: 0.7 },
+  { count: 5, size: [4.6, 7.2], speed: [30, 43], sway: [8, 17], alpha: [0.34, 0.52], wind: 1.8, turn: 0.45 },
+];
+const RAIL_SHARE = 0.3; // of the flakes, on the icon rail
+const GROW_SECONDS = 60;
+const REDRAW_SECONDS = 0.2; // the bank is not drawn more often than this
+const ABOVE = 30; // px of the bank's canvas above the edge it lies on
+const BELOW = 9; // and below it: its lower edge and its shadow
+const RIDGE = 2.5; // px the drift at the back stands higher
+// Colours of the bank, lit and in the shade: white snow cannot be seen on a
+// light sidebar, so there it is cool blue-grey with a clear edge.
+const DARK_SIDE = { lit: [253, 254, 255], shade: [158, 181, 207], edge: [255, 255, 255], outline: 0.2, shadow: [0, 18, 28], strength: 0.4, flake: '255 255 255' };
+const LIGHT_SIDE = { lit: [226, 236, 247], shade: [139, 163, 192], edge: [116, 143, 177], outline: 0.95, shadow: [52, 74, 104], strength: 0.3, flake: '104 131 165' };
+
+/**
+ * Snow that falls in three depths and settles on the profile area. The bank is
+ * one height for every pixel of width: smooth noise that grows for a minute,
+ * plus the small mounds landing flakes leave, which slide down again. It is
+ * shaded pixel by pixel on its own canvas, only when it changed. The same scene
+ * plays in the open sidebar and on the rail, so folding keeps the bank.
+ * `grown`: how much of the bank is there at the start.
+ */
+function snow({ light, level, grown }) {
+  const look = light ? LIGHT_SIDE : DARK_SIDE;
+  const clumps = many(4, () => clump(look.flake));
+  const crystals = [[[0.32, 0.3], [0.6, 0.26]], [[0.5, 0.42]]].map((twigs) => crystal(look.flake, twigs));
+  const glint = softDot('255 255 255');
+  const seed = newSeed();
+  const flakes = DEPTHS.flatMap((depth, near) => many(depth.count * level, (i) => ({
+    depth, near, order: i / (depth.count * level), sprite: null, x: Math.random(), y: Math.random(),
+    size: 0, speed: 0, alpha: 0, sway: 0, pace: 0, phase: 0, angle: 0, turn: 0,
+  })));
+  const renew = (flake) => {
+    const { depth } = flake;
+    flake.sprite = pick(flake.near === 2 && Math.random() < 0.7 ? crystals : clumps);
+    flake.size = between(depth.size[0], depth.size[1]);
+    flake.speed = between(depth.speed[0], depth.speed[1]);
+    flake.alpha = between(depth.alpha[0], depth.alpha[1]);
+    flake.sway = between(depth.sway[0], depth.sway[1]);
+    flake.pace = between(0.35, 0.95);
+    flake.phase = between(0, TAU);
+    flake.angle = between(0, TAU);
+    flake.turn = between(-1, 1) * depth.turn;
+  };
+  flakes.forEach(renew);
+  const glints = many(5, (i) => ({ x: Math.random(), deep: 0.5, age: -i * 1.7 - 1, life: 2.6 }));
+
+  const bank = document.createElement('canvas');
+  const paper = bank.getContext('2d');
+  let box = { w: 0, floor: 0 };
+  let rail = false;
+  let share = 1;
+  let picture = null; // the bank's pixels
+  let grain = null; // soft lumps and tiny grains, one value for each pixel
+  let full = new Float32Array(1); // the height each place grows to
+  let back = full; // the drift behind
+  let under = full; // how far the lower edge hangs over the border
+  let mounds = full; // what landed flakes added
+  let progress = Math.max(0, grown);
+  let clock = 0;
+  let wind = 0;
+  let stale = true;
+  let sinceDrawn = 0;
+
+  // From a thin layer to the whole bank.
+  const thickness = () => 0.14 + 0.86 * (1 - (1 - progress) ** 1.6);
+  const heightAt = (i) => full[i] * thickness() + mounds[i];
+
+  function shape(width) {
+    const before = mounds;
+    [full, back, under, mounds] = many(4, () => new Float32Array(width + 1));
+    const small = rail ? 0.5 : 1; // px between features, and their height
+    const curve = (x, salt) => noise(x / (47 * small), seed + salt) * 0.58 + noise(x / (21 * small), seed + salt + 1) * 0.32 + noise(x / (9 * small), seed + salt + 2) * 0.1;
+    // The last value: px between 11 and the highest place, the back drift's ridge included.
+    // Crumbs of snow: the fine, broken edge.
+    const crumb = (x, salt) => (noise(x / 3.1, seed + salt) - 0.5) * 1.2 + (noise(x / 1.4, seed + salt + 1) - 0.5) * 0.7;
+    for (const [list, salt, room] of [[full, 0, 7], [back, 10, 7 - RIDGE]]) {
+      let low = 1;
+      let high = 0;
+      for (let i = 0; i <= width; i += 1) {
+        list[i] = curve(i, salt);
+        low = Math.min(low, list[i]);
+        high = Math.max(high, list[i]);
       }
+      for (let i = 0; i <= width; i += 1) {
+        const drift = (list[i] - low) / Math.max(0.05, high - low);
+        // Blown up against both sides.
+        const side = Math.exp(-((i / (26 * small)) ** 2)) * (4 + 4 * hash(1, seed)) + Math.exp(-(((width - i) / (34 * small)) ** 2)) * (4 + 4 * hash(2, seed));
+        // Rounded off near the top, never cut flat.
+        const px = 5 + 9 * drift ** 1.25 + side;
+        list[i] = (px < 11 ? px : 11 + room * Math.tanh((px - 11) / room)) * small * (0.55 + 0.45 * level) + crumb(i, salt + 3) * small;
+      }
+    }
+    for (let i = 0; i <= width; i += 1) {
+      under[i] = (0.7 + 3 * (noise(i / 17, seed + 20) * 0.65 + noise(i / 6, seed + 21) * 0.35) ** 1.6 + crumb(i, 22) * 0.8) * (rail ? 0.7 : 1);
+      mounds[i] = before[Math.round((i / width) * (before.length - 1))];
+    }
+  }
+
+  function texture(ratio, width, height) {
+    grain = new Float32Array(width * height);
+    for (let y = 0, at = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1, at += 1) {
+        const [px, py] = [x / ratio, y / ratio];
+        const speck = hash(at, seed);
+        grain[at] = (noise2(px / 15, py / 5, seed + 30) - 0.5) * 0.42 + (noise2(px / 2.6, py / 1.7, seed + 40) - 0.5) * 0.3 + (speck - 0.5) * 0.09 - (speck > 0.985 ? 0.16 : 0);
+      }
+    }
+  }
+
+  function drawBank() {
+    const { ratio } = box;
+    const { width, height, data } = picture;
+    const edge = ABOVE * ratio;
+    const grownTo = thickness();
+    for (let x = 0; x < width; x += 1) {
+      const i = Math.min(full.length - 2, Math.floor(x / ratio));
+      const f = x / ratio - i;
+      const top = heightAt(i) + (heightAt(i + 1) - heightAt(i)) * f;
+      // Light from the upper left: sides that face away from it are darker.
+      const slope = heightAt(Math.min(full.length - 1, i + 3)) - heightAt(Math.max(0, i - 3));
+      const facing = Math.max(-0.16, Math.min(0.26, -slope * 0.055));
+      const behind = Math.max(top, (back[i] + (back[i + 1] - back[i]) * f + RIDGE * (rail ? 0.5 : 1)) * grownTo);
+      const hang = (under[i] + (under[i + 1] - under[i]) * f) * Math.min(1, 0.4 + grownTo);
+      const surface = edge - top * ratio;
+      const ridge = edge - behind * ratio;
+      const bottom = edge + hang * ratio;
+      const thick = (top + hang) * ratio;
+      for (let y = 0; y < height; y += 1) {
+        const at = (y * width + x) * 4;
+        const snowy = Math.min(1, Math.max(0, y + 1 - ridge)) * Math.min(1, Math.max(0, bottom - y));
+        const below = (y - bottom) / ratio;
+        const shadow = y > edge && below < 6 ? look.strength * (1 - Math.max(0, below) / 6) ** 2 : 0;
+        const alpha = snowy + shadow * (1 - snowy);
+        data[at + 3] = alpha * 255;
+        if (!alpha) continue;
+        const front = Math.min(1, Math.max(0, y + 1 - surface));
+        const deep = (y - surface) / thick;
+        const lip = Math.max(0, 1 - (bottom - y) / ratio / 2.2);
+        let dark = 0.02 + 0.62 * ease(deep * 1.05 - 0.12) + 0.22 * lip + facing * (1 - deep * 0.5) + grain[at / 4] * (0.45 + deep);
+        dark = Math.min(1, Math.max(0, dark)) * front + (0.5 + grain[at / 4] * 0.5) * (1 - front);
+        // A thin bright line along the top; on a light sidebar the outline is drawn too.
+        const bright = 0.9 * front * Math.max(0, 1 - Math.abs(y - surface) / ratio / 1.3);
+        const outline = look.outline * Math.max(0, 1 - (y - ridge) / ratio / 1.4);
+        for (let c = 0; c < 3; c += 1) {
+          let value = look.lit[c] + (look.shade[c] - look.lit[c]) * dark;
+          value += (255 - value) * bright;
+          value += (look.edge[c] - value) * outline;
+          data[at + c] = (value * snowy + look.shadow[c] * shadow * (1 - snowy)) / alpha;
+        }
+      }
+    }
+    paper.putImageData(picture, 0, 0);
+    stale = false;
+    sinceDrawn = 0;
+  }
+
+  // A flake melts into the bank and leaves a small mound.
+  function land(flake, x) {
+    const reach = 2 + flake.size * 1.3;
+    const from = Math.max(0, Math.ceil(x - reach * 2));
+    const to = Math.min(mounds.length - 1, Math.floor(x + reach * 2));
+    for (let i = from; i <= to; i += 1) mounds[i] = Math.min(2.5, mounds[i] + flake.size * 0.2 * Math.exp(-(((i - x) / reach) ** 2)));
+    stale = true;
+  }
+
+  // Mounds slide down to the sides and sink into the bank.
+  function settle(dt) {
+    const slide = Math.min(0.45, dt * 1.2);
+    const keep = 1 - dt * 0.09;
+    let left = mounds[0];
+    for (let i = 0; i < mounds.length; i += 1) {
+      const here = mounds[i];
+      const right = i + 1 < mounds.length ? mounds[i + 1] : here;
+      mounds[i] = (here + slide * (left - 2 * here + right)) * keep;
+      left = here;
+    }
+  }
+
+  const swayOf = (f) => Math.sin(clock * f.pace + f.phase) * f.sway + Math.sin(clock * f.pace * 1.73 + f.phase * 2.1) * f.sway * 0.45;
+
+  return {
+    keeps: true, // one scene for the open sidebar and the rail
+    resize(next) {
+      const wide = Math.max(1, Math.round(next.w));
+      const same = next.ratio === box.ratio && wide === full.length - 1;
+      box = next;
+      if (same) return;
+      rail = box.w < RAIL;
+      share = rail ? RAIL_SHARE : 1;
+      shape(wide);
+      bank.width = Math.ceil(box.w * box.ratio);
+      bank.height = Math.round((ABOVE + BELOW) * box.ratio);
+      picture = paper.createImageData(bank.width, bank.height);
+      texture(box.ratio, bank.width, bank.height);
+      drawBank();
     },
-    draw(ctx, t) {
-      for (const f of flakes) stamp(ctx, sprite, f.x * box.w + Math.sin(t * 0.6 + f.phase) * f.drift, f.y * box.floor, f.size, f.alpha);
-      // The settled layer, in soft uneven drifts.
-      ctx.globalAlpha = light ? 0.3 : 0.55;
-      ctx.fillStyle = `rgb(${color})`;
-      ctx.beginPath();
-      ctx.moveTo(0, box.floor);
-      for (let x = 0; x <= box.w + 6; x += 6) ctx.lineTo(x, box.floor - 3.5 - Math.sin(x / 23) * 1.6 - Math.sin(x / 9 + 2) * 0.8);
-      ctx.lineTo(box.w, box.floor);
-      ctx.fill();
+    step(dt) {
+      clock += dt;
+      sinceDrawn += dt;
+      if (progress < 1) {
+        progress = Math.min(1, progress + dt / GROW_SECONDS);
+        stale = true;
+      }
+      settle(dt);
+      // A light wind that turns every 10 to 20 seconds and never repeats.
+      wind = (noise(clock / 14, seed + 50) - 0.5) * 26 + (noise(clock / 5, seed + 51) - 0.5) * 7;
+      for (const f of flakes) {
+        if (f.order >= share) continue;
+        f.x += (wind * f.depth.wind * dt) / box.w;
+        f.y += (f.speed * (1 + 0.18 * Math.sin(clock * f.pace * 1.3 + f.phase)) * dt) / box.floor;
+        f.angle += f.turn * dt;
+        // Out at one side, back in at the other.
+        const margin = (f.size + f.sway * 1.45) / box.w;
+        if (f.x > 1 + margin) f.x = -margin;
+        else if (f.x < -margin) f.x = 1 + margin;
+        const x = f.x * box.w + swayOf(f);
+        const at = Math.round(Math.min(box.w, Math.max(0, x)));
+        if (f.y * box.floor - f.size * 0.6 < box.floor - heightAt(Math.min(full.length - 1, at))) continue;
+        if (f.near && x > 0 && x < box.w) land(f, x);
+        renew(f);
+        f.x = Math.random();
+        f.y = -(f.size * 2) / box.floor;
+      }
+      for (const g of glints) {
+        g.age += dt;
+        if (g.age < g.life) continue;
+        g.age = -between(1, 7);
+        g.life = between(2, 3.4);
+        g.x = Math.random();
+        g.deep = between(0.25, 0.75);
+      }
+      if (stale && sinceDrawn > REDRAW_SECONDS) drawBank();
+    },
+    still() {
+      progress = 1;
+      clock = 7;
+      drawBank();
+    },
+    draw(ctx) {
+      const { ratio } = box;
+      for (const f of flakes) {
+        if (f.order >= share) continue;
+        const turn = Math.cos(f.angle) * ratio;
+        const lean = Math.sin(f.angle) * ratio;
+        ctx.setTransform(turn, lean, -lean, turn, (f.x * box.w + swayOf(f)) * ratio, f.y * box.floor * ratio);
+        ctx.globalAlpha = f.alpha;
+        ctx.drawImage(f.sprite, -f.size, -f.size, f.size * 2, f.size * 2);
+      }
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(bank, 0, box.floor - ABOVE, bank.width / ratio, bank.height / ratio);
+      for (const g of glints) {
+        if (g.age <= 0) continue;
+        const i = Math.floor(g.x * (full.length - 1));
+        stamp(ctx, glint, i, box.floor - heightAt(i) * (1 - g.deep), rail ? 1.3 : 1.9, 0.95 * Math.sin((g.age / g.life) * Math.PI) ** 2);
+      }
     },
   };
 }
@@ -315,7 +624,7 @@ function diya({ light, amount, rail }) {
 const EFFECTS = { snow, fireworks, pongal, tricolour, moon, diya };
 
 /** Plays `effect` on `canvas` until the returned function is called. */
-export function startEffect(canvas, { effect, intensity, light }) {
+export function startEffect(canvas, { effect, intensity, light, grown = 0 }) {
   const ctx = canvas.getContext('2d');
   if (!ctx || !EFFECTS[effect]) return () => {};
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -345,15 +654,15 @@ export function startEffect(canvas, { effect, intensity, light }) {
     if (!area.width || !area.height) { box = null; return; }
     const footer = canvas.parentElement?.querySelector('[data-sidebar="footer"], [data-effect-floor]');
     const floor = footer ? footer.getBoundingClientRect().top - area.top : area.height;
-    box = { w: area.width, h: area.height, floor: Math.max(40, floor) };
     const ratio = Math.min(MAX_RATIO, window.devicePixelRatio || 1);
+    box = { w: area.width, h: area.height, floor: Math.max(40, floor), ratio };
     const [width, height] = [Math.round(box.w * ratio), Math.round(box.h * ratio)];
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    // The icon rail gets its own, smaller scene.
-    if (!scene || rail !== box.w < RAIL) {
+    // The icon rail gets its own, smaller scene; a scene that `keeps` fits itself in.
+    if (!scene || (rail !== box.w < RAIL && !scene.keeps)) {
       rail = box.w < RAIL;
-      scene = EFFECTS[effect]({ light, rail, amount: AMOUNT[intensity] * (rail ? 0.4 : 1) });
+      scene = EFFECTS[effect]({ light, rail, amount: AMOUNT[intensity] * (rail ? 0.4 : 1), level: AMOUNT[intensity], grown });
     }
     scene.resize(box);
   }

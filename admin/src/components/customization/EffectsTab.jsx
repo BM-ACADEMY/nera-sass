@@ -34,13 +34,13 @@ function statusOf(row) {
 /**
  * The scheduled seasonal effects of one panel. `errors`: the server's messages
  * for each row, { [index]: { field: message } }. "Preview now" plays in the
- * preview only.
+ * preview only, with settled snow already half grown.
  */
-const EffectsTab = ({ panel, theme, logo, effects, dirty, errors, onChange, onSave, onDiscard, busy }) => {
+const EffectsTab = ({ panel, theme, logo, look, effects, dirty, errors, onChange, onSave, onDiscard, busy }) => {
   const [playing, setPlaying] = useState(null); // index
   const row = playing === null ? null : effects[playing];
   const update = (index, changes) => onChange(effects.map((item, at) => (at === index ? { ...item, ...changes } : item)));
-  const canvas = row && <EffectCanvas effect={row.effect} intensity={row.intensity} color={theme.sidebarColor} />;
+  const canvas = row && <EffectCanvas effect={row.effect} intensity={row.intensity} color={theme.sidebarColor} grown={0.5} />;
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
@@ -105,8 +105,8 @@ const EffectsTab = ({ panel, theme, logo, effects, dirty, errors, onChange, onSa
           <span className="text-xs text-muted-foreground" role="status">{row ? `Playing: ${NAMES[row.effect]}` : 'Press "Preview now" on an effect'}</span>
         </div>
         <div aria-hidden="true" inert className="flex h-[25rem] gap-6 rounded-xl border border-border bg-background p-5 shadow-sm select-none">
-          <div className="relative w-52 overflow-hidden rounded-lg"><MiniSidebar panel={panel} theme={theme} logo={logo}>{canvas}</MiniSidebar></div>
-          <div className="relative w-12 overflow-hidden rounded-lg"><MiniSidebar panel={panel} theme={theme} logo={logo} rail>{canvas}</MiniSidebar></div>
+          <div className="relative w-52 overflow-hidden rounded-lg"><MiniSidebar panel={panel} theme={theme} logo={logo} look={look}>{canvas}</MiniSidebar></div>
+          <div className="relative w-12 overflow-hidden rounded-lg"><MiniSidebar panel={panel} theme={theme} logo={logo} look={look} rail>{canvas}</MiniSidebar></div>
         </div>
       </section>
     </div>

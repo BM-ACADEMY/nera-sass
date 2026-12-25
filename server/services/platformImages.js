@@ -19,7 +19,9 @@ const { uploadsRoot } = require('./tenantUploads');
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_PIXELS = 40_000_000;
-const LOGO_SIZE = 192;
+const LOGO_HEIGHT = 192; // px: over 3 times the largest size it is shown in (58)
+const LOGO_RATIOS = { square: [1, 1], wide: [1.2, 2.2] }; // width / height
+const EMPTY_ALPHA = 8; // of 255: up to this a pixel counts as empty
 const MIN_CROP = 32; // px
 const NAME = /^[a-f0-9]{32}\.webp$/;
 const PUBLIC_PREFIX = '/uploads/platform/';
@@ -97,7 +99,7 @@ async function inspect(buffer) {
   if ((meta.pages || 1) > 1 || (kind === 'png' && isAnimatedPng(buffer))) throw new ImageError('Animated images are not supported.');
   if (meta.width * meta.height > MAX_PIXELS) throw new ImageError('The image has too many pixels. Use a smaller one.');
   const turned = meta.orientation >= 5;
-  return { width: turned ? meta.height : meta.width, height: turned ? meta.width : meta.height };
+  return { width: turned ? meta.height : meta.width, height: turned ? meta.width : meta.height, hasAlpha: meta.hasAlpha };
 }
 
 // ── Making files ────────────────────────────────────────────
@@ -118,42 +120,71 @@ async function write(buffer) {
   return name;
 }
 
+// The part of an image that is not transparent, { left, top, width, height } in
+// pixels of the upright image. LogoTab's logoCrop.js finds the same one.
+async function contentBox(buffer, { width, height, hasAlpha }) {
+  if (!hasAlpha) return { left: 0, top: 0, width, height };
+  const alpha = await encode(() => sharp(buffer, INPUT).rotate().extractChannel('alpha').raw().toBuffer());
+  let [left, top, right, bottom] = [width, -1, -1, -1];
+  for (let y = 0, at = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1, at += 1) {
+      if (alpha[at] <= EMPTY_ALPHA) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (top < 0) top = y;
+      bottom = y;
+    }
+  }
+  if (top < 0) throw new ImageError('This image is fully transparent. Choose one with a visible logo.');
+  return { left, top, width: right - left + 1, height: bottom - top + 1 };
+}
+
 /**
- * A square logo. `crop` is { x, y, size } in pixels of the upright image; it
- * may reach past the image, and that part is filled with `background` (a hex
- * colour, or null for transparent). Without a crop the whole image fits in.
+ * A sidebar logo. Empty transparent borders are removed first; `crop` is
+ * { x, y, width, height } in pixels of what is left. It may reach past the
+ * image, and that part is filled with `background` (a hex colour, or null for
+ * transparent). A 'square' logo is as wide as it is tall, a 'wide' one 1.2 to
+ * 2.2 times. Without a crop the whole image fits in.
+ * Returns { file, ratio }, ratio being width / height.
  */
-async function saveLogo(buffer, { crop = null, background = null } = {}) {
-  const { width, height } = await inspect(buffer);
+async function saveLogo(buffer, { crop = null, shape = 'square', background = null } = {}) {
+  const box = await contentBox(buffer, await inspect(buffer));
+  const { width, height } = box;
+  const [least, most] = LOGO_RATIOS[shape];
+  const fitting = Math.min(most, Math.max(least, width / height));
+  const full = Math.max(height, width / fitting);
+  const area = crop || { x: (width - full * fitting) / 2, y: (height - full) / 2, width: full * fitting, height: full };
   const longest = Math.max(width, height);
-  const area = crop || { x: (width - longest) / 2, y: (height - longest) / 2, size: longest };
-  if (![area.x, area.y, area.size].every(Number.isFinite) || area.size > longest * 4) throw new ImageError('The crop is not valid.');
-  if (area.size < MIN_CROP) throw new ImageError('The selected part is too small. Zoom out or use a larger image.');
+  if (![area.x, area.y, area.width, area.height].every(Number.isFinite) || Math.max(area.width, area.height) > longest * 4) throw new ImageError('The crop is not valid.');
+  if (Math.min(area.width, area.height) < MIN_CROP) throw new ImageError('The selected part is too small. Zoom out or use a larger image.');
+  const ratio = area.width / area.height;
+  if (ratio < least - 0.01 || ratio > most + 0.01) throw new ImageError('The crop does not have the chosen shape.');
 
   const left = Math.max(0, Math.round(area.x));
   const top = Math.max(0, Math.round(area.y));
-  const right = Math.min(width, Math.round(area.x + area.size));
-  const bottom = Math.min(height, Math.round(area.y + area.size));
+  const right = Math.min(width, Math.round(area.x + area.width));
+  const bottom = Math.min(height, Math.round(area.y + area.height));
   if (right - left < 1 || bottom - top < 1) throw new ImageError('The crop is outside the image.');
 
-  const output = Math.min(LOGO_SIZE, Math.round(area.size)); // never enlarged
-  const scale = output / area.size;
-  const partWidth = Math.min(output, Math.max(1, Math.round((right - left) * scale)));
-  const partHeight = Math.min(output, Math.max(1, Math.round((bottom - top) * scale)));
-  const place = (offset, part) => Math.min(output - part, Math.max(0, Math.round(offset * scale)));
+  const outHeight = Math.min(LOGO_HEIGHT, Math.round(area.height)); // never enlarged
+  const outWidth = Math.round(outHeight * ratio);
+  const scale = outHeight / area.height;
+  const partWidth = Math.min(outWidth, Math.max(1, Math.round((right - left) * scale)));
+  const partHeight = Math.min(outHeight, Math.max(1, Math.round((bottom - top) * scale)));
+  const place = (offset, part, whole) => Math.min(whole - part, Math.max(0, Math.round(offset * scale)));
 
   const data = await encode(async () => {
     const part = await sharp(buffer, INPUT).rotate()
-      .extract({ left, top, width: right - left, height: bottom - top })
+      .extract({ left: box.left + left, top: box.top + top, width: right - left, height: bottom - top })
       .resize(partWidth, partHeight, { fit: 'fill' })
       .png()
       .toBuffer();
-    return sharp({ create: { width: output, height: output, channels: 4, background: background || { r: 0, g: 0, b: 0, alpha: 0 } } })
-      .composite([{ input: part, left: place(left - area.x, partWidth), top: place(top - area.y, partHeight) }])
+    return sharp({ create: { width: outWidth, height: outHeight, channels: 4, background: background || { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input: part, left: place(left - area.x, partWidth, outWidth), top: place(top - area.y, partHeight, outHeight) }])
       .webp({ quality: 90, alphaQuality: 100 })
       .toBuffer();
   });
-  return write(data);
+  return { file: await write(data), ratio: Math.round((outWidth / outHeight) * 1000) / 1000 };
 }
 
 const BANNER_WIDTHS = [640, 1280];
@@ -224,4 +255,4 @@ function serve(req, res) {
   return files(req, res, () => res.status(404).set('Cache-Control', 'no-store').end());
 }
 
-module.exports = { MAX_BYTES, LOGO_SIZE, ImageError, folder, isName, publicPath, receive, inspect, encode, sharp, INPUT, write, saveLogo, saveBanner, remove, replace, serve };
+module.exports = { MAX_BYTES, LOGO_HEIGHT, LOGO_RATIOS, ImageError, folder, isName, publicPath, receive, inspect, encode, sharp, INPUT, write, saveLogo, saveBanner, remove, replace, serve };
