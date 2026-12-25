@@ -9,11 +9,8 @@ const SHOW_AFTER_MS = 200; // a fast answer shows no loader at all
 const SLOW_AFTER_MS = 10000;
 const STOP_AFTER_MS = 60000; // it never turns forever
 const FADE_MS = 150;
-const HOP_MS = 900; // gn-hop in loader.css and index.html
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Pictures the browser already has: the next loader starts with them.
-const loaded = new Set();
 // When the last page loader went away. One that follows at once carries on.
 let lastPageEnd = -Infinity;
 
@@ -43,16 +40,15 @@ function fadeOut(body, box) {
  */
 export function Loader({ size = 'page', full = false, text, onRetry, className }) {
   const page = size === 'page';
-  // The first opening carries on from the dot in index.html, which is still there now.
+  // The first opening carries on from the picture in index.html, which is still there now.
   const [instant, setInstant] = useState(() => page && Boolean(document.querySelector('.gn-first')));
   const [shown, setShown] = useState(instant);
   const [wait, setWait] = useState(''); // '' | 'slow' | 'stopped'
   const [round, setRound] = useState(0);
   const [reduced] = useState(reducedMotion);
   const src = reduced || wait === 'stopped' ? still : animation;
-  const [ready, setReady] = useState(() => loaded.has(src)); // the picture has arrived
-  const [picture, setPicture] = useState(ready); // the picture has replaced the dot
-  const [hop] = useState(() => `${-(performance.now() % HOP_MS)}ms`); // in step with the dot before it
+  const [failed, setFailed] = useState(false); // no picture: the dot of loader.css
+  const [arrived, setArrived] = useState(false); // until then the dot, which the picture starts with
   const body = useRef(null);
 
   useLayoutEffect(() => {
@@ -69,16 +65,6 @@ export function Loader({ size = 'page', full = false, text, onRetry, className }
     ];
     return () => timers.forEach(clearTimeout);
   }, [round]);
-
-  useEffect(() => {
-    if (!shown || loaded.has(src)) return undefined;
-    let active = true;
-    const image = new Image();
-    image.fetchPriority = 'low'; // the page's own data goes first
-    image.onload = () => { loaded.add(src); if (active) { setReady(true); if (reduced) setPicture(true); } };
-    image.src = src; // on an error the dot stays
-    return () => { active = false; };
-  }, [shown, src, reduced]);
 
   useLayoutEffect(() => {
     const node = body.current;
@@ -102,10 +88,8 @@ export function Loader({ size = 'page', full = false, text, onRetry, className }
       {shown && (
         <div ref={body} className="gn-loader-body" data-fade={instant ? undefined : ''}>
           <span className="gn-art">
-            {picture
-              ? <img src={src} alt="" onError={() => { loaded.delete(src); setReady(false); setPicture(false); }} />
-              // The picture starts with the dot at rest, so it takes over between two hops.
-              : <span className="gn-art-dot" style={{ animationDelay: hop }} onAnimationIteration={() => { if (ready) setPicture(true); }} />}
+            {!failed && <img ref={(img) => { if (img?.naturalWidth) setArrived(true); }} src={src} alt="" onLoad={() => setArrived(true)} onError={() => setFailed(true)} />}
+            {(failed || !arrived) && <span className="gn-art-dot" />}
           </span>
           <div className="gn-loader-note">
             <span className={wait || text ? undefined : 'gn-loader-label-quiet'}>{label}</span>
