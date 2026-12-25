@@ -303,7 +303,8 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     const seat = await request(app).post('/api/billing/extras').set(bearer(ws.owner)).send({ kind: 'seat', quantity: 1 });
     assert.strictEqual(seat.status, 200, JSON.stringify(seat.body));
     const number = await request(app).post('/api/billing/extras').set(bearer(ws.owner)).send({ kind: 'number', quantity: 1 });
-    assert.strictEqual(number.status, 200, JSON.stringify(number.body));
+    assert.strictEqual(number.status, 409, 'extra numbers are not sold');
+    assert.strictEqual(number.body.code, 'EXTRA_NUMBERS_NOT_SOLD');
     assert.strictEqual(gatewayCalls.length, callsBefore + 2);
   });
 
@@ -632,7 +633,7 @@ test('N3: plans, subscriptions and wallet', async (t) => {
   });
 
   // ── Extras and seats ─────────────────────────────────────
-  await t.test('E1. Extra seats and numbers are paid from the wallet and raise the limits; without money they are refused', async () => {
+  await t.test('E1. Extra seats are paid from the wallet and raise the limit; without money they are refused; extra numbers are not sold', async () => {
     const ws = await workspace(1);
     await subscribe(ws.owner, 'desk'); // 1 seat, 1 number, ₹299 / ₹499 extras
     assert.strictEqual((await request(app).get('/api/tenant').set(bearer(ws.owner))).body.usage.max_users, 1);
@@ -666,15 +667,16 @@ test('N3: plans, subscriptions and wallet', async (t) => {
     assert.match(third.body.error, /all 3 of its seats/);
 
     const number = await request(app).post('/api/billing/extras').set(bearer(ws.owner)).send({ kind: 'number', quantity: 1 });
-    assert.strictEqual(number.status, 200);
-    assert.strictEqual(number.body.balance_paise, 200000 - 2 * 29900 - 49900);
+    assert.strictEqual(number.status, 409);
+    assert.strictEqual(number.body.code, 'EXTRA_NUMBERS_NOT_SOLD');
+    assert.strictEqual(await balance(1), 200000 - 2 * 29900, 'nothing was charged');
     const summary = await request(app).get('/api/billing/summary').set(bearer(ws.owner));
-    assert.strictEqual(summary.body.numbers.limit, 2);
+    assert.strictEqual(summary.body.numbers.limit, 1);
     assert.strictEqual((await request(app).post('/api/billing/extras').set(bearer(ws.agent)).send({ kind: 'seat' })).status, 403);
     assert.strictEqual((await request(app).post('/api/billing/extras').set(bearer(ws.owner)).send({ kind: 'car' })).status, 400);
-    // The wallet never paid Meta: only AI, seats and numbers appear in the ledger.
+    // The wallet never paid Meta: only AI and seats appear in the ledger.
     const reasons = new Set((await ledgerRows(1)).map((r) => r.reason));
-    assert.deepStrictEqual([...reasons].sort(), ['extra_number', 'extra_seat', 'topup']);
+    assert.deepStrictEqual([...reasons].sort(), ['extra_seat', 'topup']);
   });
 
   await t.test("S1. Staff can grant plans to two workspaces; each subscription gets its own id", async () => {

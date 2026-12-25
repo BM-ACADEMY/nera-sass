@@ -118,4 +118,4 @@ async function retryFailed(campaign, { headerMediaId = null, now = new Date() } 
   return { ok: true, queued: found.ready.length, waiting: found.waiting.length, opted_out: found.optedOut.length };
 }
 
-module.exports = { DAY_MS, MEDIA_MAX_AGE_MS, MARKETING_LIMIT_CODE, MARKETING_STOPPED_CODE, codeOf, failures, summary, retryFailed };
+module.exports = { DAY_MS, MEDIA_MAX_AGE_MS, MARKETING_LIMIT_CODE, MARKETING_STOPPED_CODE, codeOf, headerMediaExpired, failures, summary, retryFailed };

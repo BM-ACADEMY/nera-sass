@@ -9,6 +9,7 @@ const { Leads, Messages, Users } = require('../models');
 const { tenantCanSend, tenantLifecycle } = require('./lifecycle');
 const { currentTenantId } = require('./tenantContext');
 const { isBrandQuestion } = require('./brandRouter');
+const planAccess = require('./planAccess');
 
 const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -84,6 +85,9 @@ async function replyingTo({ leadId, conversationIds, beforeId }) {
 /** Why the AI must not answer this lead now, or null when it may. */
 async function aiBlockReason(tenant, lead) {
   if (!(await tenantCanSend(tenant.id))) return 'workspace cannot send';
+  // A plan that cannot be read is decided by the callers that send (503, try again).
+  const plan = await planAccess.allows('ai_brain', { tenant, kind: 'ai', what: 'AI reply' });
+  if (plan.code === 'PLAN_LOCKED') return plan.reason;
   if (tenant.ai_enabled === false) return 'AI is turned off for this workspace';
   if (lead.ai_paused) return 'AI paused for this chat';
   if (optedOut(lead)) return 'customer opted out';

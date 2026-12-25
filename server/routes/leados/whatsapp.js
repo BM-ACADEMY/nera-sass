@@ -31,6 +31,9 @@ const numberHealth = require('../../services/numberHealth');
 const activity = require('../../services/activity');
 const WAKEUP_TEMPLATE = process.env.WA_WAKEUP_TEMPLATE || 'common_welcome_message';
 const erasure = require('../../services/erasure');
+const planAccess = require('../../services/planAccess');
+// What the person in the chat reads: always first that their own message did not go out.
+const NOT_SENT = 'Your message was not sent: the 24-hour WhatsApp window is closed.';
 // ══════════════════════════════════════════════════════════
 // WHATSAPP ROUTES
 // ══════════════════════════════════════════════════════════
@@ -85,18 +88,25 @@ app.post('/api/whatsapp/send', auth, requireSection(LEAD_WORK), async (req, res)
         direction: 'outbound', msg_type: 'template', sent_at: { $gt: new Date(Date.now() - 30 * 60 * 1000) },
       });
 
+      let wakeupSent = false;
       if (!recentTemplate) {
+        // A system message of a workspace with a running plan, whichever it is.
+        const plan = await planAccess.planRuns({ req, kind: 'message', what: 'wake-up template' });
+        if (!plan.ok) {
+          if (plan.code !== 'PLAN_LOCKED') return res.status(503).set('Retry-After', '5').json(planAccess.UNAVAILABLE);
+          return res.status(200).json({ window_closed: true, blocked: true, own_message_sent: false, code: 'PLAN_LOCKED', message: `${NOT_SENT} Nothing else was sent, because this workspace has no running plan.` });
+        }
         // The wake-up template is a business-initiated message: it needs the
         // contact's consent when Meta classes it as marketing, is never sent
         // to a contact who said STOP, and counts against the number's cap.
         const wakeupKind = await sendPolicy.templateKind(WAKEUP_TEMPLATE, { phoneNumberId, clientId: lead.client_id, language: 'en' });
         const wakeupCheck = await sendPolicy.checkSend({ lead, kind: wakeupKind, messageType: 'template', phoneNumberId });
         if (!wakeupCheck.ok) {
-          return res.status(200).json({ window_closed: true, blocked: true, code: wakeupCheck.code, message: wakeupCheck.message });
+          return res.status(200).json({ window_closed: true, blocked: true, own_message_sent: false, code: wakeupCheck.code, message: `${NOT_SENT} ${wakeupCheck.message}` });
         }
         const slot = await numberHealth.reserveSlot(phoneNumberId, { countsTowardDailyCap: true });
         if (!slot.ok) {
-          return res.status(200).json({ window_closed: true, blocked: true, code: slot.reason === 'daily_cap' ? 'DAILY_CAP_REACHED' : 'RATE_LIMITED', message: slot.message });
+          return res.status(200).json({ window_closed: true, blocked: true, own_message_sent: false, code: slot.reason === 'daily_cap' ? 'DAILY_CAP_REACHED' : 'RATE_LIMITED', message: `${NOT_SENT} ${slot.message}` });
         }
         // Send the wake-up template to reopen the 24-hour window
         try {
@@ -113,6 +123,7 @@ app.post('/api/whatsapp/send', auth, requireSection(LEAD_WORK), async (req, res)
             },
             { headers: { Authorization: `Bearer ${waAccessToken}`, 'Content-Type': 'application/json' } }
           );
+          wakeupSent = true;
           const waMsgId = templateRes.data?.messages?.[0]?.id;
           console.log(`[Template Wakeup] Sent ${WAKEUP_TEMPLATE} for lead ${lead_id}`);
           await activity.log(req, activity.EVENTS.TEMPLATE_SENT, { targetType: 'lead', targetId: sendLead.id, summary: `Sent template "${WAKEUP_TEMPLATE}" to lead ${activity.leadName(sendLead)} to reopen the chat`, meta: { template: WAKEUP_TEMPLATE, wakeup: true } });
@@ -147,7 +158,13 @@ app.post('/api/whatsapp/send', auth, requireSection(LEAD_WORK), async (req, res)
       // Return 200 OK so the frontend stays silent — the template was already sent
       return res.status(200).json({ 
         window_closed: true,
-        message: 'Template sent to reopen chat window. Please wait for the customer to reply.'
+        own_message_sent: false,
+        template_sent: wakeupSent,
+        message: wakeupSent
+          ? `${NOT_SENT} We sent your standard template "${WAKEUP_TEMPLATE}" instead. You can write again once the customer replies.`
+          : recentTemplate
+            ? `${NOT_SENT} A template was already sent in the last 30 minutes. You can write again once the customer replies.`
+            : `${NOT_SENT} The standard template "${WAKEUP_TEMPLATE}" could not be sent either.`,
       });
     }
     // ----------------------------

@@ -5,7 +5,7 @@
  */
 const { requireSection } = require('../../services/permissions');
 const { currentTenantId } = require('../../services/tenantContext');
-const { postToN8n } = require('../../services/n8n');
+const { sendWelcome } = require('../../services/n8n');
 const consent = require('../../services/consent');
 const activity = require('../../services/activity');
 const OPT_IN_YES = new Set(['yes', 'y', 'true', '1', 'opted in', 'opted_in', 'opt in', 'opt-in', 'ஆம்']);
@@ -225,7 +225,7 @@ app.post('/api/leads/import', auth, requireSection('leads'), upload.single('file
             const delay = inserted * 1000;
             const welcome = { lead_id: importedLeadId, tenant_id: currentTenantId(), name, phone, client_id: rowClientId };
             setTimeout(() => {
-              postToN8n(process.env.N8N_NEW_LEAD_WEBHOOK_URL, welcome)
+              sendWelcome(welcome)
                 .catch(e => console.error(`[Import Welcome] Failed for lead ${importedLeadId}:`, e.message));
             }, delay);
           }

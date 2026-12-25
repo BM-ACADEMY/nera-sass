@@ -355,6 +355,32 @@ async function checkCampaignCompletion(campaignId) {
   }
 }
 
+/**
+ * Before each batch: a campaign whose workspace no longer has Campaigns in its
+ * plan is paused, and rows of a paused campaign leave the queue. Returns the
+ * campaigns that must wait this time (the plan could not be read).
+ */
+async function holdCampaigns(now) {
+  const campaignPause = require('./campaignPause');
+  const ids = await CampaignMessageQueue.distinct('campaign_id', { status: 'pending', campaign_id: { $ne: null }, tenant_id: { $ne: null }, $or: [{ next_attempt_at: null }, { next_attempt_at: { $lte: now } }] });
+  if (!ids.length) return [];
+  const campaigns = await Campaigns.find({ id: { $in: ids } }, { _id: 0, id: 1, status: 1, tenant_id: 1 }).lean();
+  const checked = new Map();
+  const wait = [];
+  for (const campaign of campaigns) {
+    const { tenant_id: tenantId } = campaign;
+    if (campaign.status === 'paused') { await runAsTenant(tenantId, () => campaignPause.holdRows(campaign.id)); continue; }
+    if (!checked.has(tenantId)) checked.set(tenantId, await campaignPause.allowed(tenantId, 'send campaign messages'));
+    const plan = checked.get(tenantId);
+    if (plan.ok) continue;
+    if (plan.code === 'PLAN_LOCKED') {
+      await runAsTenant(tenantId, async () => { if (!(await campaignPause.pause(campaign.id, { now }))) await campaignPause.holdRows(campaign.id); });
+      console.log(`[Send Queue] Campaign ${campaign.id} paused: not included in the plan (tenant ${tenantId})`);
+    } else wait.push(campaign.id);
+  }
+  return wait;
+}
+
 /** One worker pass: recover stale claims, drop duplicates, claim due rows and send them. */
 async function processBatch({ io = null, now = new Date() } = {}) {
   const config = settings();
@@ -384,8 +410,9 @@ async function processBatch({ io = null, now = new Date() } = {}) {
         }
       }
 
+      const held = await holdCampaigns(now);
       const claimable = await CampaignMessageQueue.find(
-        { status: 'pending', $or: [{ next_attempt_at: null }, { next_attempt_at: { $lte: now } }] },
+        { status: 'pending', $or: [{ next_attempt_at: null }, { next_attempt_at: { $lte: now } }], ...(held.length ? { campaign_id: { $nin: held } } : {}) },
         { id: 1 },
       ).sort({ next_attempt_at: 1, created_at: 1 }).limit(config.batchSize).lean();
       const claimed = [];
@@ -424,7 +451,7 @@ async function processBatch({ io = null, now = new Date() } = {}) {
 async function stats(match = {}) {
   const rows = await CampaignMessageQueue.aggregate([{ $match: match }, { $group: { _id: '$status', count: { $sum: 1 } } }]);
   const counts = Object.fromEntries(rows.map((row) => [row._id, row.count]));
-  const out = { pending: 0, processing: 0, sent: 0, failed: 0, skipped: 0, cancelled: 0, total: 0 };
+  const out = { pending: 0, processing: 0, paused: 0, sent: 0, failed: 0, skipped: 0, cancelled: 0, total: 0 };
   for (const [status, count] of Object.entries(counts)) {
     if (status in out) out[status] = count;
     out.total += count;

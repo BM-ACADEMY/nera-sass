@@ -141,6 +141,7 @@ module.exports = {
   PlatformCampaignRecipients: require('./PlatformCampaignRecipients'),
   PlatformCampaignLists: require('./PlatformCampaignLists'),
   PipelineStages: require('./PipelineStages'),
+  PlanAccessReports: require('./PlanAccessReports'),
   Plans: require('./Plans'),
   PromptTemplates: require('./PromptTemplates'),
   PublishQueue: require('./PublishQueue'),

@@ -38,6 +38,12 @@ async function findContact(leadId) {
   return models.Leads.findOne({ id }, { _id: 0, id: 1, name: 1, phone: 1 }).lean();
 }
 
+/** The contacts with this phone number, written in any way; at most 10. */
+async function findByPhone(phone) {
+  if (typeof phone !== 'string' || phone.replace(/\D/g, '').length < 7) return [];
+  return models.Leads.find({ phone: phoneTailRegex(phone) }, { _id: 0, id: 1, name: 1, phone: 1 }).sort({ id: 1 }).limit(10).lean();
+}
+
 async function countContactRows(lead) {
   const ids = await conversationIdsOf(lead);
   const [messages, notes, salesNotes] = await Promise.all([
@@ -102,5 +108,5 @@ async function* workspaceMessageRows() {
 
 module.exports = {
   MESSAGE_COLUMNS, WORKSPACE_MESSAGE_COLUMNS, CONTACT_COLUMNS,
-  findContact, countContactRows, contactRows, countWorkspace, workspaceContactRows, workspaceMessageRows,
+  findContact, findByPhone, countContactRows, contactRows, countWorkspace, workspaceContactRows, workspaceMessageRows,
 };

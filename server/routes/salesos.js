@@ -5,7 +5,17 @@ const express = require('express');
 const { internalAuth, internalPlatformAuth, staffAuth, hasInternalKey } = require('../middleware/authMiddleware');
 const audit = require('../services/audit');
 // Customer calls are limited to the sections they were given (n8n and staff pass).
-const { requireSection, ownDataOnly } = require('../services/permissions');
+const { requireSection, requirePlanSection, requirePlan, LEAD_WORK, ownDataOnly } = require('../services/permissions');
+
+// Reports of leads and payments: on every dashboard, but a plan has to open
+// Leads or Reports for them.
+const LEAD_REPORTS = { plan: ['leads', 'reports'] };
+// Incoming leads, payments, opt-outs and reminders of booked meetings: n8n may
+// always do these, also for a workspace without a plan. A signed-in person needs
+// a lead section in the plan.
+const incomingData = requirePlanSection(LEAD_WORK, { serviceOpen: true });
+const aiInPlan = requirePlan('ai_brain');
+const planAccess = require('../services/planAccess');
 // Dashboard and report numbers: Staff count only the leads assigned to them.
 const ownLeads = (req) => (ownDataOnly(req.identity) ? { assigned_to: req.user.id } : {});
 const activity = require('../services/activity');
@@ -180,7 +190,7 @@ async function ensureSalesTask(req, leadId, taskType) {
 
 // Resolve a raw Meta WhatsApp payload synchronously so n8n can continue the
 // same execution with the spoken text instead of ending on an audio placeholder.
-router.post('/whatsapp/transcribe', internalAuth, async (req, res) => {
+router.post('/whatsapp/transcribe', internalAuth, requirePlanSection('ai_brain'), async (req, res) => {
   const payload = req.body?.payload || req.body;
   const value = payload?.entry?.[0]?.changes?.[0]?.value;
   const audio = value?.messages?.[0]?.audio;
@@ -668,7 +678,7 @@ async function sendWhatsAppText(lead_id, content) {
 }
 
 // 1. Deduplicate Lead
-router.post('/leads/deduplicate', internalAuth, async (req, res) => {
+router.post('/leads/deduplicate', internalAuth, incomingData, async (req, res) => {
   const { phone, email } = req.body;
   try {
     const conditions = [];
@@ -690,7 +700,7 @@ router.post('/leads/deduplicate', internalAuth, async (req, res) => {
 });
 
 // 2. Hybrid Brand Detection
-router.post('/brand/detect', internalAuth, async (req, res) => {
+router.post('/brand/detect', internalAuth, incomingData, async (req, res) => {
   const { phone_number_id, phone, message } = req.body;
   try {
     // AllianceOS owns this WhatsApp number. It must never enter LeadOS AI,
@@ -778,7 +788,7 @@ router.post('/brand/detect', internalAuth, async (req, res) => {
 });
 
 // 3. Create or Update Lead
-router.post('/leads/createOrUpdate', internalAuth, async (req, res) => {
+router.post('/leads/createOrUpdate', internalAuth, incomingData, async (req, res) => {
   const { name, phone, email, source } = req.body;
   try {
     if (!phone) {
@@ -831,7 +841,7 @@ router.post('/leads/createOrUpdate', internalAuth, async (req, res) => {
 // ==========================================
 
 // 1. Intent Detection
-router.post('/ai/intent', internalAuth, async (req, res) => {
+router.post('/ai/intent', internalAuth, requirePlanSection('ai_brain'), async (req, res) => {
   const { message, brand, lead_id } = req.body;
   try {
     let effectiveBrand = brand || 'ABM Groups';
@@ -901,7 +911,7 @@ router.post('/ai/intent', internalAuth, async (req, res) => {
 });
 
 // 2. Objection Detection
-router.post('/ai/objections', internalAuth, async (req, res) => {
+router.post('/ai/objections', internalAuth, requirePlanSection('ai_brain'), async (req, res) => {
   const { message, brand, lead_id } = req.body;
   try {
     const prompt = `Analyze this message. Does the user have any objections? Choose one: [TOO_EXPENSIVE, NO_TIME, NOT_SURE, USING_COMPETITOR, NONE]. Message: "${message}". Reply ONLY with the objection type.`;
@@ -990,7 +1000,7 @@ const getRelevantKnowledge = (documents, query = '') => {
 };
 
 // 3. Knowledge Retrieval
-router.post('/kb/search', internalAuth, async (req, res) => {
+router.post('/kb/search', internalAuth, requirePlanSection('ai_brain'), async (req, res) => {
   const { brand, query, lead_id, chat_history } = req.body;
   try {
     // The database is authoritative. Workflow payloads are sometimes empty or
@@ -1078,7 +1088,7 @@ When the user asks for a syllabus, resolve which course(s) they mean from the cu
 });
 
 // 4. Generate AI Response
-router.post('/ai/response', internalAuth, async (req, res) => {
+router.post('/ai/response', internalAuth, requirePlanSection('ai_brain'), async (req, res) => {
   const { brand, intent, message, kb_snippets, system_instructions, lead_id, chat_history, name } = req.body;
   try {
     let leadName = name || '';
@@ -1240,6 +1250,9 @@ router.post('/ai/response', internalAuth, async (req, res) => {
     const responseLanguageTarget = getResponseLanguageTarget(effectiveMessage);
     // This workspace's own Google Calendar and booking rules (Calendar page).
     const booking = await googleCalendar.getBookingContext();
+    // Without Plugins in the plan the AI does not offer or book times.
+    const canBook = (await planAccess.allows('plugins', { req, kind: 'ai', what: 'AI booking' })).ok;
+    if (!canBook) booking.enabled = false;
     const bookingTimeZone = booking.settings.time_zone;
     const prompt = `AI BRAIN SYSTEM INSTRUCTIONS (editable in LeadOS):\n${system_instructions || DEFAULT_BOT_BEHAVIOR}\n\n
       NON-NEGOTIABLE ORCHESTRATION RULES:
@@ -1247,7 +1260,7 @@ router.post('/ai/response', internalAuth, async (req, res) => {
       - Current date/time: ${new Date().toLocaleString('en-US', { timeZone: bookingTimeZone })} (Local time in ${bookingTimeZone}). Scheduling timezone: ${bookingTimeZone}.
       - ${booking.enabled
         ? `${booking.settings.meet_enabled === false ? 'Appointment' : 'Google Meet'} bookings are available ${booking.working_hours}, ${booking.settings.meeting_minutes} minutes each. Only suggest or accept times inside these hours.`
-        : 'Online meeting booking is not available right now. If the lead wants a meeting, take their preferred date and time and say the team will confirm it; never say a meeting is booked.'}
+        : !canBook ? 'Online meeting booking is not available. Never offer a meeting or ask for a date or time. If the lead wants a meeting, say the team will get back to them; never say a meeting is booked.' : 'Online meeting booking is not available right now. If the lead wants a meeting, take their preferred date and time and say the team will confirm it; never say a meeting is booked.'}
       - Reply in the same language the lead's current message is written in, regardless of what language earlier turns used. Judge this by the actual words used, not the script: Tamil/Hindi words typed in English letters (Tanglish/Hinglish, e.g. "eppo course start pannuvinga", "kitna fees hai") are that language, not English — reply in that same romanized Tanglish/Hinglish, not in English and not by switching to Tamil/Devanagari script. If the message is written in native Tamil/Hindi script, reply in that same native script. If the message mixes languages, mirror that mix rather than picking one.
       - Current contact name: "${leadName || 'unknown'}". Current locked brand: "${effectiveBrand}".
       - Address the contact naturally by first name ("${firstName || 'there'}") when useful, but do not repeat their name in every sentence.
@@ -1510,7 +1523,7 @@ router.post('/ai/response', internalAuth, async (req, res) => {
 });
 
 // 5. Qualify And Score - DETERMINISTIC FORMULA (no LLM involvement)
-router.post('/leads/score', internalAuth, async (req, res) => {
+router.post('/leads/score', internalAuth, incomingData, async (req, res) => {
   const { lead_id, message, intent, objections } = req.body;
   try {
     let scoreBoost = 0;
@@ -1545,7 +1558,7 @@ router.post('/leads/score', internalAuth, async (req, res) => {
 });
 
 // 6. Assign Owner
-router.post('/leads/assign-owner', internalAuth, async (req, res) => {
+router.post('/leads/assign-owner', internalAuth, incomingData, async (req, res) => {
   const { lead_id, brand, lead_score, intent } = req.body;
   try {
     let owner = 'System (AI)';
@@ -1568,7 +1581,7 @@ router.post('/leads/assign-owner', internalAuth, async (req, res) => {
 });
 
 // 7. Update CRM
-router.post('/leads/update', internalAuth, async (req, res) => {
+router.post('/leads/update', internalAuth, incomingData, async (req, res) => {
   const { lead_id, stage, owner, lead_score, intent } = req.body;
   try {
     let status = 'new';
@@ -1590,7 +1603,7 @@ router.post('/leads/update', internalAuth, async (req, res) => {
 });
 
 // 8. Send Communication
-router.post('/communication/send', internalAuth, async (req, res) => {
+router.post('/communication/send', internalAuth, requirePlanSection('ai_brain'), async (req, res) => {
   const { lead_id, channel, type, content } = req.body;
   try {
     const safeContent = content || "Thank you for reaching out to ABM Groups! We have received your message and will get back to you shortly.";
@@ -1865,14 +1878,14 @@ router.get('/reports/founder-dashboard', internalPlatformAuth, async (req, res) 
   }
 });
 
-router.get('/reports/revenue-today', internalAuth, requireSection('dashboard', 'reports'), async (req, res) => {
+router.get('/reports/revenue-today', internalAuth, requireSection('dashboard', 'reports', LEAD_REPORTS), async (req, res) => {
   try {
     const converted = await Leads.countDocuments({ ...ownLeads(req), status: 'converted', updated_at: { $gte: startOfUtcDay() } });
     res.json({ revenue: converted * 500 });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/revenue-month', internalAuth, requireSection('dashboard', 'reports'), async (req, res) => {
+router.get('/reports/revenue-month', internalAuth, requireSection('dashboard', 'reports', LEAD_REPORTS), async (req, res) => {
   try {
     const monthStart = startOfUtcMonth();
     const nextMonth = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 1));
@@ -1881,7 +1894,7 @@ router.get('/reports/revenue-month', internalAuth, requireSection('dashboard', '
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/brand-revenue', internalAuth, requireSection('dashboard', 'reports'), async (req, res) => {
+router.get('/reports/brand-revenue', internalAuth, requireSection('dashboard', 'reports', LEAD_REPORTS), async (req, res) => {
   try {
     const convertedByClient = await Leads.aggregate([
       { $match: { ...ownLeads(req), status: 'converted', client_id: { $ne: null } } },
@@ -1898,7 +1911,7 @@ router.get('/reports/brand-revenue', internalAuth, requireSection('dashboard', '
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/lead-sources', internalAuth, requireSection('dashboard', 'reports'), async (req, res) => {
+router.get('/reports/lead-sources', internalAuth, requireSection('dashboard', 'reports', LEAD_REPORTS), async (req, res) => {
   try {
     const sources = await Leads.aggregate([
       { $match: ownLeads(req) },
@@ -1909,7 +1922,7 @@ router.get('/reports/lead-sources', internalAuth, requireSection('dashboard', 'r
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/conversion-rate', internalAuth, requireSection('dashboard', 'reports'), async (req, res) => {
+router.get('/reports/conversion-rate', internalAuth, requireSection('dashboard', 'reports', LEAD_REPORTS), async (req, res) => {
   try {
     const data = await Leads.aggregate([
       { $match: ownLeads(req) },
@@ -1920,21 +1933,21 @@ router.get('/reports/conversion-rate', internalAuth, requireSection('dashboard',
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/followups-pending', internalAuth, requireSection('dashboard', 'reports'), async (req, res) => {
+router.get('/reports/followups-pending', internalAuth, requireSection('dashboard', 'reports', LEAD_REPORTS), async (req, res) => {
   try {
     const pending = await Leads.countDocuments({ ...ownLeads(req), next_followup_due: { $gt: new Date() }, status: { $nin: ['converted', null] } });
     res.json({ pending });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/sla-breaches', internalAuth, requireSection('dashboard', 'reports'), async (req, res) => {
+router.get('/reports/sla-breaches', internalAuth, requireSection('dashboard', 'reports', LEAD_REPORTS), async (req, res) => {
   try {
     const breaches = await Leads.countDocuments({ ...ownLeads(req), next_followup_due: { $lt: new Date() }, status: { $nin: ['converted', null] } });
     res.json({ breaches });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/ai-performance', internalAuth, requireSection('dashboard', 'reports'), async (req, res) => {
+router.get('/reports/ai-performance', internalAuth, requireSection('dashboard', 'reports', LEAD_REPORTS), async (req, res) => {
   try {
     const [avg] = await AiDecisions.aggregate([{ $group: { _id: null, avg_confidence: { $avg: '$confidence' } } }]);
     res.json({ avg_confidence: parseFloat(avg?.avg_confidence) || 0 });
@@ -2029,7 +2042,7 @@ router.post('/followups/rule', internalAuth, requireSection('followups'), async 
 });
 
 // Opt-out: Stop follow-ups when lead says "not interested"
-router.post('/leads/opt-out', internalAuth, async (req, res) => {
+router.post('/leads/opt-out', internalAuth, incomingData, async (req, res) => {
   const { lead_id, reason } = req.body;
   try {
     if (!lead_id) {
@@ -2046,7 +2059,7 @@ router.post('/leads/opt-out', internalAuth, async (req, res) => {
 });
 
 // 3. Check 24h Window
-router.post('/whatsapp/check-24h', internalAuth, async (req, res) => {
+router.post('/whatsapp/check-24h', internalAuth, incomingData, async (req, res) => {
   const { lead_id, base_channel, template_id, payload_template, ai_prompt_template } = req.body;
   try {
     const result = { rows: await leadMessages(lead_id, { direction: 'inbound' }, { limit: 1, projection: { _id: 0, sent_at: 1 } }) };
@@ -2070,7 +2083,7 @@ router.post('/whatsapp/check-24h', internalAuth, async (req, res) => {
 });
 
 // 4. Generate & Send Followup AI Text
-router.post('/ai/followup', internalAuth, requireSection('followups'), async (req, res) => {
+router.post('/ai/followup', internalAuth, requireSection('followups'), aiInPlan, async (req, res) => {
   const { lead_id } = req.body;
   try {
     const lead = await leadWithClient(lead_id, { brand_name: 'name', phone_number_id: 'phone_number_id', client_wa_token: 'wa_access_token' });
@@ -2159,7 +2172,7 @@ Write one natural follow-up that continues the unfinished topic. Reference the s
 
 // Demo-call reminder branch used by WF02. Each reminder is claimed with a
 // database uniqueness key, so a repeated n8n execution cannot double-send it.
-router.get('/demo-reminders/due', internalAuth, async (req, res) => {
+router.get('/demo-reminders/due', internalAuth, incomingData, async (req, res) => {
   try {
     await demoReminderReady;
     await salesTrackingReady;
@@ -2196,7 +2209,7 @@ router.get('/demo-reminders/due', internalAuth, async (req, res) => {
   }
 });
 
-router.post('/demo-reminders/send', internalAuth, async (req, res) => {
+router.post('/demo-reminders/send', internalAuth, incomingData, async (req, res) => {
   const { lead_id, booking_time, reminder_minutes } = req.body;
   try {
     await demoReminderReady;
@@ -2360,7 +2373,7 @@ Naturally reference relevant details already discussed when useful. Do not inven
 // WF03 - Reminder Engine
 // ==========================================
 
-router.get('/reports/today-calls', internalAuth, async (req, res) => {
+router.get('/reports/today-calls', internalAuth, requirePlanSection('dashboard', 'reports', 'leads', LEAD_REPORTS), async (req, res) => {
   try {
     const today = startOfUtcDay();
     const calls = await Leads.find({ call_booked_at: { $gte: today, $lt: new Date(today.getTime() + DAY_MS) } }, { id: 1, name: 1, call_booked_at: 1 }).lean();
@@ -2368,7 +2381,7 @@ router.get('/reports/today-calls', internalAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/today-followups', internalAuth, async (req, res) => {
+router.get('/reports/today-followups', internalAuth, requirePlanSection('followups'), async (req, res) => {
   try {
     const today = startOfUtcDay();
     const followups = await Leads.find({ next_followup_due: { $gte: today, $lt: new Date(today.getTime() + DAY_MS) } }, { id: 1, name: 1, stage: 1 }).lean();
@@ -2376,14 +2389,14 @@ router.get('/reports/today-followups', internalAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/hot-leads', internalAuth, async (req, res) => {
+router.get('/reports/hot-leads', internalAuth, requirePlanSection('dashboard', 'reports', 'leads', LEAD_REPORTS), async (req, res) => {
   try {
     const hotLeads = await Leads.find({ status: 'hot' }, { _id: 0, id: 1, name: 1, score: 1 }).sort({ score: -1 }).limit(10).lean();
     res.json({ hot_leads: hotLeads });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/ai/report-generator', internalAuth, async (req, res) => {
+router.post('/ai/report-generator', internalAuth, requirePlanSection('dashboard', 'reports', 'leads', LEAD_REPORTS), async (req, res) => {
   const data = req.body.data || req.body.metrics || req.body;
   try {
     if (!ai) return res.json({ summary: "Daily Summary generated." });
@@ -2420,7 +2433,7 @@ Use clear headings and bullet points. Use Indian number formatting for all curre
 // WF04 - Customer Journey
 // ==========================================
 
-router.post('/leads/find-by-invoice', internalAuth, async (req, res) => {
+router.post('/leads/find-by-invoice', internalAuth, incomingData, async (req, res) => {
   const { invoice_id, lead_id, link_id } = req.body;
   try {
     let lead = null;
@@ -2501,7 +2514,7 @@ router.post('/leads/find-by-invoice', internalAuth, async (req, res) => {
 // yet, so this is a fixed sequence rather than per-brand configurable - the
 // delayed nurture steps (feedback/review/referral, sent days/weeks later)
 // need a scheduled trigger like WF02's follow-up engine and aren't included here.
-router.post('/journey/steps', internalAuth, async (req, res) => {
+router.post('/journey/steps', internalAuth, incomingData, async (req, res) => {
   try {
     const steps = [
       { action: 'send_invoice' },
@@ -2515,7 +2528,7 @@ router.post('/journey/steps', internalAuth, async (req, res) => {
 });
 
 // Journey Actions
-router.post('/invoices/send', internalAuth, async (req, res) => {
+router.post('/invoices/send', internalAuth, incomingData, async (req, res) => {
   const { lead_id } = req.body;
   try {
     const payment = await Payments.findOne({ lead_id, status: 'captured' }, { _id: 0, amount: 1, currency: 1 }).sort({ created_at: -1 }).lean();
@@ -2530,7 +2543,7 @@ router.post('/invoices/send', internalAuth, async (req, res) => {
 // user to a WhatsApp group - that's not something the Business API supports.
 // This sends a real message; an actual group invite link would need to be
 // configured per-client (no such field exists in `clients` yet) and pasted in.
-router.post('/whatsapp/add-to-group', internalAuth, async (req, res) => {
+router.post('/whatsapp/add-to-group', internalAuth, incomingData, async (req, res) => {
   const { lead_id } = req.body;
   try {
     const content = `Welcome aboard! We'll be sharing your community group invite link shortly - keep an eye on this chat.`;
@@ -2540,7 +2553,7 @@ router.post('/whatsapp/add-to-group', internalAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/access/grant', internalAuth, async (req, res) => {
+router.post('/access/grant', internalAuth, incomingData, async (req, res) => {
   const { lead_id } = req.body;
   try {
     await Leads.updateOne({ id: lead_id }, { $set: { payment_status: 'access_granted', updated_at: new Date() } });
@@ -2552,7 +2565,7 @@ router.post('/access/grant', internalAuth, async (req, res) => {
 
 // NOTE: no dedicated tasks table exists - logged into workflow_logs so it's
 // visible on the Workflow Logs page, same pattern as WF02's internal-note.
-router.post('/tasks/create', internalAuth, async (req, res) => {
+router.post('/tasks/create', internalAuth, incomingData, async (req, res) => {
   const { lead_id, type } = req.body;
   try {
     await WorkflowLogs.create({ workflow: 'WF04', lead_id: lead_id == null ? lead_id : String(lead_id), status: 'pending', message: `Task created: ${type || 'general'}` });
@@ -2560,7 +2573,7 @@ router.post('/tasks/create', internalAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/leads/log-event', internalAuth, async (req, res) => {
+router.post('/leads/log-event', internalAuth, incomingData, async (req, res) => {
   const { lead_id, event } = req.body;
   try {
     await WorkflowLogs.create({ workflow: 'WF04', lead_id: lead_id == null ? lead_id : String(lead_id), status: 'success', message: `Event: ${event || 'unknown'}` });
@@ -2572,7 +2585,7 @@ router.post('/leads/log-event', internalAuth, async (req, res) => {
 // WF05 - Marketing Automation
 // ==========================================
 
-router.get('/campaigns/active', internalAuth, async (req, res) => {
+router.get('/campaigns/active', internalAuth, requirePlanSection('campaigns'), async (req, res) => {
   try {
     // Due = scheduled to run and either unscheduled (run ASAP) or its time has passed.
     // 'running'/'completed'/'failed' are excluded so a campaign is only ever executed once.
@@ -2584,7 +2597,7 @@ router.get('/campaigns/active', internalAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/campaigns/select-leads', internalAuth, async (req, res) => {
+router.post('/campaigns/select-leads', internalAuth, requirePlanSection('campaigns'), async (req, res) => {
   const { campaign_id, status_filter } = req.body;
   try {
     const projection = { _id: 0, id: 1, phone: 1, name: 1 };
@@ -2597,7 +2610,7 @@ router.post('/campaigns/select-leads', internalAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/campaigns/check-frequency', internalAuth, async (req, res) => {
+router.post('/campaigns/check-frequency', internalAuth, requirePlanSection('campaigns'), async (req, res) => {
   const { lead_id } = req.body;
   try {
     const firstConversation = await Conversations.findOne({ lead_id }, { id: 1 }).lean();
@@ -2617,7 +2630,7 @@ router.post('/campaigns/check-frequency', internalAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/campaigns/log', internalAuth, (req, res) => res.json({ success: true }));
+router.post('/campaigns/log', internalAuth, requirePlanSection('campaigns'), (req, res) => res.json({ success: true }));
 
 // ==========================================
 // WF07 - Admin & Maintenance
@@ -2685,7 +2698,7 @@ router.post('/admin/refresh-embeddings', internalPlatformAuth, async (req, res) 
 // Missing Workflows Endpoints Implementation
 // ==========================================
 
-router.post('/communication/send-email', internalAuth, (req, res) => {
+router.post('/communication/send-email', internalAuth, incomingData, (req, res) => {
   // Mock endpoint for sending emails (could integrate SendGrid here)
   res.json({ ...req.body, success: true, delivered: true, channel: 'email' });
 });
@@ -2694,7 +2707,7 @@ router.post('/communication/send-email', internalAuth, (req, res) => {
 // A mock with the same path used to sit here; mounted first, it answered
 // "delivered: true" without sending and skipped the erase and consent checks.
 
-router.post('/leads/internal-note', internalAuth, async (req, res) => {
+router.post('/leads/internal-note', internalAuth, incomingData, async (req, res) => {
   const { lead_id, note } = req.body;
   try {
     await WorkflowLogs.create({ workflow: 'WF02', lead_id: lead_id == null ? lead_id : String(lead_id), status: 'success', message: `Internal Note: ${note}` });
@@ -2746,7 +2759,7 @@ router.get('/reports/overdue-followups', internalAuth, requireSection('followups
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/reports/pending-payments', internalAuth, async (req, res) => {
+router.get('/reports/pending-payments', internalAuth, requirePlanSection('dashboard', 'reports', 'leads', LEAD_REPORTS), async (req, res) => {
   try {
     // We don't have an invoice table, so we fallback to a mock for now
     res.json({ pending: [] });
@@ -2758,7 +2771,7 @@ router.get('/reports/pending-payments', internalAuth, async (req, res) => {
 // NOTE: leads.owner only ever holds the generic bucket 'human_sales' or 'ai_bot' -
 // there is no per-individual sales-rep assignment in the schema today, so this
 // produces one combined "human sales team" summary rather than per-person lists.
-router.get('/reports/reminder-bundle', internalAuth, async (req, res) => {
+router.get('/reports/reminder-bundle', internalAuth, requirePlanSection('dashboard', 'reports', 'leads', LEAD_REPORTS), async (req, res) => {
   try {
     const todayStart = startOfUtcDay();
     const todayRange = { $gte: todayStart, $lt: new Date(todayStart.getTime() + DAY_MS) };
@@ -2818,7 +2831,7 @@ router.get('/reports/reminder-bundle', internalAuth, async (req, res) => {
 // NERA_FOUNDER_NOTIFY_* settings (services/founderNotify.js); an explicit
 // `phone` overrides the owner's number. Unconfigured means delivered:false with
 // the reason, never a fallback to another number or token.
-router.post('/communication/notify-staff', internalAuth, async (req, res) => {
+router.post('/communication/notify-staff', internalAuth, incomingData, async (req, res) => {
   const { phone, content, label } = req.body;
   try {
     const delivery = await founderNotify.sendText({ content, to: phone || null, label: label || 'staff notification' });
@@ -3382,7 +3395,7 @@ router.delete('/sales-tasks/:id', internalAuth, requireSection('sales_tasks'), a
 // ==========================================
 // Connecting a workspace's Google Calendar, its booking settings and the
 // meetings list live in routes/leados/calendar.js.
-router.post('/calendar/availability', internalAuth, async (req, res) => {
+router.post('/calendar/availability', internalAuth, requirePlanSection('plugins'), async (req, res) => {
   try {
     const start = new Date(req.body.start);
     const durationMinutes = Math.min(Math.max(Number(req.body.duration_minutes) || 30, 15), 180);
@@ -3396,7 +3409,7 @@ router.post('/calendar/availability', internalAuth, async (req, res) => {
   }
 });
 
-router.post('/leads/book-call', internalAuth, async (req, res) => {
+router.post('/leads/book-call', internalAuth, requirePlanSection('plugins'), async (req, res) => {
   try {
     const { lead_id, booking_time, duration_minutes, notes } = req.body;
 

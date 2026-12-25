@@ -72,6 +72,12 @@ function PlanBlock({ item, canPay, busy, onRenew }) {
           <span className="text-muted-foreground"> {item.period_label}</span>
         </div>
       )}
+      {item.locks?.length > 0 && (
+        <div className="text-[13px]">
+          <div className="font-semibold">{item.stage === 'expired' ? 'Pages that are locked' : 'Pages that lock after that'}</div>
+          <p className="mt-1! text-muted-foreground">{item.locks.map((row) => row.label).join(', ')}</p>
+        </div>
+      )}
       {item.stops.length > 0 && (
         <div className="text-[13px]">
           <div className="font-semibold">{item.stage === 'expired' ? 'What has stopped' : 'What stops after that'}</div>

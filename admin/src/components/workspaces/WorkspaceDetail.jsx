@@ -12,6 +12,7 @@ import EditBrandDialog from './EditBrandDialog';
 import WhatsAppProfileDialog from './WhatsAppProfileDialog';
 import BusinessProfileCard from './BusinessProfileCard';
 import BillingCard from './BillingCard';
+import PlanAccessCard from './PlanAccessCard';
 import PaymentsCard from './PaymentsCard';
 import WorkspaceTypeCard from './WorkspaceTypeCard';
 import MessagingApiCard from './MessagingApiCard';
@@ -66,6 +67,7 @@ const DetailSkeleton = () => (
 // Everything about one workspace: who owns it, its login, WhatsApp number,
 // brand profile, usage and the audit trail of what staff did to it.
 const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, refreshKey = 0 }) => {
+  const [planChanges, setPlanChanges] = useState(0);
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -351,7 +353,8 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
       <TeamCard tenantId={tenant.id} users={users} invitations={invitations} seats={data.seats} onChanged={load} />
 
       {/* Plan and AI replies (staff with billing access) */}
-      <BillingCard tenantId={tenant.id} />
+      <BillingCard tenantId={tenant.id} onChanged={() => setPlanChanges((n) => n + 1)} />
+      <PlanAccessCard key={`access-${tenant.id}`} tenantId={tenant.id} refreshKey={`${refreshKey}-${planChanges}-${tenant.workspace_type}`} />
 
       {/* Online payments, for Full and API only workspaces alike */}
       <PaymentsCard key={tenant.id} tenantId={tenant.id} refreshKey={refreshKey} />

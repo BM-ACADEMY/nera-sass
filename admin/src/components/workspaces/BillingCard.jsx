@@ -26,7 +26,7 @@ const Stat = ({ label, children }) => (
 // Plan and AI allowance of one workspace, with the two manual actions staff
 // need while payments are off: put the workspace on a plan, or add days.
 // Both need a written note and are audited by the server.
-const BillingCard = ({ tenantId }) => {
+const BillingCard = ({ tenantId, onChanged }) => {
   const [data, setData] = useState(null);
   const [plans, setPlans] = useState([]);
   const [hidden, setHidden] = useState(false);
@@ -98,6 +98,7 @@ const BillingCard = ({ tenantId }) => {
       }
       setDialog(null);
       load();
+      onChanged?.();
     } catch (err) {
       setError(apiError(err, 'That did not work. Nothing was changed.'));
     } finally {

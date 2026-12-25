@@ -123,7 +123,7 @@ const en = {
     META_TEMPLATE_AND_WABA_MISSING: 'We could not find this template on WhatsApp. Please refresh your templates.',
     TEMPLATE_NOT_FOUND: 'We could not find this template. Please refresh your templates.',
     TEMPLATE_EXISTS: 'A template with this name already exists in this language. Please choose another name.',
-    CATEGORY_NOT_ALLOWED: 'This template category is not available in an API-only workspace. Use Authentication or Utility.',
+    CATEGORY_NOT_ALLOWED: 'This template category is not available in an API-only workspace. Use Authentication.',
     TEMPLATE_VALUE_MISSING: 'Please fill in every value in the template.',
     TEMPLATE_VALUE_TOO_LONG: 'One of the template values is too long. Please shorten it.',
     TEMPLATE_SYNC_FAILED: 'We could not refresh your templates from WhatsApp. Please try again in a few minutes.',

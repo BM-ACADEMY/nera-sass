@@ -9,6 +9,7 @@ const campaignStats = require('../../services/campaignStats');
 const campaignSchedule = require('../../services/campaignSchedule');
 const campaignUpload = require('../../services/campaignUpload');
 const campaignRetry = require('../../services/campaignRetry');
+const campaignPause = require('../../services/campaignPause');
 const sendQueue = require('../../services/whatsappSendQueue');
 const consent = require('../../services/consent');
 const { Users } = require('../../models');
@@ -87,11 +88,12 @@ const {
 app.get('/api/campaigns', auth, requireSection('campaigns'), async (req, res) => {
   try {
     const campaignRows = await Campaigns.find({}, NO_ID).sort({ created_at: -1 }).lean();
-    const [campaignClients, campaignTemplates, counts, tagList] = await Promise.all([
+    const [campaignClients, campaignTemplates, counts, tagList, pausedRows] = await Promise.all([
       Clients.find({ id: { $in: campaignRows.map((c) => c.client_id).filter((id) => id != null) } }, { id: 1, name: 1 }).lean(),
       Templates.find({ id: { $in: campaignRows.map((c) => c.template_id).filter((id) => id != null) } }, { id: 1, name: 1 }).lean(),
       campaignStats.countsFor(campaignRows.map((c) => c.id)),
       campaignAudience.listTags(),
+      CampaignMessageQueue.find({ campaign_id: { $in: campaignRows.filter((c) => c.status === 'paused').map((c) => c.id) }, status: 'paused' }, { _id: 0, campaign_id: 1 }).lean(),
     ]);
     const clientNames = new Map(campaignClients.map((c) => [c.id, c.name]));
     const templateNames = new Map(campaignTemplates.map((t) => [t.id, t.name]));
@@ -107,6 +109,7 @@ app.get('/api/campaigns', auth, requireSection('campaigns'), async (req, res) =>
         // Cumulative: "delivered" includes messages that were then read or answered.
         sent_count: c.sent, delivered_count: c.delivered, read_count: c.read, replied_count: c.replied,
         failed_count: c.failed, skipped_count: c.skipped,
+        ...(camp.status === 'paused' ? { paused_count: pausedRows.filter((row) => row.campaign_id === camp.id).length } : {}),
       };
     });
     res.json({ campaigns: rows, timezone: await campaignSchedule.tenantTimezone() });
@@ -446,7 +449,7 @@ app.get('/api/campaigns/test-send/:id', auth, requireSection('campaigns'), async
 app.get('/api/campaigns/:id/progress', auth, requireSection('campaigns'), async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const campaign = await Campaigns.findOne({ id }, { _id: 0, id: 1, name: 1, status: 1, scheduled_at: 1, launched_at: 1, created_at: 1 }).lean();
+    const campaign = await Campaigns.findOne({ id }, { _id: 0, id: 1, name: 1, status: 1, scheduled_at: 1, launched_at: 1, created_at: 1, paused_at: 1, paused_reason: 1 }).lean();
     if (!campaign) return res.status(404).json({ error: 'This campaign was not found.' });
     const [queue, counts, nextRow] = await Promise.all([
       campaignQueueStats({ campaign_id: id }),
@@ -457,11 +460,11 @@ app.get('/api/campaigns/:id/progress', auth, requireSection('campaigns'), async 
     res.json({
       progress: {
         ...campaign,
-        total: queue.total, queued: queue.pending + queue.processing, sent: queue.sent, failed: queue.failed, skipped: queue.skipped + queue.cancelled,
+        total: queue.total, queued: queue.pending + queue.processing + queue.paused, sent: queue.sent, failed: queue.failed, skipped: queue.skipped + queue.cancelled,
         delivered: c.delivered, read: c.read, replied: c.replied,
         waiting_until: nextRow?.next_attempt_at || null,
         server_time: new Date(),
-        done: ['completed', 'failed', 'cancelled'].includes(campaign.status),
+        done: ['completed', 'failed', 'cancelled', 'paused'].includes(campaign.status),
       },
     });
   } catch (err) {
@@ -474,13 +477,14 @@ app.post('/api/campaigns/:id/cancel', auth, requireSection('campaigns'), manage,
   try {
     const id = Number(req.params.id);
     const result = await Campaigns.updateOne({ id, status: 'scheduled' }, { $set: { status: 'cancelled', cancelled_at: new Date(), cancelled_by: req.user.id } });
-    if (!result.modifiedCount) {
+    const wasPaused = !result.modifiedCount && await campaignPause.cancel(id, { userId: req.user.id });
+    if (!result.modifiedCount && !wasPaused) {
       const campaign = await Campaigns.findOne({ id }, { _id: 0, status: 1 }).lean();
       if (!campaign) return res.status(404).json({ error: 'This campaign was not found.' });
       return res.status(409).json({ error: campaign.status === 'cancelled' ? 'This campaign is already cancelled.' : 'This campaign has already started, so it cannot be cancelled.', code: 'NOT_SCHEDULED' });
     }
     const cancelled = await Campaigns.findOne({ id }, NO_ID).lean();
-    await activity.log(req, activity.EVENTS.CAMPAIGN_CANCELLED, { targetType: 'campaign', targetId: id, summary: `Cancelled scheduled campaign "${cancelled?.name || `#${id}`}"` });
+    await activity.log(req, activity.EVENTS.CAMPAIGN_CANCELLED, { targetType: 'campaign', targetId: id, summary: `Cancelled ${wasPaused ? 'paused' : 'scheduled'} campaign "${cancelled?.name || `#${id}`}"` });
     res.json({ success: true, campaign: cancelled });
   } catch (err) {
     res.status(500).json({ error: 'Could not cancel the campaign. Please try again.' });
@@ -571,6 +575,9 @@ app.post('/api/campaigns/:id/retry', auth, requireSection('campaigns'), manage, 
     if (campaign.status === 'cancelled' || (campaign.status === 'scheduled' && campaign.scheduled_at && new Date(campaign.scheduled_at) > new Date())) {
       return res.status(409).json({ error: campaign.status === 'cancelled' ? 'This campaign was cancelled.' : 'This campaign is scheduled and has not started yet.', code: 'NOT_RETRYABLE' });
     }
+    if (campaign.status === 'paused') {
+      return res.status(409).json({ error: 'This campaign is paused. Use Resume to continue it.', code: 'NOT_RETRYABLE' });
+    }
     if (campaign.status === 'completed') {
       return res.status(409).json({ error: 'This campaign has finished. Create a new campaign to send it again.', code: 'NOT_RETRYABLE' });
     }
@@ -602,6 +609,29 @@ app.post('/api/campaigns/:id/retry', auth, requireSection('campaigns'), manage, 
   } catch (err) {
     console.error('Campaign retry error:', err);
     res.status(500).json({ error: 'Could not restart the campaign. Please try again in a few minutes.' });
+  }
+});
+
+// Starts a campaign again that was paused because of the plan (services/campaignPause.js).
+app.post('/api/campaigns/:id/resume', auth, requireSection('campaigns'), manage, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const campaign = await Campaigns.findOne({ id }, NO_ID).lean();
+    if (!campaign) return res.status(404).json({ error: 'This campaign was not found.' });
+    const result = await campaignPause.resume(campaign, {
+      confirmOld: req.body?.confirm_old === true, sendRestLater: req.body?.send_rest_later === true,
+      headerMediaId: req.body?.header_media_id, execute: executeCampaign,
+    });
+    if (!result.ok) return res.status(result.status).json(result.body);
+    await activity.log(req, activity.EVENTS.CAMPAIGN_RESUMED, {
+      targetType: 'campaign', targetId: id,
+      summary: `Resumed campaign "${campaign.name || `#${id}`}" for ${result.queued} contact${result.queued === 1 ? '' : 's'}`,
+      meta: { queued: result.queued, opted_out: result.opted_out, paused_at: campaign.paused_at },
+    });
+    res.json({ success: true, queued: result.queued, opted_out: result.opted_out });
+  } catch (err) {
+    console.error('Campaign resume error:', err.message);
+    res.status(500).json({ error: 'Could not resume the campaign. Please try again in a few minutes.' });
   }
 });
 

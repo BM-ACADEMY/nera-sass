@@ -284,6 +284,7 @@ function replyLanguage(message, languages = []) {
 // Meeting rules for the runtime context, from the Calendar page settings.
 function meetingSection(booking, now) {
   if (!booking) return 'Booking: not available. Set meeting to null.';
+  if (booking.locked) return 'Booking: not available. Never offer or suggest a meeting, call, demo or appointment, and never ask for a date or time. If the customer asks for one, or wants to move or cancel one, say the team will get back to them, and hand off. Set meeting to null.';
   const tz = booking.settings.time_zone;
   const shape = 'meeting = {"start": "YYYY-MM-DDTHH:mm" in ' + tz + ' or null, "email": string or null, "cancel": boolean}';
   if (!booking.enabled) {

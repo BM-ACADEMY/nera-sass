@@ -104,7 +104,7 @@ async function recordOptOut({ phone, leadId, source, text, by = null, at = new D
     $set: { whatsapp_opt_out: true, whatsapp_opt_out_at: at, opted_out: true, opted_out_at: at, opt_out_reason: reason, ai_followup_due: null, updated_at: at },
   });
   const cancelled = await CampaignMessageQueue.updateMany(
-    { phone: phoneTailRegex(key), kind: 'marketing', status: { $in: ['pending', 'processing'] } },
+    { phone: phoneTailRegex(key), kind: 'marketing', status: { $in: ['pending', 'processing', 'paused'] } },
     { $set: { status: 'cancelled', skip_reason: 'Contact opted out', processed_at: at } },
   );
   return { ...consent, cancelled_queued: cancelled.modifiedCount || 0 };

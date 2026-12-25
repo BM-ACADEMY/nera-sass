@@ -3,7 +3,7 @@
  * Moved out of server.js unchanged; shared helpers still live in server.js and
  * arrive through `ctx`.
  */
-const { postToN8n } = require('../../services/n8n');
+const { sendWelcome } = require('../../services/n8n');
 const consent = require('../../services/consent');
 module.exports = function registerWebhookMetaLeadsRoutes(app, ctx) {
 const {
@@ -157,7 +157,7 @@ app.post('/webhook/meta-leads', requireMetaSignature, async (req, res) => {
 
           // Trigger n8n webhook for Meta leads to send welcome template
           if (process.env.N8N_NEW_LEAD_WEBHOOK_URL && newLead && process.env.NODE_ENV !== 'test') {
-            postToN8n(process.env.N8N_NEW_LEAD_WEBHOOK_URL, {
+            sendWelcome({
               lead_id: newLead.id,
               name: newLead.name,
               phone: newLead.phone,

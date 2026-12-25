@@ -24,6 +24,8 @@ const audit = require('../services/audit');
 const messagingApiGate = require('../services/messagingApiGate');
 const workspaceType = require('../services/workspaceType');
 
+const planAccess = require('../services/planAccess');
+
 const router = express.Router();
 
 // This router is mounted on /api, so authentication is limited to its own
@@ -43,12 +45,19 @@ const actorOf = (req) => ({ id: req.user.id, kind: 'tenant', role: req.identity.
 router.get('/tenant', async (req, res) => {
   try {
     const tenantId = req.identity.tenantId;
-    const [tenant, seats, limits, subscription, supportNumber] = await Promise.all([
+    const [tenant, seats, limits, subscription, supportNumber, planAccessNow] = await Promise.all([
       runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, id: 1, name: 1, status: 1, language: 1, currency: 1, tax_treatment: 1, timezone: 1, owner_user_id: 1, created_at: 1, ai_enabled: 1, messaging_api: 1, workspace_type: 1, support_whatsapp: 1 }).lean(), 'team'),
       seatUsage(tenantId),
       billingLimits.limits(null),
       billingSubscriptions.current(),
       platformNumber(),
+      // Which sections the plan opens, and the plan that opens each locked one.
+      // Not readable: the panel shows its error screen with "Try again", never
+      // a lock.
+      planAccess.forPanel(req).catch((error) => {
+        console.error('[team] plan access:', error.message);
+        return { ...planAccess.UNAVAILABLE, enforced: true, unavailable: true, open: [], locked: [], next_change_at: null };
+      }),
     ]);
     // Only the switch leaves the server, never the approved sending numbers.
     const messagingApiEnabled = messagingApiGate.isEnabled(tenant);
@@ -63,6 +72,7 @@ router.get('/tenant', async (req, res) => {
       // workspace without a plan keeps its single login.
       usage: { users: seats.activeUsers, pending_invitations: seats.pendingInvitations, max_users: limits.seats },
       subscription: billingSubscriptions.publicSubscription(subscription),
+      plan_access: planAccessNow,
       permissions: {
         view_team: can(req.identity, 'team.view'),
         manage_team: can(req.identity, 'team.manage'),
@@ -71,6 +81,7 @@ router.get('/tenant', async (req, res) => {
         view_billing: can(req.identity, 'billing.view'),
         manage_billing: can(req.identity, 'billing.manage'),
         view_activity: can(req.identity, 'activity.view'),
+        export_workspace: can(req.identity, 'workspace.export'),
         manage_integrations: can(req.identity, 'integrations.manage'),
         manage_api_keys: can(req.identity, 'api_keys.manage'),
       },
@@ -106,7 +117,7 @@ router.patch('/tenant/settings', requirePermission('tenant.settings'), async (re
     }
     if (!Object.keys(changes).length) return res.status(400).json({ error: 'Nothing to update' });
     const tenantId = req.identity.tenantId;
-    const tenant = await runAsSystem(() => Tenants.findOneAndUpdate({ id: tenantId }, { $set: { ...changes, updated_at: new Date() } }, { new: true, projection: { _id: 0 } }).lean(), 'team');
+    const tenant = await runAsSystem(() => Tenants.findOneAndUpdate({ id: tenantId }, { $set: { ...changes, updated_at: new Date() } }, { new: true, projection: { _id: 0, extra_sections: 0 } }).lean(), 'team');
     await audit.record(audit.EVENTS.TENANT_UPDATED, { tenantId, req, targetType: 'tenant', targetId: tenantId, summary: `Changed workspace settings: ${Object.entries(changes).map(([field, value]) => `${field} to "${value}"`).join(', ')}`, meta: { changes } });
     return res.json({ tenant });
   } catch (error) {

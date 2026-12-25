@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { FIELDS, diff, featureWarnings, labelOf, orderWarnings, rupees, showValue, toForm, withGst } from './planFields';
+import { FIELDS, SECTIONS, diff, featureWarnings, labelOf, orderWarnings, sectionOrderWarnings, sectionWarnings, rupees, showValue, toForm, withGst } from './planFields';
 
 const Warnings = ({ items }) => (items.length > 0 && (
   <ul className="flex flex-col gap-1.5 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
@@ -31,6 +31,22 @@ const Field = ({ field, value, error, gstRate, onChange }) => {
         </div>
         <Switch id={id} label={field.label} checked={value} onChange={onChange} />
       </div>
+    );
+  }
+  if (field.type === 'sections') {
+    const chosen = value ?? SECTIONS.map(([key]) => key);
+    return (
+      <fieldset className="rounded-lg border border-border px-4 py-3 sm:col-span-2">
+        <legend className="px-1 text-sm font-semibold">{field.label}</legend>
+        <p className="mb-3 text-xs text-muted-foreground">{field.hint}</p>
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          {SECTIONS.map(([key, label]) => (
+            <label key={key} className="flex w-fit cursor-pointer items-center gap-2 text-[13px]">
+              <input type="checkbox" className="size-4 accent-primary" checked={chosen.includes(key)} onChange={(e) => onChange(e.target.checked ? [...chosen, key] : chosen.filter((k) => k !== key))} /> {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     );
   }
   const total = field.gst ? withGst(value, gstRate) : null;
@@ -69,7 +85,7 @@ const EditPlanDialog = ({ kind, plan, plans, gstRate, onClose, onSaved, onReload
   const { changes, errors } = diff(kind, plan, form);
   const changed = Object.keys(changes);
   const next = { ...plan, ...changes };
-  const warnings = [...(kind === 'full' ? featureWarnings(next) : []), ...('price_inr' in changes ? orderWarnings(plans, next) : [])];
+  const warnings = [...(kind === 'full' ? [...sectionWarnings(next), ...('sections' in changes ? sectionOrderWarnings(plans, next) : []), ...featureWarnings(next)] : []), ...('price_inr' in changes ? orderWarnings(plans, next) : [])];
 
   const close = () => {
     if (saving) return;
@@ -105,7 +121,7 @@ const EditPlanDialog = ({ kind, plan, plans, gstRate, onClose, onSaved, onReload
               <DialogTitle>{review ? 'Check the change' : `Edit ${plan.name}`}</DialogTitle>
               <DialogDescription>
                 {review
-                  ? `${plan.customers === 1 ? '1 workspace is' : `${plan.customers.toLocaleString('en-IN')} workspaces are`} on ${plan.name} now. They keep their price and what they bought until their period ends; a higher limit reaches them at once.`
+                  ? `${plan.customers === 1 ? '1 workspace is' : `${plan.customers.toLocaleString('en-IN')} workspaces are`} on ${plan.name} now. They keep their price and what they bought until their period ends; a higher limit or a new section reaches them at once.`
                   : 'Prices are before GST. A new price is used for new payments and renewals only.'}
               </DialogDescription>
             </DialogHeader>

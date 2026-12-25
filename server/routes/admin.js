@@ -38,6 +38,7 @@ const paidPeriods = require('../services/billing/paidPeriods');
 const launchOffers = require('../services/launchOffers');
 const workspaceWelcome = require('../services/workspaceWelcome');
 const assistant = require('../services/assistant');
+const planAccess = require('../services/planAccess');
 
 function fail(res, error) {
   if (error.status && error.status < 500) return res.status(error.status).json({ error: error.message, details: error.details, code: error.code });
@@ -1151,6 +1152,32 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
     }
   });
 
+  // "Plan access" card: every section, open or locked and why, and what changed last.
+  router.get('/tenants/:id/plan-access', permit('platform.billing.view'), async (req, res) => {
+    try {
+      const tenant = await loadTenant(tenantIdParam(req));
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+      return res.json({ access: await planAccess.explain(tenant), history: await planAccess.history(tenant.id), can_open: can(req.identity, 'platform.plan_access.manage') });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
+  // Opens one more section for this workspace until a date. It never closes one.
+  router.post('/tenants/:id/plan-access/extra', permit('platform.plan_access.manage'), async (req, res) => {
+    try {
+      const tenant = await loadTenant(tenantIdParam(req));
+      if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+      const { section, until, reason } = req.body || {};
+      const row = await planAccess.openExtra({ tenantId: tenant.id, section, until, reason, staffId: req.user.id });
+      await audit.record(audit.EVENTS.PLAN_SECTION_OPENED, { tenantId: tenant.id, req, targetType: 'tenant', targetId: tenant.id, summary: `Opened ${row.section} until ${row.until.toISOString().slice(0, 10)}`, meta: { section: row.section, until: row.until, note: row.reason } });
+      planAccess.announce(tenant.id, 'section_opened');
+      return res.status(201).json({ access: await planAccess.explain(await loadTenant(tenant.id)), history: await planAccess.history(tenant.id), can_open: true });
+    } catch (error) {
+      return fail(res, error);
+    }
+  });
+
   // One invoice of this workspace as a printable page (open it, Save as PDF).
   router.get('/tenants/:id/billing/invoices/:invoiceId', permit('platform.billing.view'), async (req, res) => {
     try {
@@ -1198,6 +1225,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       if (note.length < 3 || note.length > 300) return res.status(400).json({ error: 'A note of 3 to 300 characters is required' });
       const { subscription, renewal } = await runAsTenant(tenant.id, () => billing.subscriptions.activate({ plan, source: `staff:${req.user.id}` }));
       await audit.record(audit.EVENTS.SUBSCRIPTION_GRANTED, { tenantId: tenant.id, req, targetType: 'subscription', targetId: subscription.id, meta: { plan_code: plan.code, note, renewal } });
+      planAccess.announce(tenant.id, 'plan_granted');
       return res.json({ subscription: billing.subscriptions.publicSubscription(subscription) });
     } catch (error) {
       return fail(res, error);
@@ -1225,6 +1253,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       if (!claimed.modifiedCount) return res.status(409).json({ error: 'This workspace has already had its free trial', code: 'TRIAL_ALREADY_USED' });
       const subscription = await runAsTenant(tenant.id, () => billing.subscriptions.startTrial({ plan, now, source: `staff:${req.user.id}:trial` }));
       await audit.record(audit.EVENTS.SUBSCRIPTION_TRIAL_STARTED, { tenantId: tenant.id, req, targetType: 'subscription', targetId: subscription.id, meta: { plan_code: plan.code, note, days: billing.subscriptions.TRIAL_DAYS, ai_reply_cap: subscription.ai_reply_cap, period_end: subscription.current_period_end } });
+      planAccess.announce(tenant.id, 'trial_started');
       return res.json({ subscription: billing.subscriptions.publicSubscription(subscription, now), trial_used_at: now });
     } catch (error) {
       return fail(res, error);
@@ -1243,6 +1272,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       const subscription = await runAsTenant(tenant.id, () => billing.subscriptions.extendDays({ days }));
       if (!subscription) return res.status(409).json({ error: 'This workspace has no subscription to extend' });
       await audit.record(audit.EVENTS.SUBSCRIPTION_EXTENDED, { tenantId: tenant.id, req, targetType: 'subscription', targetId: subscription.id, meta: { days, note, new_period_end: subscription.current_period_end } });
+      planAccess.announce(tenant.id, 'plan_extended');
       return res.json({ subscription: billing.subscriptions.publicSubscription(subscription) });
     } catch (error) {
       return fail(res, error);

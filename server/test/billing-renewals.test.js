@@ -105,7 +105,7 @@ test('Renewals and payment history', async (t) => {
     assert.deepStrictEqual((await renewals(owner)).body.items.map((i) => i.kind), ['api_plan']);
   });
 
-  await t.test('R4. A trial says so; far away, cancelled and switched-off plans stay quiet', async () => {
+  await t.test('R4. A trial says so; a cancelled plan says until when it works; far away, long over and switched-off plans stay quiet', async () => {
     const { owner } = await seed({ sub: { code: 'complete', trial: true, current_period_end: inDays(2) } });
     const [item] = (await renewals(owner)).body.items;
     assert.strictEqual(item.trial, true);
@@ -113,7 +113,14 @@ test('Renewals and payment history', async (t) => {
     const set = (sub) => runAsTenant(1, () => Subscriptions.updateOne({}, { $set: sub }));
     await set({ trial: false, current_period_end: inDays(20) });
     assert.deepStrictEqual((await renewals(owner)).body.items, []);
-    await set({ status: 'cancelled', current_period_end: inDays(2) });
+    await set({ status: 'cancelled', cancelled_at: new Date(), current_period_end: inDays(2) });
+    const [cancelled] = (await renewals(owner)).body.items;
+    assert.strictEqual(cancelled.cancelled, true);
+    assert.strictEqual(cancelled.stage, 'days3');
+    assert.deepStrictEqual(cancelled.locks, [], 'plans lock nothing while PLAN_ACCESS_MODE is off');
+    await set({ status: 'expired', current_period_end: inDays(-3) });
+    assert.strictEqual((await renewals(owner)).body.items[0].cancelled, true);
+    await set({ current_period_end: inDays(-9) });
     assert.deepStrictEqual((await renewals(owner)).body.items, []);
     await sys(() => Tenants.updateOne({ id: 1 }, { $set: { messaging_api: { enabled: false, api_plan: 'starter', api_plan_until: inDays(1) } } }));
     assert.deepStrictEqual((await renewals(owner)).body.items, []);

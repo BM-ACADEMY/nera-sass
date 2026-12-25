@@ -9,6 +9,14 @@ const sold = (v) => (Number(v) === 0 ? 'Not sold' : rupees(v));
 const count = (key, label, min = 1) => ({ key, label, type: 'count', min, show: num });
 const ACTIVE = { key: 'is_active', label: 'On sale', type: 'switch', show: (v) => (v ? 'Yes' : 'No') };
 
+// The sections a plan can open, with the server's keys and labels
+// (server/services/permissions.js). The dashboard is always open.
+export const SECTIONS = [
+  ['leads', 'Leads'], ['sales_tasks', 'Sales Task'], ['inbox', 'WhatsApp Chat'], ['templates', 'Templates'], ['campaigns', 'Campaigns'],
+  ['ai_brain', 'AI Brain'], ['followups', 'Follow-ups'], ['plugins', 'Plugins & Calendar'], ['reports', 'Reports'],
+];
+const sectionNames = (keys) => SECTIONS.filter(([key]) => keys.includes(key)).map(([, label]) => label).join(', ') || 'None';
+
 export const FIELDS = {
   full: [
     { key: 'name', label: 'Name', type: 'text', max: 60 },
@@ -19,6 +27,7 @@ export const FIELDS = {
     count('numbers_included', 'WhatsApp numbers'),
     price('extra_seat_price_inr', 'Extra seat', { zero: true, gst: false, show: sold, hint: '0 means not sold.' }),
     price('extra_number_price_inr', 'Extra number', { zero: true, gst: false, show: sold, hint: '0 means not sold.' }),
+    { key: 'sections', label: 'Sections', type: 'sections', wide: true, show: (v) => (Array.isArray(v) ? sectionNames(v) : 'Everything'), hint: 'What customers on this plan can open. The dashboard is always open.' },
     { key: 'description', label: 'Description', type: 'text', max: 500, wide: true, optional: true },
     { key: 'features', label: 'Features', type: 'lines', wide: true, show: (v) => (v || []).join(', ') || 'None', hint: 'One on each line.' },
     ACTIVE,
@@ -33,7 +42,7 @@ export const FIELDS = {
 
 export const showValue = (kind, key, value) => {
   const field = FIELDS[kind].find((f) => f.key === key);
-  if (value === null || value === undefined || value === '') return 'Empty';
+  if (field?.type !== 'sections' && (value === null || value === undefined || value === '')) return 'Empty';
   return field?.show ? field.show(value) : String(value);
 };
 export const labelOf = (kind, key) => FIELDS[kind].find((f) => f.key === key)?.label || key;
@@ -42,6 +51,7 @@ export const labelOf = (kind, key) => FIELDS[kind].find((f) => f.key === key)?.l
 export const toForm = (kind, plan) => Object.fromEntries(FIELDS[kind].map(({ key, type, paise }) => {
   const value = plan[key];
   if (type === 'switch') return [key, value !== false];
+  if (type === 'sections') return [key, Array.isArray(value) ? value : null]; // null: never chosen, opens everything
   if (type === 'lines') return [key, (value || []).join('\n')];
   if (paise) return [key, String(Number(value) / 100)];
   return [key, String(value ?? '')];
@@ -49,6 +59,7 @@ export const toForm = (kind, plan) => Object.fromEntries(FIELDS[kind].map(({ key
 
 function read(field, raw) {
   if (field.type === 'switch') return { value: raw };
+  if (field.type === 'sections') return { value: raw && SECTIONS.map(([key]) => key).filter((key) => raw.includes(key)) };
   if (field.type === 'lines') {
     const value = raw.split('\n').map((line) => line.trim()).filter(Boolean);
     if (value.length > 30 || value.some((line) => line.length > 200)) return { error: 'At most 30 lines of 200 characters.' };
@@ -76,7 +87,10 @@ export function diff(kind, plan, form) {
   for (const field of FIELDS[kind]) {
     const { value, error } = read(field, form[field.key]);
     if (error) errors[field.key] = error;
-    else if (JSON.stringify(value) !== JSON.stringify(plan[field.key] ?? (field.type === 'lines' ? [] : ''))) changes[field.key] = value;
+    else {
+      const saved = field.type === 'sections' ? read(field, plan[field.key] ?? null).value : plan[field.key] ?? (field.type === 'lines' ? [] : '');
+      if (JSON.stringify(value) !== JSON.stringify(saved)) changes[field.key] = value;
+    }
   }
   return { changes, errors };
 }
@@ -108,6 +122,24 @@ export function featureWarnings(plan) {
     }
   }
   return warnings;
+}
+
+/** Says when a plan opens everything because nobody chose its sections, and when AI replies and AI Brain do not go together. */
+export function sectionWarnings(plan) {
+  if (!Array.isArray(plan.sections)) return ['No sections are chosen, so this plan opens everything.'];
+  const replies = Number(plan.ai_replies_month) !== 0;
+  if (replies && !plan.sections.includes('ai_brain')) return ['It has AI replies, but AI Brain is not included, so they cannot be used.'];
+  if (!replies && plan.sections.includes('ai_brain')) return ['AI Brain is included, but the plan has 0 AI replies, so the AI never answers.'];
+  return [];
+}
+
+/** Says when a bigger plan lacks a section of a smaller one. Plans come smallest first. */
+export function sectionOrderWarnings(plans, changed = null) {
+  const rows = plans.map((p) => (p.code === changed?.code ? { ...p, ...changed } : p));
+  return rows.slice(1).flatMap((bigger, i) => {
+    const missing = Array.isArray(bigger.sections) ? SECTIONS.map(([key]) => key).filter((key) => !bigger.sections.includes(key) && (!Array.isArray(rows[i].sections) || rows[i].sections.includes(key))) : [];
+    return missing.length ? [`${bigger.name} does not open what the smaller ${rows[i].name} plan opens: ${sectionNames(missing)}.`] : [];
+  });
 }
 
 /** Says when a smaller plan would cost more than a bigger one. Plans come smallest first. */

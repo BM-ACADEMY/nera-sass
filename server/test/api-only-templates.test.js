@@ -1,6 +1,6 @@
 /**
- * API-only workspaces may create, edit and submit AUTHENTICATION and UTILITY
- * templates only (workspaceType.API_ONLY_TEMPLATE_CATEGORIES), on both template
+ * API-only workspaces may create, edit and submit AUTHENTICATION templates
+ * only (workspaceType.API_ONLY_TEMPLATE_CATEGORIES), on both template
  * routes. Full workspaces are unchanged. Meta is stubbed.
  */
 const test = require('node:test');
@@ -13,13 +13,15 @@ const { startTestDb, stopTestDb, clearCollections, makeToken } = require('./setu
 let app;
 const calls = [];
 const realPost = axios.post;
+const realDelete = axios.delete;
 test.before(async () => {
   Object.assign(process.env, { NERA_NO_AUTOSTART: 'true', JOBS_ENABLED: 'false', AUTH_RATE_LIMIT: 'off', EMAIL_DELIVERY: 'memory', MFA_ENFORCED: 'false' });
   await startTestDb();
   ({ app } = require('../server'));
+  axios.delete = async () => ({ data: { success: true } });
   axios.post = async (url, body) => { calls.push({ url, body }); return { data: { id: `M${calls.length}`, success: true, status: 'PENDING' } }; };
 });
-test.after(async () => { axios.post = realPost; await stopTestDb(); });
+test.after(async () => { axios.post = realPost; axios.delete = realDelete; await stopTestDb(); });
 test.beforeEach(async () => { await clearCollections(); calls.length = 0; });
 
 test('Template categories of an API-only workspace', async (t) => {
@@ -48,10 +50,16 @@ test('Template categories of an API-only workspace', async (t) => {
     assert.strictEqual(res.body.code, 'CATEGORY_NOT_ALLOWED', label);
   };
 
-  await t.test('A1. Create, edit and submit are refused for Marketing, on both routes, and Meta is never called', async () => {
+  await t.test('A1. Create, edit and submit are refused for Marketing and Utility, on both routes, and Meta is never called', async () => {
     const { send, marketing, utility } = await seed('api_only');
     refused(await send('post', '/api/wa-templates', form('MARKETING')), 'create');
     refused(await send('post', '/api/wa-templates', form('marketing')), 'create, lower case');
+    refused(await send('post', '/api/wa-templates', form('UTILITY')), 'create utility');
+    refused(await send('put', '/api/wa-templates/UT', form('UTILITY')), 'edit a utility template');
+    refused(await send('put', '/api/wa-templates/UT', form('AUTHENTICATION')), 'edit a utility template into authentication');
+    refused(await send('post', '/api/templates', { name: 'x', category: 'UTILITY', body: 'Ready' }), 'old create utility');
+    refused(await send('put', `/api/templates/${utility}`, { body: 'New text' }), 'old edit utility');
+    refused(await send('post', `/api/templates/${utility}/submit`, {}), 'old submit utility');
     refused(await send('put', '/api/wa-templates/MK', form('MARKETING')), 'edit a marketing template');
     refused(await send('put', '/api/wa-templates/MK', form('UTILITY')), 'edit a marketing template into utility');
     refused(await send('put', '/api/wa-templates/UT', form('MARKETING')), 'edit a utility template into marketing');
@@ -62,15 +70,16 @@ test('Template categories of an API-only workspace', async (t) => {
     assert.strictEqual(calls.length, 0);
   });
 
-  await t.test('A2. Utility works, the list is sent to the panel and marketing templates stay visible', async () => {
-    const { send, utility } = await seed('api_only');
+  await t.test('A2. Authentication works; older templates stay visible, can be deleted, and an approved Utility one still sends', async () => {
+    const { send } = await seed('api_only');
     const list = await send('get', '/api/wa-templates');
-    assert.deepStrictEqual(list.body.allowed_categories, ['AUTHENTICATION', 'UTILITY']);
+    assert.deepStrictEqual(list.body.allowed_categories, ['AUTHENTICATION']);
     assert.deepStrictEqual(list.body.templates.map((x) => x.category).sort(), ['MARKETING', 'UTILITY']);
-    assert.strictEqual((await send('post', '/api/wa-templates', form('UTILITY'))).status, 201);
     assert.strictEqual((await send('post', '/api/wa-templates', { name: 'login_code', language: 'en', category: 'AUTHENTICATION' })).status, 201);
-    assert.strictEqual((await send('put', '/api/wa-templates/UT', form('UTILITY'))).status, 200);
-    assert.strictEqual((await send('post', `/api/templates/${utility}/submit`, {})).status, 200);
+    const { templateAllowed } = require('../services/messagingApiRules');
+    assert.strictEqual(templateAllowed({ status: 'approved', category: 'UTILITY' }, 'notification').ok, true);
+    const removed = await send('delete', '/api/wa-templates/UT');
+    assert.strictEqual(removed.status, 200, JSON.stringify(removed.body));
   });
 
   await t.test('A3. A full workspace is unchanged', async () => {

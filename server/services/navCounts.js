@@ -18,6 +18,7 @@ const { phoneTailRegex } = require('../db/mongo');
 const { runAsSystem } = require('./tenantContext');
 const { can, hasSection } = require('./permissions');
 const workspaceType = require('./workspaceType');
+const planAccess = require('./planAccess');
 const supportTickets = require('./supportTickets');
 const { notifyStaff, notifyWorkspace } = require('./realtime');
 
@@ -82,7 +83,9 @@ async function seenTimes(userId, pages, now) {
 
 async function counts(req, now = new Date()) {
   const panel = panelOf(req);
-  const pick = (defs) => Object.entries(defs).filter(([, [need]]) => panel.allowed(req, need));
+  // No number and no dot on a section the plan does not include.
+  const open = panel === PANELS.workspace ? await planAccess.openSections(req) : null;
+  const pick = (defs) => Object.entries(defs).filter(([, [need]]) => panel.allowed(req, need) && (!open || open.has(need)));
   const dots = pick(panel.dots);
   const seen = await seenTimes(req.user.id, dots.map(([page]) => page), now);
   const [numbers, news] = await Promise.all([

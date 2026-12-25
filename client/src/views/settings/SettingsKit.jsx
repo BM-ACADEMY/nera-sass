@@ -1,11 +1,11 @@
-import { FiUser, FiBriefcase, FiShield, FiLock, FiActivity, FiLink } from 'react-icons/fi';
+import { FiUser, FiBriefcase, FiShield, FiLock, FiActivity, FiLink, FiDatabase } from 'react-icons/fi';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { findSection } from './settingsPolicy.js';
 
 // Building blocks of the Settings pages: section icons, title, label + field rows.
 
-const SECTION_ICONS = { profile: FiUser, brand: FiBriefcase, 'two-step': FiShield, password: FiLock, activity: FiActivity, integrations: FiLink };
+const SECTION_ICONS = { profile: FiUser, brand: FiBriefcase, 'two-step': FiShield, password: FiLock, activity: FiActivity, data: FiDatabase, integrations: FiLink };
 
 export const SectionIcon = ({ section, className }) => {
   const Icon = SECTION_ICONS[section];

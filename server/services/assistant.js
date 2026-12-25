@@ -9,6 +9,7 @@
 const { AssistantUsage } = require('../models');
 const model = require('./assistantModel');
 const tools = require('./assistantTools');
+const planAccess = require('./planAccess');
 
 const HISTORY = 4;
 const MAX_QUESTION = 500;
@@ -97,7 +98,8 @@ async function ask({ messages: input, who }) {
 const handler = (panel) => async (req, res) => {
   if (!enabled()) return res.status(404).json({ error: 'The AI assistant is not available.', code: 'ASSISTANT_OFF' });
   try {
-    return res.json(await ask({ messages: req.body?.messages, who: { panel, identity: req.identity, user: req.user, tenant: req.tenant } }));
+    const open = panel === 'client' && planAccess.enforced() ? await planAccess.openSections(req) : null;
+    return res.json(await ask({ messages: req.body?.messages, who: { panel, identity: req.identity, user: req.user, tenant: req.tenant, open } }));
   } catch (error) {
     if (error instanceof AssistantError) return res.status(error.status).json({ error: error.message, code: error.code });
     console.error('[assistant]', error.message);

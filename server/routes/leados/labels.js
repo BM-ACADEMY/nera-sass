@@ -15,7 +15,9 @@
  * Everything runs in the caller's tenant: another workspace's label or lead
  * is "not found" (404).
  */
-const { requirePermission, requireSection, LEAD_WORK } = require('../../services/permissions');
+const { requirePermission, requireSection, requirePlanSection, LEAD_WORK } = require('../../services/permissions');
+
+const labelUsers = requirePlanSection(LEAD_WORK, 'campaigns');
 const leadLabels = require('../../services/leadLabels');
 const activity = require('../../services/activity');
 
@@ -40,7 +42,7 @@ const logRemoved = (req, lead, label) => activity.log(req, activity.EVENTS.LEAD_
   meta: { label_id: label.id, label_name: label.name },
 });
 
-app.get('/api/labels', auth, async (req, res) => {
+app.get('/api/labels', auth, labelUsers, async (req, res) => {
   try {
     res.json({ labels: await leadLabels.list(), colors: leadLabels.COLORS });
   } catch (err) {
@@ -48,7 +50,7 @@ app.get('/api/labels', auth, async (req, res) => {
   }
 });
 
-app.post('/api/labels', auth, manage, async (req, res) => {
+app.post('/api/labels', auth, labelUsers, manage, async (req, res) => {
   try {
     const label = await leadLabels.create({ name: req.body?.name, color: req.body?.color, userId: req.user?.id ?? null });
     await activity.log(req, activity.EVENTS.LABEL_CREATED, {
@@ -60,7 +62,7 @@ app.post('/api/labels', auth, manage, async (req, res) => {
   }
 });
 
-app.patch('/api/labels/:id', auth, manage, async (req, res) => {
+app.patch('/api/labels/:id', auth, labelUsers, manage, async (req, res) => {
   try {
     const result = await leadLabels.update(req.params.id, { name: req.body?.name, color: req.body?.color });
     if (!result) return res.status(404).json({ error: 'Label not found', code: 'NOT_FOUND' });
@@ -80,7 +82,7 @@ app.patch('/api/labels/:id', auth, manage, async (req, res) => {
   }
 });
 
-app.delete('/api/labels/:id', auth, manage, async (req, res) => {
+app.delete('/api/labels/:id', auth, labelUsers, manage, async (req, res) => {
   try {
     const result = await leadLabels.remove(req.params.id);
     if (!result) return res.status(404).json({ error: 'Label not found', code: 'NOT_FOUND' });

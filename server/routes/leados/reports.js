@@ -22,7 +22,7 @@ const {
   sumCapturedPayments,
 } = ctx;
 // GET /api/reports/summary — dashboard stats
-app.get('/api/reports/summary', auth, requireSection('dashboard', 'reports'), async (req, res) => {
+app.get('/api/reports/summary', auth, requireSection('dashboard', 'reports', { plan: ['leads', 'reports'] }), async (req, res) => {
   try {
     const range = req.query.range || '30d';
     const client_id = req.query.client_id;

@@ -41,6 +41,7 @@ async function errorFromResponse(response, where) {
   let data = null;
   try { data = text ? JSON.parse(text) : {}; } catch { data = null; }
   logApiError(where, response.status, data ?? text);
+  await onPlanLocked(response.status, data);
   return data === null
     ? toApiError({ status: response.status, kind: 'invalid', raw: text })
     : toApiError({ status: response.status, data });
@@ -54,6 +55,17 @@ export function markPasswordChange(required) {
     localStorage.setItem(USER_KEY, JSON.stringify({ ...user, must_change_password: required }));
     window.dispatchEvent(new Event(USER_UPDATED_EVENT));
   } catch { /* storage unavailable: the server still refuses */ }
+}
+
+// The plan does not include what was asked for (403 PLAN_LOCKED). The app
+// reloads the workspace; when the open page is locked now, the locked page takes
+// its place and the failed request never answers, so no error toast appears
+// over it. Elsewhere the request fails with the server's sentence.
+let planLockedHandler = null;
+export const setPlanLockedHandler = (handler) => { planLockedHandler = handler; };
+export async function onPlanLocked(status, data) {
+  if (status !== 403 || data?.code !== 'PLAN_LOCKED' || !planLockedHandler) return;
+  if (await planLockedHandler(data)) await new Promise(() => {});
 }
 
 class LeadOSAPI {
@@ -134,6 +146,7 @@ class LeadOSAPI {
 
     if (!response.ok) {
       logApiError(endpoint, response.status, data);
+      await onPlanLocked(response.status, data);
       throw toApiError({ status: response.status, data });
     }
 
@@ -1082,6 +1095,19 @@ class LeadOSAPI {
     a.click();
     a.remove();
     window.URL.revokeObjectURL(downloadUrl);
+  }
+
+  /** Saves a CSV of the workspace's own data as `name`. */
+  async downloadCsv(path, name) {
+    const response = await safeFetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${localStorage.getItem('leados_token')}` } });
+    if (!response.ok) throw await errorFromResponse(response, 'export');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   async exportSalesTasks(ids) {

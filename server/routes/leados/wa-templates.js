@@ -4,7 +4,9 @@
  * as the admin panel; Meta calls use the brand's own credential.
  */
 const { runAsSystem, runAsTenant } = require('../../services/tenantContext');
-const { requirePermission, can, requireSection } = require('../../services/permissions');
+const { requirePermission, can, requireSection, requirePlanSection, LEAD_WORK } = require('../../services/permissions');
+// The list is also read to pick a template in a chat or a campaign.
+const pickTemplates = requirePlanSection('templates', 'campaigns', LEAD_WORK, { plan: ['templates', 'campaigns'] });
 const { createTemplateApi, replyError, upload, TemplateApiError } = require('../../services/metaTemplateApi');
 const alerts = require('../../services/alerts');
 const { templateCategories, templateCategoryAllowed, CATEGORY_NOT_ALLOWED } = require('../../services/workspaceType');
@@ -32,7 +34,7 @@ module.exports = function registerWaTemplateRoutes(app, ctx) {
     return { wabaId: brand.wa_business_id, token: brand.wa_access_token };
   }
 
-  app.get('/api/wa-templates', auth, async (req, res) => {
+  app.get('/api/wa-templates', auth, pickTemplates, async (req, res) => {
     try {
       const brand = await brandOf();
       // Sent only to an API-only workspace; without it every category is open.
@@ -67,7 +69,7 @@ module.exports = function registerWaTemplateRoutes(app, ctx) {
     }
   });
 
-  app.get('/api/wa-templates/:templateId', auth, async (req, res) => {
+  app.get('/api/wa-templates/:templateId', auth, pickTemplates, async (req, res) => {
     try {
       const brand = await brandOf();
       const template = brand?.wa_business_id ? await sys(() => api.findOwn(brand.wa_business_id, req.params.templateId)) : null;

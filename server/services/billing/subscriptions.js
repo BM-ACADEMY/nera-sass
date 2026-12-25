@@ -28,7 +28,9 @@ function addOneMonth(from) {
   return next;
 }
 
-const isLive = (sub, now = new Date()) => Boolean(sub && sub.status === 'active' && sub.current_period_end && new Date(sub.current_period_end) > now);
+// A cancelled plan is not renewed, but it was paid: it runs to the end of its period.
+const RUNNING_STATUSES = Object.freeze(['active', 'cancelled']);
+const isLive = (sub, now = new Date()) => Boolean(sub && RUNNING_STATUSES.includes(sub.status) && sub.current_period_end && new Date(sub.current_period_end) > now);
 
 /** The workspace's subscription row (any status) or null. */
 async function current(tenantId = null) {
@@ -56,7 +58,9 @@ function publicSubscription(sub, now = new Date()) {
     plan_name: sub.plan_name,
     price_inr: sub.price_inr,
     currency: sub.currency || 'INR',
-    status: live ? 'active' : (sub.status === 'cancelled' ? 'cancelled' : 'expired'),
+    status: live ? 'active' : 'expired',
+    // Cancelled: runs until current_period_end and is not renewed.
+    cancelled: sub.status === 'cancelled',
     current_period_start: sub.current_period_start,
     current_period_end: sub.current_period_end,
     days_left: live ? Math.max(0, Math.ceil((new Date(sub.current_period_end) - now) / DAY_MS)) : 0,
@@ -175,17 +179,19 @@ async function extendDays({ tenantId = null, days, now = new Date() }) {
     if (!existing || existing.trial) return null;
     const base = isLive(existing, now) ? new Date(existing.current_period_end) : now;
     const end = new Date(base.getTime() + n * DAY_MS);
-    const set = { current_period_end: end, status: 'active', updated_at: now };
+    // Free days do not undo a cancellation.
+    const status = existing.status === 'cancelled' && isLive(existing, now) ? 'cancelled' : 'active';
+    const set = { current_period_end: end, status, updated_at: now };
     // Free days keep the price and the allowances of the period they extend.
     if (existing.periods?.length) set.periods = periods.extended(existing.periods, { until: end, now });
     return Subscriptions.findOneAndUpdate({}, { $set: set }, { new: true, projection: { _id: 0 } }).lean();
   });
 }
 
-/** Stops renewals at the end of the paid period (access stays until then). */
+/** Stops renewals at the end of the paid period (access stays until then). Null when no plan is running. */
 async function cancel({ tenantId = null, now = new Date() }) {
   return inTenant(tenantId, async () => {
-    const sub = await Subscriptions.findOneAndUpdate({}, { $set: { status: 'cancelled', cancelled_at: now, updated_at: now } }, { new: true, projection: { _id: 0 } }).lean();
+    const sub = await Subscriptions.findOneAndUpdate({ status: { $in: RUNNING_STATUSES }, current_period_end: { $gt: now } }, { $set: { status: 'cancelled', cancelled_at: now, updated_at: now } }, { new: true, projection: { _id: 0 } }).lean();
     return sub;
   });
 }
@@ -194,10 +200,10 @@ async function cancel({ tenantId = null, now = new Date() }) {
 async function addExtras({ tenantId = null, kind, quantity, now = new Date() }) {
   const field = kind === 'seat' ? 'extra_seats' : 'extra_numbers';
   return inTenant(tenantId, () => Subscriptions.findOneAndUpdate(
-    { status: 'active', current_period_end: { $gt: now } },
+    { status: { $in: RUNNING_STATUSES }, current_period_end: { $gt: now } },
     { $inc: { [field]: Number(quantity) }, $set: { updated_at: now } },
     { new: true, projection: { _id: 0 } },
   ).lean());
 }
 
-module.exports = { DAY_MS, TRIAL_PLAN_CODE, TRIAL_DAYS, TRIAL_AI_REPLY_CAP, startTrial, addOneMonth, isLive, current, active, publicSubscription, activate, cancel, addExtras, extendDays };
+module.exports = { DAY_MS, RUNNING_STATUSES, TRIAL_PLAN_CODE, TRIAL_DAYS, TRIAL_AI_REPLY_CAP, startTrial, addOneMonth, isLive, current, active, publicSubscription, activate, cancel, addExtras, extendDays };

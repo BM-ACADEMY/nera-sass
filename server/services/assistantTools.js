@@ -173,6 +173,7 @@ async function plan() {
   return {
     plan: subscription ? `${subscription.plan_name}${subscription.trial ? ' (free trial)' : ''}` : 'none',
     active: live,
+    ...(live && subscription.status === 'cancelled' ? { cancelled: 'yes, it works until the end date' } : {}),
     ...(subscription?.current_period_end ? { [live ? 'valid_until' : 'ended_on']: istDate(new Date(subscription.current_period_end)) } : {}),
     ai_replies_used: replies,
     users_used: `${users} of ${limit.seats}`,
@@ -230,12 +231,18 @@ const TOOLS = {
   get_platform_summary: { description: 'All workspaces: active, expired, signups, open tickets', params: RANGE_PARAMS, admin: true, run: platform },
 };
 
+// who.open: the sections the plan opens (assistant.js), null when plans lock
+// nothing. The dashboard is always open, so on its own it opens no lead data.
+const inPlan = (section, sections, who) => !who.open || (section === 'dashboard'
+  ? sections.some((other) => other !== 'dashboard' && who.open.has(other))
+  : who.open.has(section));
+
 const isAdmin = (who) => who.panel === 'admin';
 function allowed(tool, who) {
   if (isAdmin(who)) return can(who.identity, 'platform.tenants.view');
   if (tool.admin) return false;
   if (!tool.sections) return true;
-  return workspaceType.sectionsAllowed(who.tenant, tool.sections) && tool.sections.some((section) => hasSection(who.identity, section));
+  return workspaceType.sectionsAllowed(who.tenant, tool.sections) && tool.sections.some((section) => hasSection(who.identity, section) && inPlan(section, tool.sections, who));
 }
 const paramsOf = (tool, who) => (isAdmin(who) && !tool.admin ? { ...tool.params, ...WORKSPACE_PARAM } : tool.params);
 

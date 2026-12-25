@@ -15,8 +15,12 @@ module.exports = defineModel('campaigns', {
   scheduled_at: { type: Date },
   timezone: { type: String },
   launched_at: { type: Date },
-  // scheduled | running | completed | failed | cancelled
+  // scheduled | running | paused | completed | failed | cancelled
   status: { type: String, default: "scheduled" },
+  // Paused because the plan does not include Campaigns (services/campaignPause.js).
+  paused_at: { type: Date },
+  paused_reason: { type: String },
+  resumed_at: { type: Date },
   cancelled_at: { type: Date },
   cancelled_by: { type: Number },
   // The owner agreed that what exceeds the number's daily limit goes out on

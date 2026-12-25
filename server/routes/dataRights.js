@@ -3,6 +3,7 @@
  * user and runs the request in that user's tenant context; the tenant never
  * comes from the request).
  *
+ *   GET    /api/contacts/find?phone=        the contacts with this number (leads.export)
  *   GET    /api/contacts/:id/export.csv     one contact's conversation (leads.export)
  *   GET    /api/data-export/workspace.csv   every message or contact (workspace.export)
  *   POST   /api/contacts/:id/erase          delete on request (leads.delete)
@@ -49,7 +50,16 @@ async function streamCsv(res, { filename, columns, batches }) {
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 // ── exports ──────────────────────────────────────────────────────────────────
-router.get('/contacts/:id/export.csv', requirePermission('leads.export'), async (req, res) => {
+// Export and erasure stay open without a plan: it is the customer's own data.
+router.get('/contacts/find', requirePermission('leads.export', { anyPlan: true }), async (req, res) => {
+  try {
+    return res.json({ contacts: await exporter.findByPhone(req.query.phone) });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+router.get('/contacts/:id/export.csv', requirePermission('leads.export', { anyPlan: true }), async (req, res) => {
   try {
     const lead = await exporter.findContact(req.params.id);
     if (!lead) return res.status(404).json({ error: 'Contact not found' });
@@ -85,7 +95,7 @@ router.get('/data-export/workspace.csv', requirePermission('workspace.export'), 
 });
 
 // ── delete on request ───────────────────────────────────────────────────────
-router.post('/contacts/:id/erase', requirePermission('leads.delete'), async (req, res) => {
+router.post('/contacts/:id/erase', requirePermission('leads.delete', { anyPlan: true }), async (req, res) => {
   try {
     if (req.body?.confirm !== 'DELETE') {
       return res.status(400).json({ error: 'Confirm the deletion by sending confirm: "DELETE".', code: 'CONFIRMATION_REQUIRED' });

@@ -12,6 +12,7 @@ import { BrandProfileSection } from './settings/BrandProfileSection.jsx';
 import { TwoStepSection } from './settings/TwoStepSection.jsx';
 import { PasswordSection } from './settings/PasswordSection.jsx';
 import { ActivitySection } from './settings/ActivitySection.jsx';
+import { DataSection } from './settings/DataSection.jsx';
 import { IntegrationsSection } from './settings/IntegrationsSection.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -124,6 +125,7 @@ export const SettingsView = () => {
           {open === 'two-step' && <TwoStepSection key={version} {...props} />}
           {open === 'password' && <PasswordSection key={version} {...props} onSignedOutEverywhere={signedOutEverywhere} />}
           {open === 'activity' && <ActivitySection {...props} />}
+          {open === 'data' && <DataSection />}
           {open === 'integrations' && <IntegrationsSection key={version} />}
         </div>
       </div>

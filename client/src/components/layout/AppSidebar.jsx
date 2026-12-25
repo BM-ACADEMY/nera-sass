@@ -2,7 +2,6 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { io as socketIO } from 'socket.io-client';
 import { FiSettings, FiLogOut, FiMoreVertical, FiCreditCard, FiMonitor } from 'react-icons/fi';
-import { FaWhatsapp } from 'react-icons/fa';
 import { IoSparklesOutline } from 'react-icons/io5';
 import getneraLogo from '../../assets/gn-logo-light.png';
 import {
@@ -19,7 +18,9 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { useNavCounts } from '../../hooks/useNavCounts.js';
 import { getLogo, setEffectsOff, subscribeTheme } from '../../theme/runtime.js';
 import SidebarLogo from '../../theme/SidebarLogo.jsx';
-import NavBadge from '../../theme/NavBadge.jsx';
+import NavItem from './NavItem.jsx';
+import { lockOf } from '../../utils/planAccess.js';
+import { BILLING_CHANGED } from '../../utils/renewals.js';
 import SeasonalEffect, { useActiveEffect, useEffectsOff } from '../../theme/SeasonalEffect.jsx';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
@@ -92,7 +93,7 @@ const AppSidebar = ({ onLogout, workspace }) => {
     developer: canSeeDeveloper(workspace),
     sections: Array.isArray(workspace.sections) ? workspace.sections : mySections(user),
   };
-  const canTasks = !apiOnly && hasSection(access.sections, 'sales_tasks');
+  const canTasks = !apiOnly && hasSection(access.sections, 'sales_tasks') && !lockOf(workspace.plan_access, 'sales_tasks');
   const { counts, dots, refresh } = useNavCounts(location.pathname.startsWith('/templates') ? 'templates' : null);
 
   useEffect(() => {
@@ -113,11 +114,16 @@ const AppSidebar = ({ onLogout, workspace }) => {
     });
     socket.on('incoming_message', refresh);
     socket.on('nav:changed', refresh);
+    // The plan or its sections changed (payment, staff, end of the plan): the
+    // workspace and the open page load again. Also after a lost connection.
+    const changed = () => { window.dispatchEvent(new Event(BILLING_CHANGED)); refresh(); };
+    socket.on('workspace:changed', changed);
+    socket.io.on('reconnect', changed);
     return () => socket.disconnect();
   }, [navigate, canTasks, refresh]);
 
   const go = (path) => {
-    if (path === '/sales-tasks' && 'Notification' in window && Notification.permission === 'default') {
+    if (path === '/sales-tasks' && canTasks && 'Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission().catch(() => {});
     }
     navigate(path);
@@ -148,25 +154,10 @@ const AppSidebar = ({ onLogout, workspace }) => {
             <SidebarGroupLabel className="h-6 px-2 text-[11px] font-semibold tracking-wider uppercase text-sidebar-label group-data-[collapsible=icon]:hidden">{section.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {section.items.map((item) => {
-                  const Icon = item.icon;
-                  const badge = counts[item.page] || 0;
-                  const dot = Boolean(dots[item.page]);
-                  return (
-                    <SidebarMenuItem key={item.path}>
-                      <SidebarMenuButton
-                        isActive={isActive(item.path)}
-                        tooltip={badge || dot ? `${item.label} (${badge ? `${badge} ` : ''}${item.badgeText})` : item.label}
-                        onClick={() => go(item.path)}
-                        className="getnera-nav-item group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!"
-                      >
-                        <span className="getnera-nav-icon">{item.whatsapp ? <FaWhatsapp className="ni-whatsapp" /> : <Icon />}</span>
-                        <span className="getnera-nav-label">{item.label}</span>
-                        <NavBadge count={badge} dot={dot} text={item.badgeText} />
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
+                {section.items.map((item) => (
+                  <NavItem key={item.path} item={item} active={isActive(item.path)} badge={counts[item.page] || 0} dot={Boolean(dots[item.page])}
+                    lock={lockOf(workspace.plan_access, item.section)} onOpen={() => go(item.path)} />
+                ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

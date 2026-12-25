@@ -673,7 +673,8 @@ export const InboxWorkspace = ({ mode = 'leados', supportNumber = null }) => {
       // server never sent this message: remove it.
       if (sentMsg?.window_closed) {
         setLocalMessages((prev) => prev.filter(m => m.id !== optimisticId));
-        toast.error('Message not sent! The WhatsApp 24-hour window has expired. A standard template was sent automatically to reopen the chat. You can send files once they reply.', { duration: 6000 });
+        // The server says what happened: only the fixed template went out, or nothing did.
+        toast.error(sentMsg.message || 'Your message was not sent. More than 24 hours have passed since this customer last wrote.', { duration: 9000 });
         const closed = new Error('window_closed');
         closed.shown = true;
         throw closed;
@@ -1939,7 +1940,7 @@ return (
             {windowKnown && !windowHoursLeft && (
               <div style={{ padding: '8px 14px', borderTop: '1px solid ' + LINE, background: '#fffbeb', color: '#92400e', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Clock size={14} style={{ flexShrink: 0 }} />
-                <span>More than 24 hours since this customer last wrote. Meta allows only an approved template: sending now sends the reopen template first, and you can reply freely once they answer.</span>
+                <span>More than 24 hours since this customer last wrote. Meta allows only an approved template, so your own text cannot be sent now. Sending sends the fixed reopen template instead, and you can reply freely once they answer.</span>
               </div>
             )}
             <form onSubmit={handleSend} style={{ padding: '10px 12px', borderTop: '1px solid ' + LINE, background: BAR_BG, display: 'flex', gap: 6, position: 'relative', alignItems: 'flex-end' }}>

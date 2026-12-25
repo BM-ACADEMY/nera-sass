@@ -1,4 +1,4 @@
-import { api, API_URL } from '../../services/api.js';
+import { api, API_URL, onPlanLocked } from '../../services/api.js';
 import { toApiError } from '../../utils/friendlyError.js';
 
 // Axios-shaped wrapper ({ data }) over the customer panel API, so the template
@@ -17,6 +17,7 @@ async function upload(p, formData) {
     body: formData,
   });
   const data = await response.json().catch(() => ({ error: 'Upload failed' }));
+  if (!response.ok) await onPlanLocked(response.status, data);
   if (!response.ok) throw toApiError({ status: response.status, data });
   return { data };
 }

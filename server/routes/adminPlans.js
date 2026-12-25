@@ -14,6 +14,7 @@ const { apiPlans, plans } = require('../services/billing');
 const { confirmPassword } = require('../services/stepUp');
 const passwordAttempts = require('../services/passwordAttempts');
 const { runAsSystem } = require('../services/tenantContext');
+const planAccess = require('../services/planAccess');
 
 const LOCKED_OUT = `Too many wrong passwords. Try again in ${passwordAttempts.LOCK_MINUTES} minutes.`;
 const BODY_FIELDS = ['changes', 'updated_at', 'password'];
@@ -80,6 +81,8 @@ module.exports = function registerAdminPlanRoutes(router, { permit, fail }) {
       req, targetType, targetId: after.id ?? after.code, summary: `${after.name} ${what} changed`,
       meta: { code: after.code, name: after.name, before: pick(before), after: pick(after) },
     });
+    // Open tabs of customers on this plan load their sections again.
+    if (kind === 'full' && fields.includes('sections')) (await plans.tenantsOn(after.id)).forEach((tenantId) => planAccess.announce(tenantId, 'plan_changed'));
     return res.json({ plan: after });
   });
 

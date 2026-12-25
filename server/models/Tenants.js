@@ -52,6 +52,9 @@ module.exports = defineModel('tenants', {
   deleted_at: { type: Date },
   // Legal details printed on GST invoices: { legal_name, gstin, address, state_code }.
   billing_profile: { type: Mixed, default: null },
+  // Sections staff opened for this workspace beyond its plan, each until a date:
+  // [{ section, until, reason, granted_by, granted_at }] (services/planAccess.js).
+  extra_sections: { type: Mixed, default: undefined },
   created_by: { type: Number },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },

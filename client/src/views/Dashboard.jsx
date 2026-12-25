@@ -11,6 +11,9 @@ import { funnelRows, num, rupees, sourceRows, trendRows } from '../components/in
 import ApiUsageDashboardCard from './developer/ApiUsageDashboardCard.jsx';
 import LeadActionsDrawer from './dashboard/LeadActionsDrawer.jsx';
 import { mySections, hasSection } from './settings/teamPolicy.js';
+import { usePlanAccess } from '../components/plan/PlanAccessContext.js';
+import { ChoosePlanCard } from '../components/plan/PlanLocked.jsx';
+import { dashboardLocked, lockOf } from '../utils/planAccess.js';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -28,10 +31,23 @@ const greeting = () => {
 // GET /api/clients has one row per WhatsApp number; a brand is listed once.
 const oncePerBrand = (clients) => [...new Map(clients.map((c) => [c.id, c])).values()];
 
-// The first page of a full workspace: today's numbers, the lead trend, recent
-// payments and the hot leads to act on.
+const Greeting = ({ user, children }) => (
+  <PageHeader title={`${greeting()}, ${user?.name?.split(' ')[0] || 'there'}`} text={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}>{children}</PageHeader>
+);
+
+// Without a plan there are no numbers to load: the plan card takes their place.
 export const Dashboard = () => {
   const { user } = useAuth();
+  const { access } = usePlanAccess();
+  if (!dashboardLocked(access)) return <Numbers />;
+  return <Page><Greeting user={user} /><NoticesBox /><ApiUsageDashboardCard /><ChoosePlanCard /></Page>;
+};
+
+// The first page of a full workspace: today's numbers, the lead trend, recent
+// payments and the hot leads to act on.
+const Numbers = () => {
+  const { user } = useAuth();
+  const { access } = usePlanAccess();
   const navigate = useNavigate();
   const [range, setRange] = useState('30d');
   const [brand, setBrand] = useState('all');
@@ -70,7 +86,7 @@ export const Dashboard = () => {
   }, [attempt]);
 
   const refresh = () => { setAttempt((n) => n + 1); refetchHot(); };
-  const canReports = hasSection(mySections(user), 'reports');
+  const canReports = hasSection(mySections(user), 'reports') && !lockOf(access, 'reports');
   const trend = trendRows(stats);
   const sources = sourceRows(stats?.sources);
   const revenue = stats?.revenue_trend || [];
@@ -78,7 +94,7 @@ export const Dashboard = () => {
 
   return (
     <Page>
-      <PageHeader title={`${greeting()}, ${user?.name?.split(' ')[0] || 'there'}`} text={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}>
+      <Greeting user={user}>
         {clients.length > 1 && (
           <Select value={brand} onValueChange={setBrand}>
             <SelectTrigger className="h-9 w-full bg-card sm:w-44" aria-label="Brand"><SelectValue /></SelectTrigger>
@@ -92,7 +108,7 @@ export const Dashboard = () => {
         <Button variant="outline" size="icon" className="flex-none! bg-card" onClick={refresh} disabled={loading} aria-label="Refresh" title="Refresh">
           <RefreshCw size={16} className={loading ? 'motion-safe:animate-spin' : ''} />
         </Button>
-      </PageHeader>
+      </Greeting>
 
       <NoticesBox />
       <ApiUsageDashboardCard />

@@ -12,6 +12,7 @@ const embeddedSignup = require('../../services/embeddedSignup');
 const { runAsSystem } = require('../../services/tenantContext');
 const { withLock } = require('../../db/mongo');
 const { decrypt } = require('../../utils/crypto');
+const { assertNumberAllowed } = require('../../services/billing/limits');
 
 // 409 for a number already connected to another brand or workspace.
 const sendPhoneInUse = (res, error) => res.status(409).json({ error: error.message, code: error.code });
@@ -96,6 +97,9 @@ app.post('/api/clients/:id/meta-embedded-signup/complete', auth, requirePermissi
       assertAvailable: async (phoneId, { wabaId, displayPhoneNumber }) => {
         await assertNotPlatformNumber({ phoneNumberId: phoneId, wabaId, displayPhoneNumber });
         await assertPhoneNumberAvailable(phoneId, { exceptClientId: existing.id });
+        await assertNumberAllowed({ tenantId: req.identity.tenantId, phoneNumberId: phoneId, replaces: existing.phone_number_id }).catch((error) => {
+          throw error.code === 'NUMBER_LIMIT_REACHED' ? new embeddedSignup.SignupError(error.message, error.code, 409) : error;
+        });
       },
       savedPin: (phoneId) => (existing.phone_number_id === phoneId && existing.wa_two_step_pin_enc ? decrypt(existing.wa_two_step_pin_enc) : null),
     });
@@ -242,8 +246,11 @@ app.patch('/api/clients/:id', auth, requirePermission('tenant.settings'), async 
     if (req.body.phone_number_id !== undefined || META_PROFILE_FIELDS.some((field) => req.body[field] !== undefined)) {
       try {
         await assertPhoneNumberAvailable(nextPhoneId, { exceptClientId: existing.id });
+        if (nextPhoneId && String(nextPhoneId) !== String(existing.phone_number_id || '')) {
+          await assertNumberAllowed({ tenantId: req.identity.tenantId, phoneNumberId: nextPhoneId, replaces: existing.phone_number_id });
+        }
       } catch (inUse) {
-        if (inUse.code === 'PHONE_NUMBER_IN_USE') return sendPhoneInUse(res, inUse);
+        if (['PHONE_NUMBER_IN_USE', 'NUMBER_LIMIT_REACHED'].includes(inUse.code)) return sendPhoneInUse(res, inUse);
         throw inUse;
       }
     }
