@@ -574,7 +574,7 @@ async function saveLead({ page, pageId, leadgenId, formId, tenantId, release }) 
 
   // Same welcome hook as a lead added by hand; n8n sends through Getnera.
   if (isNew && mapped.phone && process.env.N8N_NEW_LEAD_WEBHOOK_URL && process.env.NODE_ENV !== 'test') {
-    require('./n8n').postToN8n(process.env.N8N_NEW_LEAD_WEBHOOK_URL, {
+    require('./n8n').sendWelcome({
       lead_id: leadId, tenant_id: tenantId, name: mapped.name || 'Facebook lead', phone: mapped.phone, client_id: brand?.id ?? null,
     }).catch((error) => console.error('[Facebook Leads] n8n welcome hook failed:', error.message));
   }

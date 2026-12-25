@@ -3,7 +3,9 @@
  * Moved out of server.js unchanged; shared helpers still live in server.js and
  * arrive through `ctx`.
  */
-const { requireSection } = require('../../services/permissions');
+const { requireSection, requirePlanSection, LEAD_WORK } = require('../../services/permissions');
+// The list is also read to pick a template in a chat or a campaign.
+const pickTemplates = requirePlanSection('templates', 'campaigns', LEAD_WORK, { plan: ['templates', 'campaigns'] });
 const alerts = require('../../services/alerts');
 const { explainRejection, cleanReasonCode } = require('../../services/templateRejection');
 const { templateCategoryAllowed, CATEGORY_NOT_ALLOWED } = require('../../services/workspaceType');
@@ -26,7 +28,7 @@ const {
 // ══════════════════════════════════════════════════════════
 // TEMPLATES
 // ══════════════════════════════════════════════════════════
-app.get('/api/templates', auth, async (req, res) => {
+app.get('/api/templates', auth, pickTemplates, async (req, res) => {
   try {
     await templateParameterDefinitionsReady;
     const templateRows = await Templates.find({}, NO_ID).sort({ created_at: -1 }).lean();

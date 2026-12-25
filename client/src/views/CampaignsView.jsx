@@ -2,11 +2,12 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Plus, Upload, Send, Clock, Trash2, Download, RefreshCw, FileSpreadsheet, CheckCircle2, AlertTriangle, X, Users,
   Gauge, ShieldCheck, Pencil, Ban, BarChart3, Info,
-  ListChecks,
+  ListChecks, Play,
 } from 'lucide-react';
 import { LeadPicker } from './campaigns/LeadPicker.jsx';
 import { ValuePicker } from './campaigns/ValuePicker.jsx';
 import { TestSendModal } from './campaigns/TestSendModal.jsx';
+import ResumeDialog from './campaigns/ResumeDialog.jsx';
 import toast from 'react-hot-toast';
 import { PANEL as C, PANEL_BRAND as BRAND } from '../constants/theme.js';
 import { api } from '../services/api.js';
@@ -184,6 +185,7 @@ export const CampaignsView = () => {
   const [deleting, setDeleting] = useState(false);
   const [editModal, setEditModal] = useState(null); // { campaign, name, scheduledAt, saving, error }
   const [cancelModal, setCancelModal] = useState(null);
+  const [resumeModal, setResumeModal] = useState(null);
 
   const selectedBrand = clients.find((c) => String(c.id) === String(clientId));
   const selectedTemplate = templates.find((t) => String(t.id) === String(templateId));
@@ -584,7 +586,7 @@ export const CampaignsView = () => {
     const c = cancelModal;
     try {
       await campaignsApi.cancel(c.id);
-      toast.success('Campaign cancelled. Nothing was sent.');
+      toast.success(c.status === 'paused' ? 'Campaign cancelled. Nothing more is sent.' : 'Campaign cancelled. Nothing was sent.');
       setCancelModal(null);
       fetchCampaigns({ quiet: true });
     } catch (err) {
@@ -717,6 +719,7 @@ export const CampaignsView = () => {
                             {st === 'running' && <span className="cmp-pulse" style={{ width: 6, height: 6, borderRadius: 999, background: TONES.amber.fg }} />}
                             {meta.label}
                           </Pill>
+                          {st === 'paused' && <div style={{ fontSize: 11, color: C.muted, marginTop: 3, maxWidth: 220 }}>{c.paused_at ? `Since ${formatInZone(c.paused_at, timezone)}. ` : ''}{c.paused_reason}</div>}
                           {Number(c.failed_count) > 0 && <div style={{ fontSize: 11, color: TONES.red.fg, marginTop: 3 }}>{formatNumber(c.failed_count)} failed</div>}
                         </td>
                         <td style={{ padding: '12px 14px', fontSize: 12, color: C.text, whiteSpace: 'nowrap' }}>
@@ -737,6 +740,12 @@ export const CampaignsView = () => {
                               <button type="button" onClick={() => (st === 'running' || st === 'starting' ? setProgressView({ id: c.id, name: c.name, expected: 0, progress: null }) : handleViewReport(c))} style={{ ...secondaryButton, padding: '6px 10px' }}>
                                 <BarChart3 size={13} /> {st === 'running' || st === 'starting' ? 'Watch' : 'Report'}
                               </button>
+                            )}
+                            {st === 'paused' && (
+                              <>
+                                <button type="button" title="Send to the people who are left" onClick={() => setResumeModal(c)} style={{ ...secondaryButton, padding: '6px 10px' }}><Play size={13} /> Resume</button>
+                                <button type="button" title="Cancel this campaign" onClick={() => setCancelModal(c)} style={{ ...secondaryButton, padding: '6px 10px', color: TONES.red.fg }}><Ban size={13} /> Cancel</button>
+                              </>
                             )}
                             {c.status === 'failed' && (
                               <button type="button" title="Try again" onClick={() => handleRetry(c)} style={{ ...secondaryButton, padding: '6px 10px' }}><RefreshCw size={13} /> Retry</button>
@@ -1247,12 +1256,28 @@ export const CampaignsView = () => {
         </Modal>
       )}
 
+      {resumeModal && (
+        <ResumeDialog
+          campaign={resumeModal}
+          accept={HEADER_ACCEPT[resumeModal.header_format]}
+          onClose={() => { setResumeModal(null); fetchCampaigns({ quiet: true }); }}
+          onResumed={(res) => {
+            toast.success(`Resumed for ${formatNumber(res.queued)} ${res.queued === 1 ? 'person' : 'people'}`);
+            setResumeModal(null);
+            setProgressView({ id: resumeModal.id, name: resumeModal.name, expected: 0, progress: null });
+            fetchCampaigns({ quiet: true });
+          }}
+        />
+      )}
+
       {/* ── Cancel a scheduled campaign ── */}
       {cancelModal && (
         <Modal label="Cancel campaign" maxWidth={420}>
           <ModalHeader title="Cancel this campaign?" onClose={() => setCancelModal(null)} />
           <div style={{ padding: 20, fontSize: 13, color: C.text, lineHeight: 1.6 }}>
-            <strong>{cancelModal.name}</strong> was going to send on {formatInZone(cancelModal.scheduled_at, timezone, { withZone: true })}. If you cancel it, nothing will be sent. You can still see it in the list.
+            {cancelModal.status === 'paused'
+              ? <><strong>{cancelModal.name}</strong> is paused. If you cancel it, nobody else gets it and it cannot be resumed. You can still see it in the list.</>
+              : <><strong>{cancelModal.name}</strong> was going to send on {formatInZone(cancelModal.scheduled_at, timezone, { withZone: true })}. If you cancel it, nothing will be sent. You can still see it in the list.</>}
           </div>
           <div style={{ padding: '12px 20px', borderTop: `1px solid ${C.border}`, display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
             <button type="button" onClick={() => setCancelModal(null)} style={secondaryButton}>Keep it</button>
@@ -1393,13 +1418,13 @@ const ProgressModal = ({ view, timezone, onClose, onReport }) => {
   const done = Boolean(p?.done);
   const preparing = !p || (p.total === 0 && !done);
   const waitingForTomorrow = p && !done && p.queued > 0 && p.waiting_until && new Date(p.waiting_until) - new Date(p.server_time) > 10 * 60 * 1000;
-  const phase = done ? (p.status === 'completed' ? 'done' : 'failed') : preparing ? 'preparing' : waitingForTomorrow ? 'waiting' : 'sending';
+  const phase = done ? (p.status === 'completed' ? 'done' : p.status === 'paused' ? 'paused' : 'failed') : preparing ? 'preparing' : waitingForTomorrow ? 'waiting' : 'sending';
   const steps = [['preparing', 'Queued'], ['sending', 'Sending'], ['done', 'Done']];
-  const stepIndex = phase === 'preparing' ? 0 : phase === 'sending' || phase === 'waiting' ? 1 : 2;
+  const stepIndex = phase === 'preparing' ? 0 : ['sending', 'waiting', 'paused'].includes(phase) ? 1 : 2;
   return (
     <Modal label="Sending campaign" maxWidth={520}>
       <ModalHeader
-        title={done ? (phase === 'done' ? 'Campaign sent' : 'Campaign could not be sent') : 'Sending your campaign'}
+        title={done ? (phase === 'done' ? 'Campaign sent' : phase === 'paused' ? 'Campaign paused' : 'Campaign could not be sent') : 'Sending your campaign'}
         subtitle={view.name}
         onClose={onClose}
         extra={!done && <Pill tone="amber"><span className="cmp-pulse" style={{ width: 6, height: 6, borderRadius: 999, background: TONES.amber.fg }} /> Live</Pill>}
@@ -1449,6 +1474,7 @@ const ProgressModal = ({ view, timezone, onClose, onReport }) => {
               </p>
             )}
             {done && p.skipped > 0 && <p style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>Skipped contacts had not agreed to marketing messages, had asked you to stop, or had an invalid number.</p>}
+            {phase === 'paused' && <p style={{ fontSize: 12, color: TONES.amber.fg, marginTop: 8 }}>{p.paused_reason || 'Nothing more is sent until someone presses Resume.'}</p>}
             {done && phase === 'failed' && <p style={{ fontSize: 12, color: TONES.red.fg, marginTop: 8 }}>No message could be sent. Open the report to see why, fix it, and retry the failed messages.</p>}
           </>
         )}

@@ -1,6 +1,7 @@
 /**
  * Decides whether one more AI reply may go out for the current workspace,
  * and settles the cost after it did. Rules (Full Scope billing):
+ *   - an allowance of 0: the plan has no AI replies, and the wallet is never charged;
  *   - inside the plan allowance: free;
  *   - allowance used: each reply costs plan.ai_overage_price_paise from the
  *     wallet; the wallet must be able to pay before the reply is drafted;
@@ -26,6 +27,7 @@ const REASONS = Object.freeze({
   noPlan: 'AI replies are paused: this workspace has no active plan. Choose a plan in Settings > Billing.',
   legacyQuota: 'AI reply limit reached for this month: please reply yourself',
   trialCap: 'Your free trial includes 50 AI replies. You have used them all. Choose a plan to continue.',
+  notInPlan: 'AI replies are not included in this plan: please reply yourself.',
   walletEmpty: 'AI replies are paused: the plan allowance is used and the wallet is empty. Top up the wallet in Settings > Billing.',
 });
 
@@ -96,6 +98,7 @@ async function check(tenant, now = new Date()) {
   const used = await aiRepliesSince(periodStart);
   const base = { source: 'plan', used, allowance, period_start: periodStart, plan, subscription };
   if (allowance === -1) return { ...base, allowed: true, reason: null, left: null, charge_paise: 0 };
+  if (allowance <= 0) return { ...base, allowed: false, reason: REASONS.notInPlan, code: 'AI_NOT_IN_PLAN', left: 0, charge_paise: 0 };
   const left = Math.max(allowance - used, 0);
   if (left > 0) return { ...base, allowed: true, reason: null, left, charge_paise: 0 };
 
@@ -199,7 +202,7 @@ async function sendWithTrialLimit(gate, send) {
   // Include messages sent before the counter was introduced.
   await Subscriptions.updateOne(trial, { $max: { trial_replies: await aiRepliesSince(gate.period_start) } });
   const claim = await Subscriptions.updateOne({
-    ...trial, status: 'active', current_period_end: { $gt: new Date() },
+    ...trial, status: { $in: subscriptions.RUNNING_STATUSES }, current_period_end: { $gt: new Date() },
     trial_replies: { $lt: gate.allowance },
   }, { $inc: { trial_replies: 1 } });
   if (!claim.modifiedCount) {

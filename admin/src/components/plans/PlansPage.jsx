@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { fullDateTime } from '../../utils/time';
 import EditPlanDialog from './EditPlanDialog';
-import { FIELDS, featureWarnings, labelOf, rupees, showValue, withGst } from './planFields';
+import { FIELDS, featureWarnings, labelOf, rupees, sectionOrderWarnings, sectionWarnings, showValue, withGst } from './planFields';
 
 const TABS = [['full', 'Full app'], ['api', 'Messaging API']];
 const noDirty = () => false;
@@ -17,7 +17,7 @@ const CARD_SKIPS = ['name', 'price_inr', 'description', 'features', 'is_active']
 
 const PlanCard = ({ kind, plan, gstRate, canManage, onEdit }) => {
   const total = withGst(plan.price_inr, gstRate);
-  const warnings = kind === 'full' ? featureWarnings(plan) : [];
+  const warnings = kind === 'full' ? [...sectionWarnings(plan), ...featureWarnings(plan)] : [];
   return (
     <Panel className="gap-4 p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
@@ -34,7 +34,7 @@ const PlanCard = ({ kind, plan, gstRate, canManage, onEdit }) => {
       {plan.description && <p className="text-[13px] break-words text-muted-foreground">{plan.description}</p>}
       <dl className="flex flex-col gap-2 text-[13px]">
         {FIELDS[kind].filter((f) => !CARD_SKIPS.includes(f.key)).map(({ key, label }) => (
-          <div key={key} className="flex justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{showValue(kind, key, plan[key])}</dd></div>
+          <div key={key} className="flex justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="text-right font-medium tabular-nums">{showValue(kind, key, plan[key])}</dd></div>
         ))}
       </dl>
       {warnings.length > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{warnings.join(' ')}</p>}
@@ -95,6 +95,7 @@ const PlansPage = ({ canManage }) => {
       <Tabs label="Kind of plan" value={kind} options={TABS} isDirty={noDirty} onChange={(key) => setParams(key === 'api' ? { tab: 'api' } : {}, { replace: true })} />
       {error && <ErrorCard title="Could not load the plans" error={error} onRetry={load} />}
       {!shown && !error && <CardsSkeleton count={3} className="sm:grid-cols-2 xl:grid-cols-3" height="h-80" />}
+      {kind === 'full' && shown && sectionOrderWarnings(shown.plans).map((text) => <p key={text} className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{text}</p>)}
       {shown && (shown.plans.length ? (
         <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {shown.plans.map((plan) => <PlanCard key={plan.code} kind={kind} plan={plan} gstRate={shown.gst_rate_percent} canManage={canManage} onEdit={() => setEditing(plan)} />)}

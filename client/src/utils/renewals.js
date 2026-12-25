@@ -12,6 +12,7 @@ const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
 export function headline(item) {
   if (!item) return '';
   const what = item.kind === 'api_plan' ? 'API plan' : 'plan';
+  if (item.cancelled) return item.stage === 'expired' ? 'Your cancelled plan has ended' : `Cancelled, works until ${dateLabel(item.ends_at)}`;
   if (item.stage === 'expired') return item.trial ? 'Your trial has ended' : `Your ${what} has expired`;
   const verb = item.trial ? 'Your trial ends' : `Your ${what} expires`;
   return item.stage === 'today' ? `${verb} today` : `${verb} in ${days(item.days_left)}`;

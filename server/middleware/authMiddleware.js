@@ -251,7 +251,7 @@ const OAUTH_REDIRECT_PATHS = ['/auth/google', '/auth/callback', '/youtube/auth',
 
 // Platform staff routes. Optional permission check.
 function staffAuth(permission, { allowOAuthRedirects = false, allowLocked = false } = {}) {
-  return async (req, res, next) => {
+  const check = async (req, res, next) => {
     const { runAsSystem, can } = deps();
     if (allowOAuthRedirects && OAUTH_REDIRECT_PATHS.some((p) => req.path.endsWith(p))) {
       return runAsSystem(next, 'oauth-redirect');
@@ -273,6 +273,8 @@ function staffAuth(permission, { allowOAuthRedirects = false, allowLocked = fals
     }
     return runAsSystem(next, `staff:${resolved.user.id}`);
   };
+  check.staffOnly = true; // read by test/plan-access-routes.test.js
+  return check;
 }
 
 // Service calls (n8n, the server's own cron) must name the tenant they act for.

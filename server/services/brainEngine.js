@@ -23,6 +23,7 @@ const { systemLanguage, detectLanguage } = require('./replyLanguage');
 const { costOf } = require('./aiCost');
 const { AiReplyLogs, BrainDocs, BrainProfiles, Clients, Conversations, Leads, Messages } = require('../models');
 const aiAllowance = require('./billing/aiAllowance');
+const planAccess = require('./planAccess');
 
 // The same model the older reply workflow (WF1) uses.
 const BRAIN_MODEL = process.env.AI_BRAIN_MODEL || 'openai/gpt-4o-mini';
@@ -299,9 +300,12 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
   const businessOpen = prompts.isOpenNow(brain.profile, now);
   // Clinics and schools book appointments in our own calendar; everyone else
   // keeps the Google Meet flow.
-  const appointmentMode = brain.profile?.booking_mode === 'appointments';
+  // Without Plugins in the plan the AI neither offers nor books times; meetings
+  // that are already booked stay, with their reminders.
+  const canBook = (await planAccess.allows('plugins', { tenant, kind: 'ai', what: 'AI booking' })).ok;
+  const appointmentMode = canBook && brain.profile?.booking_mode === 'appointments';
   const appointmentSettings = appointmentMode ? appointmentRules.settingsFromProfile(brain.profile) : null;
-  const bookingContext = appointmentMode ? null : await booking.context(lead);
+  const bookingContext = !canBook ? { locked: true } : appointmentMode ? null : await booking.context(lead);
   let appointmentContext = null;
   if (appointmentMode) {
     const next = await appointments.nextFor(lead.id, now);
@@ -333,6 +337,7 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
     await finish({ status: 'no_send', handoff: false, handoff_reason: 'Left alone: this chat is for another brand on this number', language: language.code, model: BRAIN_MODEL, ...costOf(usage), latency_ms: latency });
     return { sent: false, reason: 'This chat is for another brand on this number: left for the team', out_of_scope: true };
   }
+  if (!canBook) Object.assign(output, { meeting: null, appointment: null });
   let { afterHours } = result;
   let bookedAppointment = null;
   let draftToSave;
@@ -413,6 +418,13 @@ async function respond({ io, tenant, leadId, messageId, send, now = new Date() }
     }
   }
 
+  // The plan may have ended while the reply was written: the chat stays with the team.
+  const still = await planAccess.allows('ai_brain', { tenant, kind: 'ai', what: 'AI reply' });
+  if (!still.ok) {
+    await finish({ ...trace, status: 'no_send' });
+    return { sent: false, reason: still.reason, code: still.code };
+  }
+
   let sentId;
   try {
     sentId = await aiAllowance.sendWithTrialLimit(gate, () => send(output.reply));
@@ -477,7 +489,7 @@ async function sandbox({ brain, clientId, message, history = [], keywordRule = t
     message,
     businessOpen: prompts.isOpenNow(brain.profile, now),
     left: null,
-    bookingContext: await booking.context(null),
+    bookingContext: (await planAccess.allows('plugins', { kind: 'ai', what: 'AI booking (test)' })).ok ? await booking.context(null) : { locked: true },
     now,
   });
   return { ...output, retrieved: docs.map((d) => d.title || d.doc_type), latency_ms: latency };

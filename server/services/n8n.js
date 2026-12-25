@@ -14,4 +14,18 @@ function postToN8n(url, body) {
   return axios.post(url, body, { timeout: 15000, headers: n8nHeaders() });
 }
 
-module.exports = { n8nHeaders, postToN8n };
+/**
+ * Asks n8n to send the welcome template to a new lead. A system message of a
+ * workspace with a running plan: without one the lead is saved and nothing is
+ * sent. The lead is never lost, whatever happens here.
+ */
+async function sendWelcome(lead) {
+  const url = process.env.N8N_NEW_LEAD_WEBHOOK_URL;
+  if (!url) return false;
+  const plan = await require('./planAccess').planRuns({ tenantId: lead.tenant_id, kind: 'message', what: 'welcome message' });
+  if (!plan.ok) return false;
+  await postToN8n(url, lead);
+  return true;
+}
+
+module.exports = { n8nHeaders, postToN8n, sendWelcome };

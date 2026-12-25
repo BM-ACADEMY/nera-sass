@@ -188,6 +188,7 @@ export const STATUS_META = {
   scheduled: { label: 'Scheduled', tone: 'blue' },
   starting: { label: 'Starting', tone: 'blue' },
   running: { label: 'Sending', tone: 'amber' },
+  paused: { label: 'Paused', tone: 'amber' },
   completed: { label: 'Completed', tone: 'green' },
   failed: { label: 'Failed', tone: 'red' },
   cancelled: { label: 'Cancelled', tone: 'grey' },

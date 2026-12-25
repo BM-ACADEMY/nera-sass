@@ -19,7 +19,7 @@ export const PAYMENTS_SOON_NOTICE = 'Online payment opens soon. To change your p
 // Plan replies used, as a 0-100 bar; null when the plan has no limit.
 export function allowanceBar(ai) {
   if (!ai || ai.allowance == null || ai.allowance < 0) return null;
-  if (ai.allowance === 0) return { percent: 100, tone: 'error', label: 'No AI replies included' };
+  if (ai.allowance === 0) return null; // a plan without AI replies
   const used = Math.min(Number(ai.used || 0), ai.allowance);
   const percent = Math.round((used / ai.allowance) * 100);
   const leftFraction = (ai.allowance - used) / ai.allowance;
@@ -31,6 +31,7 @@ export function allowanceBar(ai) {
 export function aiStatusLine(summary) {
   const ai = summary?.ai;
   if (!ai) return '';
+  if (ai.allowance === 0) return 'AI replies are not included in this plan.';
   if (!ai.allowed) return ai.reason || 'AI replies are paused.';
   if (ai.source === 'legacy') return `${ai.left} AI replies left this month on your workspace quota.`;
   if (ai.source === 'none') return 'AI replies are on with no limit.';
@@ -53,6 +54,46 @@ export function trialLine(summary) {
   const cap = sub.ai_reply_cap ?? summary?.ai?.allowance ?? 0;
   const used = Math.min(Number(summary?.ai?.used || 0), cap);
   return `Free trial · ends ${trialDate(sub.current_period_end)} · AI replies ${used} of ${cap}`;
+}
+
+const day = (value) => new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+
+// A cancelled plan keeps working until the end of the paid period.
+export const cancelledLine = (sub) => (sub?.cancelled && sub.status === 'active' ? `Cancelled, works until ${day(sub.current_period_end)}` : '');
+
+const isAiLine = (text) => /\bAI repl(y|ies)\b/i.test(text);
+const counted = (n, one) => `${Number(n).toLocaleString('en-IN')} ${one}${Number(n) === 1 ? '' : 's'}`;
+
+/**
+ * The list on a plan card: { text, included }. When plans open sections
+ * (`enforced`) it comes from the plan's real sections and limits, and what is
+ * not included is listed last. Otherwise from the plan's own texts, as nothing
+ * is locked. `labels`: [{ key, label }] in menu order.
+ */
+export function planLines(plan, { enforced = false, labels = [] } = {}) {
+  const opens = (key) => !Array.isArray(plan.sections) || plan.sections.includes(key);
+  const yes = (text) => ({ text, included: true });
+  const replies = plan.ai_replies_month;
+  const ai = [];
+  if (replies !== 0 && (!enforced || opens('ai_brain'))) {
+    const after = plan.ai_overage_price_paise > 0 ? `, then ${formatInr(plan.ai_overage_price_paise)} each` : '';
+    ai.push(yes(replies === -1 ? 'Unlimited AI replies' : `${Number(replies).toLocaleString('en-IN')} AI replies a month${after}`));
+  }
+  const seat = plan.extra_seat_price_inr > 0 ? [yes(`Extra seat ${formatRupees(plan.extra_seat_price_inr)}`)] : [];
+  if (!enforced) return [...plan.features.filter((text) => !isAiLine(text)).map(yes), ...ai, ...seat];
+  const sections = labels.filter(({ key }) => key !== 'dashboard');
+  return [
+    ...sections.filter(({ key }) => opens(key)).map(({ label }) => yes(label)),
+    ...ai, yes(counted(plan.seats_included, 'seat')), yes(counted(plan.numbers_included, 'WhatsApp number')), ...seat,
+    ...sections.filter(({ key }) => !opens(key)).map(({ label }) => ({ text: label, included: false })),
+  ];
+}
+
+// The date a smaller plan can be bought: the server refuses it while a bigger
+// paid plan runs (DOWNGRADE_AT_RENEWAL). null when it can be bought now.
+export function availableFrom(plan, subscription, current = null) {
+  if (!subscription || subscription.status !== 'active' || subscription.trial || subscription.plan_code === plan.code) return null;
+  return current?.sort_order != null && plan.sort_order < current.sort_order ? day(subscription.current_period_end) : null;
 }
 
 // Button text on a plan card given the current subscription. The order of the

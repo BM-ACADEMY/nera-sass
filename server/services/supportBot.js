@@ -48,7 +48,7 @@ async function customerFacts(role) {
   let plan = 'none, this workspace never had a plan';
   if (subscription) {
     const live = subscriptions.isLive(subscription);
-    plan = `${subscription.plan_name}${subscription.trial ? ' (free trial)' : ''}, ${live ? 'active until' : 'ended on'} ${day(subscription.current_period_end)}`;
+    plan = `${subscription.plan_name}${subscription.trial ? ' (free trial)' : ''}, ${!live ? 'ended on' : subscription.status === 'cancelled' ? 'cancelled, works until' : 'active until'} ${day(subscription.current_period_end)}`;
   }
   let whatsapp = 'not connected';
   if (brands.length) whatsapp = brands.some((b) => b.whatsapp_status === 'verified') ? 'connected' : 'added, connection not finished';

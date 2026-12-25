@@ -4,7 +4,7 @@
  * arrive through `ctx`.
  */
 const { currentTenantId } = require('../../services/tenantContext');
-const { postToN8n } = require('../../services/n8n');
+const { sendWelcome } = require('../../services/n8n');
 const aiAutomation = require('../../services/aiAutomation');
 const consent = require('../../services/consent');
 const { requirePermission, can, requireSection, LEAD_WORK } = require('../../services/permissions');
@@ -154,7 +154,7 @@ app.post('/api/leads', auth, requireSection('leads'), async (req, res) => {
     // n8n sends the welcome template back through /api/internal/send-template;
     // it never receives a WhatsApp credential.
     if (process.env.N8N_NEW_LEAD_WEBHOOK_URL) {
-      postToN8n(process.env.N8N_NEW_LEAD_WEBHOOK_URL, {
+      sendWelcome({
         lead_id: rows[0].id,
         tenant_id: currentTenantId(),
         name: rows[0].name,

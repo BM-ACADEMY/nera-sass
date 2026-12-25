@@ -4,8 +4,9 @@
  * stops. Read only: a lapsed plan stays lapsed.
  *
  * Days are counted in India time. Left out: a plan without an end date (set by
- * staff), a cancelled subscription, and an API plan while the Messaging API is
- * switched off (it could not be renewed). Runs in the tenant context.
+ * staff), a cancelled plan that ended more than 7 days ago, and an API plan
+ * while the Messaging API is switched off (it could not be renewed). A cancelled
+ * plan that still runs carries `cancelled: true`: it works until its end date. Runs in the tenant context.
  */
 const { Tenants } = require('../../models');
 const { runAsSystem, requireTenantId } = require('../tenantContext');
@@ -13,6 +14,7 @@ const gate = require('../messagingApiGate');
 const rules = require('../messagingApiRules');
 const workspaceType = require('../workspaceType');
 const { DEFAULT_SEATS } = require('./limits');
+const { SECTION_LABELS } = require('../permissions');
 const plansService = require('./plans');
 const apiPlans = require('./apiPlans');
 const periods = require('./paidPeriods');
@@ -50,6 +52,15 @@ function subscriptionStops({ sub, plan, tenant, messagingApi }) {
   return stops;
 }
 
+/** The sections that lock when this plan ends. Empty while plans lock nothing (PLAN_ACCESS_MODE). */
+function locksOf(tenant, plan, subscription, now) {
+  const planAccess = require('../planAccess'); // here: it reads the billing services itself
+  if (!planAccess.enforced()) return [];
+  const extras = new Set(planAccess.runningExtras(tenant, new Date(Math.max(now, new Date(subscription.current_period_end)))).map((row) => row.section));
+  const held = plansService.withTerms(plan, periods.at(subscription.periods, new Date(Math.min(now, new Date(subscription.current_period_end) - 1)))?.terms);
+  return (held?.sections || plansService.PLAN_SECTIONS).filter((section) => !extras.has(section)).map((section) => ({ section, label: SECTION_LABELS[section] }));
+}
+
 const apiPlanStops = (plan) => [
   `Your allowance of ${count(plan.messages_month)} messages a month ends.`,
   'Usage alerts at 80% and 100% of the plan stop.',
@@ -57,20 +68,24 @@ const apiPlanStops = (plan) => [
 
 async function due(now = new Date()) {
   const tenantId = requireTenantId();
-  const tenant = await runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, id: 1, messaging_api: 1, workspace_type: 1, ai_reply_quota_month: 1 }).lean(), 'billing:renewals');
+  const tenant = await runAsSystem(() => Tenants.findOne({ id: tenantId }, { _id: 0, id: 1, messaging_api: 1, workspace_type: 1, ai_reply_quota_month: 1, extra_sections: 1 }).lean(), 'billing:renewals');
   const api = gate.settingsOf(tenant, now);
   const items = [];
 
   if (!workspaceType.isApiOnly(tenant)) {
     const sub = await subscriptions.current();
-    const at = sub?.current_period_end && sub.status !== 'cancelled' ? stageOf(sub.current_period_end, now) : null;
+    // Also after the daily job marked it expired: cancelled_at stays on the row.
+    const cancelled = Boolean(sub && (sub.status === 'cancelled' || (sub.cancelled_at && sub.status === 'expired')));
+    const longOver = cancelled && now - new Date(sub.current_period_end) > FIRST_STAGE_DAYS * subscriptions.DAY_MS;
+    const at = sub?.current_period_end && !longOver ? stageOf(sub.current_period_end, now) : null;
     if (at) {
       const plan = await plansService.planById(sub.plan_id);
       items.push({
-        kind: 'subscription', plan_code: sub.plan_code, plan_name: `${sub.plan_name} plan`, trial: Boolean(sub.trial),
+        kind: 'subscription', plan_code: sub.plan_code, plan_name: `${sub.plan_name} plan`, trial: Boolean(sub.trial), cancelled,
         ends_at: sub.current_period_end, ...at, period_label: 'a month',
         // A plan that is no longer sold cannot be renewed online.
         price: plan?.is_active ? plansService.withGst(plansService.toPaise(plan.price_inr)) : null,
+        locks: locksOf(tenant, plan, sub, now),
         stops: subscriptionStops({ sub, plan: plansService.withTerms(plan, periods.at(sub.periods, now)?.terms), tenant, messagingApi: api.enabled }),
       });
     }

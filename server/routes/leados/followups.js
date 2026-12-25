@@ -6,7 +6,7 @@
 const sendPolicy = require('../../services/sendPolicy');
 const numberHealth = require('../../services/numberHealth');
 const { SOURCE_KINDS, normalizeSourceKind, sourceFilter } = require('../../services/leadSources');
-const { requirePermission, requireSection, LEAD_WORK } = require('../../services/permissions');
+const { requirePermission, requireSection, requirePlan, LEAD_WORK } = require('../../services/permissions');
 const activity = require('../../services/activity');
 const leadLabels = require('../../services/leadLabels');
 module.exports = function registerFollowupsRoutes(app, ctx) {
@@ -108,7 +108,7 @@ app.post('/api/whatsapp/check-24h', auth, requireSection(LEAD_WORK), async (req,
 });
 
 // POST /api/communication/send-template - Send WhatsApp template
-app.post('/api/communication/send-template', auth, requireSection(LEAD_WORK), async (req, res) => {
+app.post('/api/communication/send-template', auth, requireSection(LEAD_WORK, { plan: ['templates'] }), async (req, res) => {
   try {
     const { lead_id, template_name, template_params } = req.body;
 
@@ -180,7 +180,7 @@ app.post('/api/communication/send-template', auth, requireSection(LEAD_WORK), as
 });
 
 // POST /api/ai/followup - Generate and send AI follow-up text
-app.post('/api/ai/followup', auth, requireSection('followups'), async (req, res) => {
+app.post('/api/ai/followup', auth, requireSection('followups'), requirePlan('ai_brain'), async (req, res) => {
   try {
     const { lead_id, prompt } = req.body;
 

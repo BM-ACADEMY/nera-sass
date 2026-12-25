@@ -34,7 +34,8 @@ module.exports = defineModel('campaign_message_queue', {
   content: { type: String },
   msg_type: { type: String },
   source: { type: String },
-  // pending | processing | sent | failed | skipped | cancelled
+  // pending | processing | sent | failed | skipped | cancelled | paused (its
+  // campaign is paused: never claimed until someone resumes it)
   status: { type: String, default: "pending" },
   attempts: { type: Number, default: 0 },
   next_attempt_at: { type: Date },

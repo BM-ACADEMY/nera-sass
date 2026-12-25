@@ -18,6 +18,8 @@ export const SETTINGS_SECTIONS = [
   // Activity log: who in the workspace did what. Owners and admins only
   // (permissions.view_activity; GET /api/activity answers 403 to other roles).
   { key: 'activity', title: 'Activity', text: 'See who in your team changed what, and when.', permission: 'view_activity' },
+  // Export and deletion of customer data: Owners (the server's 'workspace.export').
+  { key: 'data', title: 'Customer data', text: 'Export your data, or delete the data of one contact.', permission: 'export_workspace' },
   // Facebook Lead Ads: owners and admins (permissions.manage_integrations,
   // the server's 'integrations.manage').
   { key: 'integrations', title: 'Integrations', text: 'Connect your Facebook Page to receive Lead Form ad leads.', permission: 'manage_integrations' },
@@ -30,7 +32,7 @@ export const canViewActivity = (role) => role === 'owner';
 // (GET /api/tenant permissions).
 // Sections an API only workspace does not get (automated replies, Facebook
 // lead ads belong to the full app).
-export const FULL_APP_SETTINGS = ['brand', 'integrations'];
+export const FULL_APP_SETTINGS = ['brand', 'data', 'integrations'];
 
 export function settingsSections(permissions, apiOnly = false) {
   return SETTINGS_SECTIONS.filter((s) => (!s.permission || Boolean(permissions?.[s.permission])) && !(apiOnly && FULL_APP_SETTINGS.includes(s.key)));

@@ -15,11 +15,12 @@ const WORKSPACE_TYPES = ['full', 'api_only'];
 const API_ONLY_SECTIONS = ['dashboard', 'templates'];
 
 // Template categories an api_only workspace may create, edit and submit. The
-// Messaging API sends OTPs with AUTHENTICATION templates and notifications with
-// UTILITY templates, and refuses MARKETING (messagingApiRules.templateAllowed).
+// Messaging API sends OTPs with AUTHENTICATION templates. UTILITY templates made
+// before this rule stay visible, can be deleted, and approved ones keep working
+// on the notifications endpoint (messagingApiRules.templateAllowed).
 // The first one is preselected. The panel gets this list from the server, so
 // this is the only place to change it.
-const API_ONLY_TEMPLATE_CATEGORIES = ['AUTHENTICATION', 'UTILITY'];
+const API_ONLY_TEMPLATE_CATEGORIES = ['AUTHENTICATION'];
 
 const typeOf = (tenant) => (tenant && tenant.workspace_type === 'api_only' ? 'api_only' : 'full');
 const isApiOnly = (tenant) => typeOf(tenant) === 'api_only';
@@ -36,7 +37,7 @@ const templateCategoryAllowed = (tenant, ...categories) => {
   return !allowed || categories.every((c) => allowed.includes(String(c || '').trim().toUpperCase()));
 };
 const CATEGORY_NOT_ALLOWED = Object.freeze({
-  error: 'This template category is not available in an API-only workspace. Use Authentication or Utility.', code: 'CATEGORY_NOT_ALLOWED',
+  error: 'This template category is not available in an API-only workspace. Use Authentication.', code: 'CATEGORY_NOT_ALLOWED',
 });
 
 module.exports = {

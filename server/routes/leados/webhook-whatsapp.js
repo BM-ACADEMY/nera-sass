@@ -10,6 +10,7 @@ const { MetaWhatsappTemplates, CampaignMessageQueue } = require('../../models');
 const messagingApiReceipts = require('../../services/messagingApiReceipts');
 const { notifyStaff, notifyWorkspace } = require('../../services/realtime');
 const alerts = require('../../services/alerts');
+const planAccess = require('../../services/planAccess');
 const campaignStats = require('../../services/campaignStats');
 const { cleanReasonCode } = require('../../services/templateRejection');
 module.exports = function registerWebhookWhatsappRoutes(app, ctx) {
@@ -449,7 +450,8 @@ app.post('/webhook/whatsapp', requireMetaSignature, async (req, res) => {
             }
 
             // Audio transcription
-            if (msg.type === 'audio' && msg.audio?.id && openRouter.isConfigured) {
+            // Written out by the AI only with AI Brain in the plan; the voice note itself is always saved.
+            if (msg.type === 'audio' && msg.audio?.id && openRouter.isConfigured && (await planAccess.allows('ai_brain', { tenantId: client.tenant_id, kind: 'ai', what: 'voice note transcription' })).ok) {
               try {
                 const waToken = lead.client_wa_token || client?.wa_access_token;
                 if (waToken) {

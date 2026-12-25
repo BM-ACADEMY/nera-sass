@@ -14,7 +14,8 @@ const express = require('express');
 const { auth } = require('../middleware/authMiddleware');
 const { requirePermission, can } = require('../services/permissions');
 const { seatUsage } = require('../services/entitlements');
-const { MetaWhatsappPhoneNumbers, Clients } = require('../models');
+const { numbersInUse } = require('../services/billing/limits');
+const planAccess = require('../services/planAccess');
 const { runAsSystem } = require('../services/tenantContext');
 const billing = require('../services/billing');
 const { INCLUDED_OTPS } = require('../services/messagingApiRules');
@@ -54,13 +55,6 @@ function requirePaymentsOn(req, res, next) {
   return res.status(403).json({ error: PAYMENTS_OFF_MESSAGE, code: 'PAYMENTS_OFF' });
 }
 
-// WhatsApp numbers this workspace has connected (read only; the sending code is untouched).
-async function numbersInUse(tenantId) {
-  const brand = await Clients.findOne({}, { _id: 0, id: 1, phone_number_id: 1 }).lean();
-  const linked = await runAsSystem(() => MetaWhatsappPhoneNumbers.countDocuments({ client_id: brand?.id ?? -1, platform_inbox: { $ne: true } }), 'billing');
-  return Math.max(linked, brand?.phone_number_id ? 1 : 0);
-}
-
 // GET /api/billing/plans — the price list (any signed-in member).
 router.get('/plans', async (req, res) => {
   try {
@@ -80,7 +74,7 @@ router.get('/summary', async (req, res) => {
       billing.subscriptions.current(),
       billing.wallet.balancePaise(),
       seatUsage(tenantId),
-      numbersInUse(tenantId),
+      numbersInUse(),
       billing.aiAllowance.check(req.tenant, now),
       billing.limits(null, now),
       billing.alerts.recent(10),
@@ -109,7 +103,7 @@ router.get('/summary', async (req, res) => {
       payments_enabled: paymentsEnabled,
       wallet_topup_enabled: walletTopupsEnabled(),
       payments: { enabled: paymentsEnabled && billing.razorpay.isConfigured(), key_id: paymentsEnabled ? billing.razorpay.keyId() : null },
-      meta_billing_note: 'WhatsApp conversation charges are billed to you by Meta directly. The wallet pays only for AI replies beyond your plan, extra seats and extra numbers.',
+      meta_billing_note: 'WhatsApp conversation charges are billed to you by Meta directly. The wallet pays only for AI replies beyond your plan and extra seats.',
       permissions: { manage_billing: can(req.identity, 'billing.manage') },
     });
   } catch (error) {
@@ -248,6 +242,7 @@ router.post('/subscription/cancel', requirePermission('billing.manage'), async (
   try {
     const sub = await billing.subscriptions.cancel({});
     if (!sub) return res.status(404).json({ error: 'This workspace has no plan to cancel' });
+    planAccess.announce(req.identity.tenantId, 'plan_cancelled');
     res.json({ subscription: billing.subscriptions.publicSubscription(sub) });
   } catch (error) {
     fail(res, error, 'cancel');

@@ -33,6 +33,7 @@ const TENANT_SCOPED = new Map([
   ['failed_webhooks', { optional: true }],
   // LeadOS data
   ['leads', {}],
+  ['plan_access_reports', {}],
   ['conversations', {}],
   ['messages', {}],
   ['media_files', { optional: true }],

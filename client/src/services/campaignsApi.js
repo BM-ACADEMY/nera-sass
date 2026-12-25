@@ -5,7 +5,7 @@
  * the upload and the sample download need FormData / a file, so they use fetch
  * with the same token.
  */
-import { api, API_URL } from './api.js';
+import { api, API_URL, onPlanLocked } from './api.js';
 
 const authHeaders = () => {
   const token = api.token || localStorage.getItem('leados_token');
@@ -36,6 +36,10 @@ export const campaignsApi = {
   cancel(id) {
     return api.request(`/api/campaigns/${id}/cancel`, { method: 'POST' });
   },
+  /** Starts a paused campaign again: { queued, opted_out }; 409 codes ask for more in the body. */
+  resume(id, body) {
+    return api.request(`/api/campaigns/${id}/resume`, { method: 'POST', body: JSON.stringify(body || {}) });
+  },
   /** Sends the failed messages of a finished campaign again: { queued, waiting, opted_out }. */
   retryFailed(id, headerMediaId) {
     return api.request(`/api/campaigns/${id}/retry-failed`, { method: 'POST', body: JSON.stringify(headerMediaId ? { header_media_id: headerMediaId } : {}) });
@@ -65,6 +69,7 @@ export const campaignsApi = {
       throw failure(0, null, 'Could not reach the server. Check your internet connection and try again.');
     }
     const data = await response.json().catch(() => null);
+    if (!response.ok) await onPlanLocked(response.status, data);
     if (!response.ok) throw failure(response.status, data, 'Could not process this list. Please try again.');
     return data;
   },
@@ -95,6 +100,7 @@ export const campaignsApi = {
       throw failure(0, null, 'Could not reach the server. Check your internet connection and try again.');
     }
     const data = await response.json().catch(() => null);
+    if (!response.ok) await onPlanLocked(response.status, data);
     if (!response.ok) throw failure(response.status, data, 'Could not upload the file. Please try again.');
     return data;
   },
@@ -105,6 +111,7 @@ export const campaignsApi = {
     const response = await fetch(`${API_URL}/api/campaigns/audience/sample?${query}`, { headers: authHeaders() });
     if (!response.ok) {
       const data = await response.json().catch(() => null);
+      await onPlanLocked(response.status, data);
       throw failure(response.status, data, 'Could not download the sample file.');
     }
     const blob = await response.blob();

@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import { Building2, Globe, Mail, Phone, MapPin, FileText, ShieldCheck, ArrowRight, Lock } from 'lucide-react';
@@ -46,6 +46,10 @@ import { LoginScreen } from './views/auth/LoginScreen.jsx';
 import { SetPasswordPage } from './views/auth/SetPasswordPage.jsx';
 import { ChangePasswordRequired } from './views/auth/ChangePasswordRequired.jsx';
 import { api } from './services/api.js';
+import { useWorkspace } from './hooks/useWorkspace.js';
+import { lockOf, menuItemOf, pageLocked } from './utils/planAccess.js';
+import { PlanAccessContext, usePlanAccess } from './components/plan/PlanAccessContext.js';
+import { PlanLocked } from './components/plan/PlanLocked.jsx';
 import { isApiOnly, hiddenForWorkspace } from './views/developer/workspaceTypePolicy.js';
 import { ApiOnlyContext } from './views/developer/ApiOnlyContext.js';
 import { SupportChatContext } from './views/support/SupportChatContext.js';
@@ -90,12 +94,17 @@ function NoAccess({ home }) {
   );
 }
 
-// Shows the page only to people with that section (Owners have all). The
+// Shows the page only to people with that section (Owners have all) and only
+// when the plan includes it. The
 // dashboard, the first page after sign-in, sends others to their first page.
 function SectionRoute({ user, section, children, sendHome = false }) {
   const sections = mySections(user);
-  if (hasSection(sections, section)) return children;
-  const home = homePath(sections, MENU);
+  const { access } = usePlanAccess();
+  const { pathname } = useLocation();
+  const lock = lockOf(access, section);
+  if (hasSection(sections, section)) return lock ? <PlanLocked lock={lock} title={menuItemOf(MENU, pathname)?.label} /> : children;
+  const opened = (sections || []).filter((key) => !lockOf(access, key));
+  const home = homePath(sections && opened.length ? opened : sections, MENU);
   return sendHome ? <Navigate to={home} replace /> : <NoAccess home={home} />;
 }
 
@@ -131,13 +140,13 @@ const OWN_LOOK = ['/inbox', '/whatsapp', '/templates'];
 
 const ASSISTANT_SUGGESTIONS = ['How many leads this week?', 'Which templates are approved?', 'How much of my plan is used?'];
 const askAssistant = (messages) => api.askAssistant(messages);
+const openPageLocked = (data) => pageLocked(MENU, window.location.pathname, data.plan_access);
 
 function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [workspace, setWorkspace] = useState(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const { workspace, failed, reload } = useWorkspace(openPageLocked);
+  const planAccess = useMemo(() => ({ access: workspace?.plan_access || null, manage: Boolean(workspace?.permissions?.manage_billing) }), [workspace]);
   const [reminderBusy, setReminderBusy] = useState(true);
   const [chatOpen, setChatOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -157,19 +166,6 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
   let cornerRoom = '';
   if (supportChat) cornerRoom = 'pb-16';
   if (assistantShown) cornerRoom = supportChat ? 'pb-28' : 'pb-16';
-  useEffect(() => {
-    let active = true;
-    api.getTenant()
-      .then((data) => {
-        if (!['full', 'api_only'].includes(data?.tenant?.workspace_type)) {
-          throw new Error('Missing workspace type');
-        }
-        if (active) setWorkspace(data);
-      })
-      .catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [attempt]);
-
   // Keep the displayed name and role in step with the server (display only;
   // the server checks the role on every request).
   useEffect(() => {
@@ -182,10 +178,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
     return (
       <div className="flex h-svh items-center justify-center gap-3 p-4 text-sm text-muted-foreground" role="alert">
             Could not load your workspace.
-            <button className="text-primary underline" onClick={() => {
-              setFailed(false);
-              setAttempt((value) => value + 1);
-            }}>Retry</button>
+            <button className="text-primary underline" onClick={() => reload()}>Retry</button>
             <button onClick={logout}>Sign out</button>
       </div>
     );
@@ -200,6 +193,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
       <Toaster position="top-right" containerStyle={{ zIndex: 999999 }} toastOptions={{ style: { background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155' } }} />
       {/* Same shell as the admin panel: shadcn sidebar + inset with a sticky top bar. */}
       <ApiOnlyContext.Provider value={apiOnly}>
+      <PlanAccessContext.Provider value={planAccess}>
       <SupportChatContext.Provider value={workspace.support_chat_enabled ? openChat : null}>
       <SidebarProvider className="h-svh overflow-hidden">
         <AppSidebar workspace={workspace} onLogout={logout} />
@@ -260,6 +254,7 @@ function AppLayout({ user, logout, leadRefresh, setLeadRefresh }) {
           onOpenChange={(open) => { setAssistantOpen(open); if (open) setChatOpen(false); }} />
       )}
       </SupportChatContext.Provider>
+      </PlanAccessContext.Provider>
       </ApiOnlyContext.Provider>
     </>
   );

@@ -28,7 +28,7 @@ const alerts = require('./alerts');
 const customerAlerts = require('../alerts');
 const razorpay = require('./razorpay');
 const invoices = require('./invoices');
-const { notifyStaff } = require('../realtime');
+const { notifyStaff, notifyWorkspace } = require('../realtime');
 
 class BillingError extends Error {
   constructor(status, message, code) {
@@ -292,6 +292,7 @@ async function fulfil(order, { paymentId, source, now = new Date() }) {
     }
     await BillingOrders.updateOne({ id: fresh.id }, { $set: changes });
     notifyStaff('nav:changed'); // the Payments dot in the admin sidebar
+    if (fresh.purpose !== 'wallet_topup') notifyWorkspace('workspace:changed', { reason: 'payment' }); // every open tab loads its plan again
     if (fresh.purpose === 'subscription' || fresh.purpose === 'api_plan') {
       // Issued in the same flow as the plan. The payment is already safe, so an
       // error here does not undo it: invoices.issueMissing (job in server.js)
@@ -404,7 +405,9 @@ async function handleWebhook({ rawBody, signature, event }) {
  * Tenant context; returns the new subscription and wallet balance.
  */
 async function buyExtra({ kind, quantity = 1, userId = null, now = new Date() }) {
-  if (!['seat', 'number'].includes(kind)) throw new BillingError(400, 'kind must be seat or number');
+  // A workspace can use one WhatsApp number today, so a second one is not sold.
+  if (kind === 'number') throw new BillingError(409, 'Extra WhatsApp numbers are not available yet. Your wallet was not charged.', 'EXTRA_NUMBERS_NOT_SOLD');
+  if (kind !== 'seat') throw new BillingError(400, 'kind must be seat');
   const count = Number(quantity);
   if (!Number.isInteger(count) || count < 1 || count > 50) throw new BillingError(400, 'quantity must be between 1 and 50');
   const live = await subscriptions.active(null, now);
@@ -448,13 +451,18 @@ async function buyExtra({ kind, quantity = 1, userId = null, now = new Date() })
 
 /**
  * Daily job: a subscription whose paid period ended is marked expired, and
- * its owner told. Nothing is deleted. Runs in the system context.
+ * its owner told. A cancelled plan ends the same way; one that ended longer ago
+ * (before cancelled plans were part of this job) is marked without a notice.
+ * Nothing is deleted. Runs in the system context.
  */
 async function expireLapsed(now = new Date()) {
-  const lapsed = await runAsSystem(() => Subscriptions.find({ status: 'active', current_period_end: { $lte: now } }, { _id: 0, id: 1, tenant_id: 1, plan_name: 1 }).lean(), 'billing:expire');
+  const lapsed = await runAsSystem(() => Subscriptions.find({ status: { $in: subscriptions.RUNNING_STATUSES }, current_period_end: { $lte: now } }, { _id: 0, id: 1, tenant_id: 1, plan_name: 1, status: 1, current_period_end: 1 }).lean(), 'billing:expire');
   for (const sub of lapsed) {
     await runAsTenant(sub.tenant_id, async () => {
-      await Subscriptions.updateOne({ id: sub.id, status: 'active' }, { $set: { status: 'expired', updated_at: now } });
+      const marked = await Subscriptions.updateOne({ id: sub.id, status: sub.status, current_period_end: { $lte: now } }, { $set: { status: 'expired', updated_at: now } });
+      if (!marked.modifiedCount) return;
+      notifyWorkspace('workspace:changed', { reason: 'plan_ended' });
+      if (sub.status === 'cancelled' && now - new Date(sub.current_period_end) > 2 * subscriptions.DAY_MS) return;
       await alerts.raise({ key: `plan_expired:${sub.id}:${now.toISOString().slice(0, 10)}`, kind: 'plan_expired', message: `Your ${sub.plan_name} plan has ended. Renew it in Settings > Billing to keep AI replies on.`, meta: {} });
     });
   }

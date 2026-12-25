@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-  FiCreditCard, FiPackage, FiZap, FiUsers, FiSmartphone, FiPlus, FiRefreshCw, FiAlertTriangle, FiCheck, FiExternalLink, FiInfo,
+  FiCreditCard, FiPackage, FiZap, FiUsers, FiSmartphone, FiPlus, FiRefreshCw, FiAlertTriangle, FiCheck, FiExternalLink, FiInfo, FiLock,
 } from 'react-icons/fi';
 import { api } from '../../services/api.js';
 import {
   formatInr, formatRupees, canManageBilling, allowanceBar, aiStatusLine, planAction, validTopup, ledgerLabel,
-  paymentsOpen, PAYMENTS_SOON_NOTICE, isTrial, trialLine,
+  paymentsOpen, PAYMENTS_SOON_NOTICE, isTrial, trialLine, planLines, availableFrom, cancelledLine,
 } from '../settings/billingPolicy.js';
 import { Callout, FormRow } from '../settings/SettingsKit.jsx';
+import { SECTIONS as SECTION_LABELS } from '../settings/teamPolicy.js';
+import { usePlanAccess } from '../../components/plan/PlanAccessContext.js';
+import { willLock } from '../../utils/planAccess.js';
+import { BILLING_CHANGED } from '../../utils/renewals.js';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -58,6 +64,14 @@ export default function BillingPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((key) => key + 1), []);
   useBillingChanged(load);
+  const { access } = usePlanAccess();
+  // /billing?plan=whatsapp (from a locked page): that card is marked and in view.
+  const [params] = useSearchParams();
+  const wanted = params.get('plan');
+  const wantedCard = useRef(null);
+  const ready = Boolean(summary);
+  useEffect(() => { if (ready) wantedCard.current?.scrollIntoView({ block: 'center' }); }, [ready, wanted]);
+  const [losing, setLosing] = useState(null); // { plan, sections } to confirm before paying
 
   useEffect(() => {
     let active = true;
@@ -100,7 +114,8 @@ export default function BillingPage() {
     try {
       const verified = await payOrder(order, me);
       toast.success(verified.message || 'Payment confirmed', { duration: 7000 });
-      load();
+      // This page, the menu and the locked pages load again.
+      window.dispatchEvent(new Event(BILLING_CHANGED));
       if (verified.wallet_credit_pending) setTimeout(load, 8000);
     } catch (err) {
       if (err.message !== 'Payment cancelled') toast.error(err.message || 'The payment did not go through. Please try again.');
@@ -109,17 +124,23 @@ export default function BillingPage() {
     }
   };
 
-  const buyExtra = async (kind) => {
+  // Buying a plan with fewer sections than are open now asks first.
+  const choose = (plan) => {
+    const sections = willLock({ plan, plans, subscription: summary?.subscription, access, labels: SECTION_LABELS });
+    if (sections.length) setLosing({ plan, sections });
+    else checkout({ purpose: 'subscription', plan_code: plan.code }, plan.code);
+  };
+
+  const buySeat = async () => {
     if (!open) return;
-    const price = kind === 'seat' ? summary?.plan?.extra_seat_price_inr : summary?.plan?.extra_number_price_inr;
-    if (!window.confirm(`Add one extra ${kind} for ${formatRupees(price)} from the wallet, until the end of this period?`)) return;
-    setBusy(kind);
+    if (!window.confirm(`Add one extra seat for ${formatRupees(summary?.plan?.extra_seat_price_inr)} from the wallet, until the end of this period?`)) return;
+    setBusy('seat');
     try {
-      const result = await api.buyBillingExtra(kind, 1);
-      toast.success(`Extra ${kind} added. Wallet: ${formatInr(result.balance_paise)}`);
+      const result = await api.buyBillingExtra('seat', 1);
+      toast.success(`Extra seat added. Wallet: ${formatInr(result.balance_paise)}`);
       load();
     } catch (err) {
-      toast.error(err.message || `Could not add an extra ${kind}. Please try again.`);
+      toast.error(err.message || 'Could not add an extra seat. Please try again.');
     } finally {
       setBusy('');
     }
@@ -157,6 +178,7 @@ export default function BillingPage() {
   const sub = summary.subscription;
   const active = sub?.status === 'active';
   const trial = isTrial(sub);
+  const cancelled = cancelledLine(sub);
   const bar = allowanceBar(summary.ai);
   const alerts = summary.alerts || [];
 
@@ -171,9 +193,9 @@ export default function BillingPage() {
       </div>
 
       {!open && <Callout><FiInfo className="mr-1 inline" /> {PAYMENTS_SOON_NOTICE}</Callout>}
-      {open && !manage && <Callout><FiInfo className="mr-1 inline" /> Only the workspace Owner or an Admin can change the plan or add money.</Callout>}
+      {open && !manage && <Callout><FiInfo className="mr-1 inline" /> Only the workspace Owner can change the plan or add money.</Callout>}
       {open && !paymentsOn && <Callout tone="warn">Online payments are not available right now. Contact Getnera to pay for a plan.</Callout>}
-      {summary.ai && !summary.ai.allowed && <Callout tone="error">{summary.ai.reason}</Callout>}
+      {summary.ai && !summary.ai.allowed && summary.ai.allowance !== 0 && <Callout tone="error">{summary.ai.reason}</Callout>}
       {alerts.slice(0, 2).map((alert) => (
         <Callout key={alert.id} tone={alert.kind === 'ai_blocked' ? 'error' : 'info'}>{alert.message}</Callout>
       ))}
@@ -183,12 +205,13 @@ export default function BillingPage() {
         <Card className="gap-3 px-5 py-5">
           <div className="flex items-center justify-between">
             <span className="text-[13px] font-medium text-muted-foreground">Current plan</span>
-            {trial ? <Badge variant="info">Free trial</Badge> : active ? <Badge variant="success">Active</Badge> : sub?.status === 'expired' ? <Badge variant="danger">Expired</Badge> : <Badge variant="muted">No plan</Badge>}
+            {trial ? <Badge variant="info">Free trial</Badge> : cancelled ? <Badge variant="warning">Cancelled</Badge> : active ? <Badge variant="success">Active</Badge> : sub?.status === 'expired' ? <Badge variant="danger">Expired</Badge> : <Badge variant="muted">No plan</Badge>}
           </div>
           <div className="text-2xl font-extrabold">{active ? sub.plan_name : 'None'}</div>
           <p className="text-[13px] text-muted-foreground">
             {trial
               ? trialLine(summary)
+              : cancelled ? `${cancelled}.${open ? ' To keep it, renew it below.' : ''}`
               : active
               ? `${formatRupees(sub.price_inr)} a month · ${sub.days_left} days left`
               : sub?.status === 'expired'
@@ -214,8 +237,7 @@ export default function BillingPage() {
           </div>
           {open && manage && active && !trial && (
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => buyExtra('seat')}>{busy === 'seat' ? <Spinner /> : <FiPlus />} Seat ({formatRupees(summary.plan?.extra_seat_price_inr)})</Button>
-              <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => buyExtra('number')}>{busy === 'number' ? <Spinner /> : <FiPlus />} Number ({formatRupees(summary.plan?.extra_number_price_inr)})</Button>
+              <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={buySeat}>{busy === 'seat' ? <Spinner /> : <FiPlus />} Seat ({formatRupees(summary.plan?.extra_seat_price_inr)})</Button>
             </div>
           )}
         </Card>
@@ -224,7 +246,7 @@ export default function BillingPage() {
         <Card className="gap-3 px-5 py-5">
           <span className="text-[13px] font-medium text-muted-foreground">Wallet</span>
           <div className="text-2xl font-extrabold tabular-nums">{formatInr(summary.wallet.balance_paise)}</div>
-          <p className="text-[13px] text-muted-foreground">{trial ? 'Trial replies are free. Your wallet will not be charged when you reach the limit.' : 'Pays for extra AI replies, seats and numbers.'}</p>
+          <p className="text-[13px] text-muted-foreground">{trial ? 'Trial replies are free. Your wallet will not be charged when you reach the limit.' : 'Pays for extra AI replies and seats.'}</p>
           {open && manage && topupOn && (
             <div className="mt-auto flex items-end gap-2">
               <FormRow label="Top up (₹)" htmlFor="topup">
@@ -248,8 +270,10 @@ export default function BillingPage() {
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const currentPlan = active && sub.plan_code === plan.code;
+            const from = availableFrom(plan, sub, summary.plan);
             return (
-              <div key={plan.code} className={cn('flex flex-col gap-2 rounded-xl border p-4 sm:p-5', currentPlan ? 'border-brand-500 bg-brand-50/50 ring-1 ring-brand-500' : 'border-border')}>
+              <div key={plan.code} ref={plan.code === wanted ? wantedCard : undefined} aria-current={plan.code === wanted || undefined}
+                className={cn('flex flex-col gap-2 rounded-xl border p-4 sm:p-5', plan.code === wanted && !currentPlan ? 'border-amber-500 bg-amber-50/50 ring-2 ring-amber-500' : currentPlan ? 'border-brand-500 bg-brand-50/50 ring-1 ring-brand-500' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-extrabold">{plan.name}</span>
                   {currentPlan && <Badge variant="info">{trial ? 'On free trial' : 'Current plan'}</Badge>}
@@ -257,14 +281,15 @@ export default function BillingPage() {
                 <div className="text-2xl font-extrabold">{formatRupees(plan.price_inr)}<span className="text-xs font-medium text-muted-foreground"> / month + GST</span></div>
                 {plan.description && <p className="text-[13px] text-muted-foreground">{plan.description}</p>}
                 <ul className="flex flex-col gap-1.5 text-[13px]">
-                  {[...plan.features,
-                    plan.ai_replies_month === -1 ? 'Unlimited AI replies' : `${plan.ai_replies_month.toLocaleString('en-IN')} AI replies, then ${formatInr(plan.ai_overage_price_paise)} each`,
-                    `Extra seat ${formatRupees(plan.extra_seat_price_inr)} · extra number ${formatRupees(plan.extra_number_price_inr)}`,
-                  ].map((feature) => <li key={feature} className="flex gap-2"><FiCheck className="mt-0.5 shrink-0 text-green-600" /> {feature}</li>)}
+                  {planLines(plan, { enforced: Boolean(access?.enforced), labels: SECTION_LABELS }).map(({ text, included }) => (
+                    <li key={text} className={cn('flex gap-2', !included && 'text-muted-foreground')}>
+                      {included ? <FiCheck className="mt-0.5 shrink-0 text-green-600" aria-hidden="true" /> : <FiLock className="mt-0.5 shrink-0" aria-hidden="true" />} {text}{!included && <span className="sr-only"> (not included)</span>}
+                    </li>
+                  ))}
                 </ul>
                 {open && manage && (
-                  <Button className="mt-auto" variant={currentPlan ? 'outline' : 'default'} disabled={!paymentsOn || Boolean(busy)} onClick={() => checkout({ purpose: 'subscription', plan_code: plan.code }, plan.code)}>
-                    {busy === plan.code ? <><Spinner /> Opening payment…</> : <><FiZap /> {planAction(plan, sub, summary.plan)}</>}
+                  <Button className="mt-auto" variant={currentPlan || from ? 'outline' : 'default'} disabled={!paymentsOn || Boolean(busy) || Boolean(from)} onClick={() => choose(plan)}>
+                    {from ? `Available after ${from}` : busy === plan.code ? <><Spinner /> Opening payment…</> : <><FiZap /> {planAction(plan, sub, summary.plan)}</>}
                   </Button>
                 )}
               </div>
@@ -273,6 +298,20 @@ export default function BillingPage() {
         </CardContent>
         {summary.meta_billing_note && <p className="px-6 text-xs text-muted-foreground">{summary.meta_billing_note}</p>}
       </Card>
+
+      {losing && (
+        <Dialog open onOpenChange={(next) => { if (!next) setLosing(null); }}>
+          <DialogContent className="max-w-md gap-4 p-5 sm:p-6">
+            <DialogTitle>Some pages lock with {losing.plan.name}</DialogTitle>
+            <DialogDescription>These are open now and are not included in the {losing.plan.name} plan. Your data is kept and opens again when you upgrade.</DialogDescription>
+            <ul className="flex flex-col gap-1.5 text-sm">{losing.sections.map((label) => <li key={label} className="flex items-center gap-2"><FiLock className="shrink-0 text-muted-foreground" aria-hidden="true" /> {label}</li>)}</ul>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" onClick={() => setLosing(null)}>Keep looking</Button>
+              <Button onClick={() => { const { plan } = losing; setLosing(null); checkout({ purpose: 'subscription', plan_code: plan.code }, plan.code); }}>Continue with {losing.plan.name}</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <InvoicesCard invoices={invoices} />

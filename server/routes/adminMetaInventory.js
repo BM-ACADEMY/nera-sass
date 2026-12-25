@@ -32,6 +32,7 @@ const audit = require('../services/audit');
 const { inventoryAccessToken, phoneRegistrationEnabled, requireInventoryAccessToken } = require('../services/metaInventoryCredentials');
 const { runAsTenant } = require('../services/tenantContext');
 const { assertPhoneNumberAvailable } = require('../services/whatsappIdentity');
+const { assertNumberAllowed } = require('../services/billing/limits');
 const { encryptToken } = require('../services/clientSecrets');
 const { platformPhoneId, refreshPlatformNumber } = require('../services/platformInbox');
 
@@ -201,6 +202,9 @@ function createMetaInventoryRouter({ permit, fail, syncMetaWhatsAppInventory, gr
         return res.status(409).json({ error: 'This workspace already uses another WhatsApp number. Unassign that number first.', code: 'BRAND_HAS_NUMBER' });
       }
       await assertPhoneNumberAvailable(phone.phone_number_id, { exceptClientId: brand.id });
+      if (brand.phone_number_id !== phone.phone_number_id && phone.client_id !== brand.id) {
+        await assertNumberAllowed({ tenantId: brand.tenant_id, phoneNumberId: phone.phone_number_id });
+      }
 
       const verified = String(phone.connection_status || '').toUpperCase() === 'CONNECTED'
         || String(phone.verification_status || '').toUpperCase() === 'VERIFIED';

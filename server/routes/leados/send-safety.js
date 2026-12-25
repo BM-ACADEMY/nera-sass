@@ -13,7 +13,7 @@
 const consent = require('../../services/consent');
 const numberHealth = require('../../services/numberHealth');
 const sendQueue = require('../../services/whatsappSendQueue');
-const { requirePermission, requireSection, LEAD_WORK } = require('../../services/permissions');
+const { requirePermission, requireSection, requirePlanSection, LEAD_WORK } = require('../../services/permissions');
 
 module.exports = function registerSendSafetyRoutes(app, ctx) {
 const { Leads, Clients, CampaignMessageQueue, NO_ID, auth } = ctx;
@@ -124,7 +124,7 @@ app.post('/api/whatsapp/health/pause', auth, requirePermission('whatsapp.manage'
   }
 });
 
-app.get('/api/whatsapp/send-queue', auth, async (req, res) => {
+app.get('/api/whatsapp/send-queue', auth, requirePlanSection('campaigns', LEAD_WORK), async (req, res) => {
   try {
     const status = typeof req.query.status === 'string' && sendQueue.TERMINAL.concat('pending', 'processing').includes(req.query.status) ? req.query.status : null;
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);

@@ -95,6 +95,8 @@ const STAFF_PERMISSIONS = {
   'platform.tenants.delete': ['founder'],
   // Creating a workspace is Admin (Owner) only.
   'platform.tenants.create': ['founder'],
+  // Opening one more section for one workspace until a date: founder only.
+  'platform.plan_access.manage': ['founder'],
   // Turning the Messaging API on for a workspace: founder only.
   'platform.messaging_api.manage': ['founder'],
   'platform.users.manage': ['founder', 'ops'],
@@ -217,25 +219,77 @@ function mfaRequired(identity) {
   return identity.kind === 'tenant' && mfaRequiredTenantRoles().includes(identity.role);
 }
 
-// Express middleware: 403 unless req.identity has the permission.
-function requirePermission(permission) {
-  return (req, res, next) => {
-    if (can(req.identity, permission)) return next();
-    return res.status(403).json({ error: 'You do not have permission to do this', permission });
+// Loaded late: planAccess reads this file's section list.
+const planGate = (...args) => require('./planAccess').gate(...args);
+
+// Express middleware: 403 unless req.identity has the permission and, for a
+// permission that belongs to a section, the plan opens that section.
+// anyPlan: also without a plan (a customer's own data: export and erasure).
+function requirePermission(permission, { anyPlan = false } = {}) {
+  const section = anyPlan ? null : TENANT_PERMISSIONS[permission]?.section;
+  const check = (req, res, next) => {
+    if (!can(req.identity, permission)) return res.status(403).json({ error: 'You do not have permission to do this', permission });
+    return section ? planGate(req, res, next, [section]) : next();
   };
+  check.access = { permission, sections: section ? [section] : [], anyPlan };
+  return check;
 }
 
-// Express middleware: 403 unless req.identity may use one of the sections.
-function requireSection(...sections) {
-  const wanted = sections.flat();
-  return (req, res, next) => {
+// The sections the plan has to open one of, for someone who has `held` out of
+// the route's `wanted`. The dashboard is open in every plan, so on a route it
+// shares with other sections it opens nothing by itself: someone with only the
+// dashboard needs a plan with one of the others.
+function planSections(wanted, held) {
+  const others = wanted.filter((section) => section !== 'dashboard');
+  if (!others.length) return held;
+  return held.includes('dashboard') ? others : held.filter((section) => section !== 'dashboard');
+}
+
+// Express middleware: 403 unless req.identity may use one of the sections, and
+// the workspace's plan opens it (services/planAccess.js). A last argument
+// { plan: [...] } names the sections the plan must open one of, where that
+// differs from the sections the person needs.
+function requireSection(...args) {
+  const options = args.length && !Array.isArray(args[args.length - 1]) && typeof args[args.length - 1] === 'object' ? args[args.length - 1] : {};
+  const wanted = args.flat().filter((section) => typeof section === 'string');
+  const check = (req, res, next) => {
     // API-only workspaces (services/workspaceType.js) use only a few sections.
     if (req.tenant && !workspaceType.sectionsAllowed(req.tenant, wanted)) {
       return res.status(403).json({ error: 'This workspace is set up for the Messaging API only.', code: 'WORKSPACE_API_ONLY', sections: wanted });
     }
-    if (wanted.some((section) => hasSection(req.identity, section))) return next();
-    return res.status(403).json({ error: 'You do not have access to this part of the workspace', code: 'SECTION_FORBIDDEN', sections: wanted });
+    const held = wanted.filter((section) => hasSection(req.identity, section));
+    if (!held.length) return res.status(403).json({ error: 'You do not have access to this part of the workspace', code: 'SECTION_FORBIDDEN', sections: wanted });
+    return planGate(req, res, next, options.plan || planSections(wanted, held));
   };
+  check.access = { sections: wanted, plan: options.plan || null };
+  return check;
+}
+
+// For routes that checked no section before plans did. With PLAN_ACCESS_MODE=off
+// nothing changes on them. When the mode is on, the person needs one of the
+// sections and the plan must open it. serviceOpen: calls with the service key
+// (n8n: incoming leads, payments, opt-outs) always pass, so no customer data is
+// lost without a plan; a signed-in person is still checked.
+function requirePlanSection(...args) {
+  const options = typeof args[args.length - 1] === 'object' && !Array.isArray(args[args.length - 1]) ? args[args.length - 1] : {};
+  const wanted = args.flat().filter((section) => typeof section === 'string');
+  const byPerson = requireSection(wanted, options);
+  const check = (req, res, next) => {
+    const planAccess = require('./planAccess');
+    if (planAccess.mode() === 'off' || workspaceType.isApiOnly(req.tenant)) return next();
+    if (options.serviceOpen && req.identity?.kind === 'service') return next();
+    if (planAccess.enforced()) return byPerson(req, res, next);
+    return planGate(req, res, next, options.plan || planSections(wanted, wanted));
+  };
+  check.access = { sections: wanted, plan: options.plan || null, serviceOpen: Boolean(options.serviceOpen) };
+  return check;
+}
+
+// The plan alone (the person's sections are checked by another middleware).
+function requirePlan(...sections) {
+  const check = (req, res, next) => planGate(req, res, next, sections);
+  check.access = { sections, planOnly: true };
+  return check;
 }
 
 // Which roles a customer user may assign: Owners any role; Admins only Staff,
@@ -273,10 +327,13 @@ module.exports = {
   describeUser,
   can,
   hasSection,
+  planSections,
   ownDataOnly,
   mfaRequired,
   requirePermission,
   requireSection,
+  requirePlanSection,
+  requirePlan,
   canAssignRole,
   grantableSections,
 };

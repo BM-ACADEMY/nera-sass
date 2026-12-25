@@ -776,10 +776,11 @@ app.get('/api/auth/google/callback', handleGoogleCallback); // Map the standard 
 // WhatsApp media proxy (plan T9). Loaded by <img>/<audio> tags, which cannot
 // send headers, so the login token arrives as ?token=. Media is fetched with
 // the signed-in tenant's own WhatsApp token.
+const { requirePlanSection, LEAD_WORK } = require('./services/permissions');
 app.get('/api/whatsapp-media/:mediaId', async (req, res, next) => {
   if (!req.headers.authorization && req.query.token) req.headers.authorization = `Bearer ${req.query.token}`;
   return auth(req, res, next);
-}, async (req, res) => {
+}, requirePlanSection(LEAD_WORK), async (req, res) => {
   try {
     const { mediaId } = req.params;
     const sender = await tenantWhatsAppSender();
@@ -1109,6 +1110,7 @@ const templateMediaMulter = multer({ dest: 'uploads/temp/' });
 const upload = multer({ dest: 'uploads/' });
 
 // Background Campaign Execution Function - Now uses queue system
+const campaignPause = require('./services/campaignPause');
 async function executeCampaign(campaign_id) {
   console.log(`[executeCampaign] Starting for campaign ${campaign_id}`);
   try {
@@ -1160,6 +1162,16 @@ async function executeCampaign(campaign_id) {
       await Campaigns.updateOne({ id: campaign_id }, { $set: { status: 'failed' } });
       console.error(`Campaign ${campaign_id}: WhatsApp is not verified for this brand`);
       return;
+    }
+
+    // Not in the plan: paused until someone resumes it. A plan that cannot be
+    // read now: left waiting, the scheduler asks again in a minute.
+    const plan = await campaignPause.allowed(campaignRow.tenant_id, 'start a campaign');
+    if (!plan.ok) {
+      if (plan.code !== 'PLAN_LOCKED') return 'waiting';
+      await campaignPause.pause(campaign_id);
+      console.log(`Campaign ${campaign_id}: paused, not included in the plan`);
+      return 'paused';
     }
 
     console.log(`[executeCampaign] Campaign: ${campaign.name}, target_status: ${campaign.target_status}, client_id: ${campaign.client_id}`);
@@ -1366,7 +1378,7 @@ async function runDueCampaigns(now = new Date()) {
     await runAsTenant(row.tenant_id, async () => {
       if (!(await tenantCanSend(row.tenant_id))) return; // restricted/suspended workspaces do not send
       console.log(`Cron: Starting scheduled campaign ${row.id} (tenant ${row.tenant_id})`);
-      await executeCampaign(row.id);
+      if (['paused', 'waiting'].includes(await executeCampaign(row.id))) return;
       started.push(row.id);
       // Log the execution to workflow_logs so it appears in the Admin Dashboard
       await WorkflowLogs.create({
@@ -1751,6 +1763,9 @@ function start() {
     require('./services/billing/apiPlans').ensureDefaultApiPlans()
       .then(({ seeded }) => { if (seeded) console.log(`[Billing] Seeded ${seeded} Messaging API plans`); })
       .catch((error) => console.error('[Billing] Could not seed the Messaging API plans:', error.message));
+    require('./services/planAccess').startupWarnings()
+      .then((lines) => lines.forEach((line) => console.warn(`[Plan access] ${line}`)))
+      .catch((error) => console.error('[Plan access] Could not check the plans:', error.message));
     startBackgroundJobs();
   })).catch((error) => {
     console.error(`[Startup] MongoDB connection failed (attempt ${n}): ${error.message}. The API is not listening yet; retrying in ${RETRY_MS / 1000}s. Check the network and that this machine's IP is allowed by the database firewall.`);

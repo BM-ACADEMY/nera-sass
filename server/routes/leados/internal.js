@@ -25,6 +25,25 @@ const brainEngine = require('../../services/brainEngine');
 const aiAllowance = require('../../services/billing/aiAllowance');
 const erasure = require('../../services/erasure');
 const { BrainDocs } = ctx;
+const planAccess = require('../../services/planAccess');
+
+/**
+ * What n8n gets when the plan does not include the AI: a normal answer that
+ * says nothing was sent. An error would make the workflows retry, raise a
+ * false handover, or (WF3) send a template instead. Null when it may go on; a
+ * plan that cannot be read throws a 503, which n8n may retry.
+ */
+async function planStop(req, what, sections = ['ai_brain']) {
+  for (const section of sections) {
+    const plan = await planAccess.allows(section, { req, kind: 'service', what });
+    if (plan.code === 'PLAN_LOCKED') return { success: false, sent: false, code: 'PLAN_LOCKED', section, reason: plan.reason };
+    if (!plan.ok) throw new SendError(503, plan.reason, plan.code);
+  }
+  return null;
+}
+// AI follow-ups are written by the AI Brain and belong to Follow-ups: both must be open.
+const FOLLOWUP_SECTIONS = ['followups', 'ai_brain'];
+const followupTemplates = (tenant) => [tenant?.followup_template, process.env.AI_FOLLOWUP_TEMPLATE, 'follow_up'].filter(Boolean);
 // ── INTERNAL (called by n8n) ──────────────────────────────
 
 // POST /api/internal/save-conversation
@@ -154,6 +173,8 @@ app.post('/api/internal/send-reply', internalAuth, sendRoute('send-reply', async
   if (!Number.isInteger(leadId) || leadId <= 0) throw new SendError(400, 'lead_id is required');
   const target = await Leads.findOne({ id: leadId }, { _id: 0, opted_out: 1, whatsapp_opt_out: 1 }).lean();
   if (!target) throw new SendError(404, 'Lead not found');
+  const stopped = await planStop(req, 'AI reply');
+  if (stopped) return stopped;
   // Refused / STOP: the AI sends nothing more (also a reply that was already being drafted).
   if (ai.optedOut(target)) throw new SendError(409, 'This contact asked us not to message them', 'CONTACT_OPTED_OUT');
   // Same plan allowance and wallet as the AI Brain: no money, no AI reply.
@@ -182,6 +203,8 @@ app.post('/api/internal/ai/reply', internalAuth, async (req, res) => {
     if (!Number.isInteger(leadId) || leadId <= 0 || !Number.isInteger(messageId) || messageId <= 0) {
       return res.status(400).json({ error: 'lead_id and message_id are required' });
     }
+    const stopped = await planStop(req, 'AI reply');
+    if (stopped) return res.json(stopped);
     const send = async (message) => {
       const result = await sendToLead(req, leadId, message, () => ({ type: 'text', text: { body: message } }));
       aiLatency.replied(leadId);
@@ -192,6 +215,7 @@ app.post('/api/internal/ai/reply', internalAuth, async (req, res) => {
     io.emit('ai_typing', { lead_id: String(leadId), typing: false });
     res.json(result);
   } catch (err) {
+    if (err instanceof SendError) return res.status(err.status).json({ error: err.message, code: err.code });
     console.error('[internal/ai/reply]', err.message);
     res.status(500).json({ error: 'Server error' });
   }
@@ -201,7 +225,7 @@ app.post('/api/internal/ai/reply', internalAuth, async (req, res) => {
 // Approved templates (welcome, payment confirmation); work outside the window.
 // The inbox shows the real text: header and body with these values, footer
 // and buttons, from the template in the lead's brand WABA.
-app.post('/api/internal/send-template', internalAuth, sendRoute('send-template', (req) => {
+app.post('/api/internal/send-template', internalAuth, sendRoute('send-template', async (req) => {
   const template = String(req.body?.template || '').trim();
   const language = String(req.body?.language || 'en').trim();
   const params = Array.isArray(req.body?.body_params) ? req.body.body_params : [];
@@ -210,6 +234,10 @@ app.post('/api/internal/send-template', internalAuth, sendRoute('send-template',
   if (!/^[a-zA-Z_]{2,10}$/.test(language)) throw new SendError(400, 'language must be a code such as en or en_US');
   if (params.length > 20 || params.some((v) => String(v ?? '').length > 1024)) throw new SendError(400, 'body_params: up to 20 values of 1024 characters');
   if (headerParams.length > 1 || headerParams.some((v) => String(v ?? '').length > 60)) throw new SendError(400, 'header_params: one value of up to 60 characters');
+  if (followupTemplates(req.tenant).includes(template)) {
+    const stopped = await planStop(req, 'follow-up template', FOLLOWUP_SECTIONS);
+    if (stopped) return stopped;
+  }
   const body = params.map((v) => String(v ?? ''));
   const header = headerParams.map((v) => String(v ?? ''));
   const components = [
@@ -233,6 +261,14 @@ app.get('/api/internal/context', internalAuth, async (req, res) => {
     if (!Number.isInteger(leadId) || leadId <= 0) return res.status(400).json({ error: 'lead_id is required' });
     const lead = await Leads.findOne({ id: leadId }, { _id: 0 }).lean();
     if (!lead) return res.status(404).json({ error: 'Lead not found' }); // tenant scope: another tenant's lead is 404
+    // Without AI Brain in the plan: "AI paused" and none of the workspace's
+    // texts, so the workflow ends here and nothing reaches the AI.
+    if (await planStop(req, 'AI context')) {
+      return res.json({
+        business_name: req.tenant?.name || null, language: null, tone: null, rules: null, scoring_rules: null, supervised: false,
+        ai_paused: true, code: 'PLAN_LOCKED', brain: [], lead: { id: lead.id, name: null, status: null, score: null, interest: null }, messages: [],
+      });
+    }
     aiLatency.contextFetched(lead.id);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 30);
     const before = Number(req.query.before_message_id);
@@ -257,6 +293,7 @@ app.get('/api/internal/context', internalAuth, async (req, res) => {
       messages: messages.reverse().map((m) => ({ id: m.id, direction: m.direction, content: m.content || '', is_ai: Boolean(m.is_ai), at: m.sent_at })),
     });
   } catch (err) {
+    if (err instanceof SendError) return res.status(err.status).json({ error: err.message, code: err.code });
     console.error('[internal/context]', err.message);
     res.status(500).json({ error: 'Server error' });
   }
@@ -310,7 +347,15 @@ app.get('/api/internal/followups/due', internalPlatformAuth, async (req, res) =>
       if (!tenants.has(lead.tenant_id)) {
         const { tenant } = await tenantLifecycle(lead.tenant_id);
         const usable = tenant && (await tenantCanSend(lead.tenant_id)) && tenant.ai_enabled !== false && tenant.ai_followups_enabled !== false;
-        tenants.set(lead.tenant_id, usable ? tenant : null);
+        let open = Boolean(usable);
+        for (const section of open ? FOLLOWUP_SECTIONS : []) {
+          const plan = await planAccess.allows(section, { tenant, kind: 'service', what: 'AI follow-ups due' });
+          // Not in the plan: the waiting dates are dropped, so old follow-ups
+          // neither block this list nor go out weeks later after an upgrade.
+          if (plan.code === 'PLAN_LOCKED') await Leads.updateMany({ tenant_id: lead.tenant_id, ai_followup_due: { $ne: null, $lte: now } }, { $set: { ai_followup_due: null } });
+          if (!plan.ok) { open = false; break; }
+        }
+        tenants.set(lead.tenant_id, open ? tenant : null);
       }
       const tenant = tenants.get(lead.tenant_id);
       if (!tenant || !ai.inSendingHours(tenant, now)) continue;
@@ -370,10 +415,17 @@ app.get('/api/internal/followups/due', internalPlatformAuth, async (req, res) =>
 // POST /api/internal/followups/mark   { lead_id, step }
 app.post('/api/internal/followups/mark', internalAuth, async (req, res) => {
   try {
+    // Nothing was sent, so nothing is counted; the date is dropped.
+    const stopped = await planStop(req, 'AI follow-up', FOLLOWUP_SECTIONS);
+    if (stopped) {
+      await Leads.updateOne({ id: Number(req.body?.lead_id) }, { $set: { ai_followup_due: null } });
+      return res.json(stopped);
+    }
     const ok = await ai.markFollowupSent(req.body?.lead_id, req.body?.step);
     if (!ok) return res.status(400).json({ error: `lead_id and a step from 1 to ${Math.min(ai.MAX_FOLLOWUP_STEPS, ai.followupCap())} are required` });
     res.json({ success: true });
   } catch (err) {
+    if (err instanceof SendError) return res.status(err.status).json({ error: err.message, code: err.code });
     console.error('[internal/followups/mark]', err.message);
     res.status(500).json({ error: 'Server error' });
   }

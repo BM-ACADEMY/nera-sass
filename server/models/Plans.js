@@ -25,6 +25,9 @@ module.exports = defineModel('plans', {
   extra_seat_price_inr: { type: Number, default: 0 },
   extra_number_price_inr: { type: Number, default: 0 },
   features: { type: [String], default: [] },
+  // Sections of the app this plan opens (plans.PLAN_SECTIONS). Missing means
+  // nobody chose yet, and everything is open. Never read from `features`.
+  sections: { type: [String], default: undefined },
   is_active: { type: Boolean, default: true },
   sort_order: { type: Number, default: 0 },
   meta: { type: Mixed, default: () => ({}) },
