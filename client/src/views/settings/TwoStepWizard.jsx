@@ -8,11 +8,11 @@ import OtpInput from '../../components/auth/OtpInput.jsx';
 import { FormRow, Callout } from './SettingsKit.jsx';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { DialogDescription } from '@/components/ui/dialog';
 import { useSecondsUntil } from '../../hooks/useSecondsUntil.js';
 import { PopupHeader, Steps, PanelActions, CodeCountdown, LinkButton } from './TwoStepDialogs.jsx';
 import { TITLES, currentStep } from './twoStepFlow.js';
+import { Loader } from '@/components/ui/loader';
 
 // Pop-up contents after "confirm it's you": steps 2 and 3 of turning a method
 // on, and the recovery codes.
@@ -92,7 +92,7 @@ export const SetupSteps = ({ flow, busy, setBusy, onSendCode, onNext, onConfirm,
       <DialogDescription className="sr-only">Setting up a sign-in method for two-step verification.</DialogDescription>
       <Steps method={method} current={currentStep(step === 'starting' || step === 'failed' ? flow.target : step)} />
       {(error || flow.error) && <Callout tone="error">{error || flow.error}</Callout>}
-      {step === 'starting' && <div className="flex justify-center py-6"><Spinner className="size-6" /></div>}
+      {step === 'starting' && <Loader size="section" />}
       {noKey && <Callout tone="info">This setup has expired. Show a new QR code and scan it; remove the older Getnera entry from your app if you added it.</Callout>}
       {step === 'scan' && !noKey && (
         <div className="flex flex-col items-center gap-3 text-center">

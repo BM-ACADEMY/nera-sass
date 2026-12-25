@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Layout from '../components/Layout'
-import { IconArrow } from '../components/Icons'
+import BusyLabel from '../components/BusyLabel'
 import { getUtmParams, trackCustomEvent, trackEvent } from '../lib/tracking'
 
 // #518: a visitor gets one real WhatsApp code on their own phone and types it
@@ -78,7 +78,7 @@ export default function OtpDemo() {
               </label>
               {error && <p className="wl-err" role="alert">{error}</p>}
               <button className="btn btn-primary btn-lg" type="submit" disabled={busy}>
-                {busy ? 'Sending…' : 'Send me the code'} <IconArrow width={20} height={20} />
+                <BusyLabel busy={busy} idle="Send me the code" sending="Sending…" />
               </button>
               <p className="otp-note">Indian numbers only. One code per number per day. We send nothing else.</p>
             </form>
@@ -92,7 +92,7 @@ export default function OtpDemo() {
               </label>
               {error && <p className="wl-err" role="alert">{error}</p>}
               <button className="btn btn-primary btn-lg" type="submit" disabled={busy || code.length !== 6}>
-                {busy ? 'Checking…' : 'Check the code'} <IconArrow width={20} height={20} />
+                <BusyLabel busy={busy} idle="Check the code" sending="Checking…" />
               </button>
             </form>
           )}

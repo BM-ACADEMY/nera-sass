@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { fullDateTime } from '../utils/time';
+import { Loader } from '@/components/ui/loader';
 
 const ROLE_NAMES = { founder: 'Admin (Owner)', ops: 'Staff' };
 
@@ -76,13 +77,11 @@ const AcceptInvite = () => {
     }
   };
 
+  if (!invitation && !problem) return <Loader full text="Checking your invitation…" />;
+
   return (
     <div className="default-theme-page flex min-h-screen w-full items-center justify-center bg-background px-4 py-10">
       <Card className="w-full max-w-[460px] gap-6 py-8">
-        {!invitation && !problem && (
-          <CardContent className="flex justify-center py-10"><Spinner className="size-6 text-primary" /></CardContent>
-        )}
-
         {problem && (
           <>
             <CardHeader className="flex-col items-center gap-3 text-center">

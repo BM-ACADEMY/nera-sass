@@ -5,18 +5,18 @@ import { api } from '../../services/api.js';
 import { formatRupees } from '../settings/billingPolicy.js';
 import { Callout } from '../settings/SettingsKit.jsx';
 import { PLAN_LIMIT_NOTE, isSmallerPlan, monthLabel, usageBar } from './developerPolicy.js';
-import { CardsSkeleton, HeaderSkeleton, LoadError, Page, PageHeader, Panel } from '../../components/layout/PageKit.jsx';
+import { LoadError, Page, PageHeader, Panel } from '../../components/layout/PageKit.jsx';
 import { MessageSplit } from './DeveloperKit.jsx';
 import UsageAlertsCard from './UsageAlertsCard.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import PaymentsSection from '../billing/PaymentsSection.jsx';
 import { payOrder } from '../billing/razorpayCheckout.js';
 import { useBillingChanged } from '../../hooks/useBillingChanged.js';
 import { isApiOnly } from './workspaceTypePolicy.js';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 const BAR_COLORS = { error: 'bg-red-500', warn: 'bg-amber-500', ok: 'bg-teal-600' };
 const num = (n) => Number(n || 0).toLocaleString('en-IN');
@@ -60,15 +60,7 @@ export default function UsagePlanPage({ workspace }) {
   };
 
   if (error && !summary) return <LoadError title="Usage could not be loaded" error={error} onRetry={load} />;
-  if (!summary) {
-    return (
-      <Page>
-        <HeaderSkeleton />
-        <CardsSkeleton count={2} className="lg:grid-cols-2" height="h-56" />
-        <Skeleton className="h-64 rounded-2xl" />
-      </Page>
-    );
-  }
+  if (!summary) return <Loader onRetry={load} />;
 
   const { plan, last_plan: lastPlan, used } = summary;
   const apiPlans = summary.api_plans || [];

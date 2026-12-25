@@ -68,5 +68,6 @@ export function useWorkspace(isPageLocked) {
     return () => setPlanLockedHandler(null);
   }, [reload, isPageLocked]);
 
-  return { workspace, failed, reload };
+  // `retry` asks again without waiting for a request that got stuck.
+  return { workspace, failed, reload, retry: run };
 }

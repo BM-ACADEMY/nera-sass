@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 // Everything on this page is read live from n8n: only the workflows connected
 // there (named "Nera WF…") and their real runs. A run whose error branch
@@ -178,7 +179,7 @@ const WorkflowLogsView = () => {
             <span className="font-semibold">{shortName(detail.workflow_name)} · run #{detail.id}</span>
             <Button variant="ghost" size="sm" onClick={() => setDetail(null)}>Close</Button>
           </div>
-          {detail.loading ? <span className="text-slate-500">Loading…</span> : (
+          {detail.loading ? <Loader size="section" /> : (
             <>
               {detail.error && (
                 <div className="text-red-700">

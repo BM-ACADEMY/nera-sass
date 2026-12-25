@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { loadLock, lockExpected, useLocked, useLockTimer } from '../../api/appLock';
 import { disconnectRealtime } from '../../api/realtime';
-import { Spinner } from '@/components/ui/spinner';
 import LockScreen from './LockScreen';
+import { Loader } from '@/components/ui/loader';
 
 /**
  * Around the signed-in pages. Locked: the pages are not in the document at all,
@@ -29,7 +29,7 @@ const LockGate = ({ children }) => {
   }, [locked]);
 
   if (locked) return <LockScreen />;
-  if (!ready) return <div className="grid h-svh place-items-center" role="status" aria-label="Loading"><Spinner className="size-7 text-muted-foreground" /></div>;
+  if (!ready) return <Loader full />;
   return children;
 };
 

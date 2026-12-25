@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import './renewal.css';
+import { Loader } from '@/components/ui/loader';
 
 const CONTACT = 'mailto:support@getnera.in?subject=Renew%20my%20Getnera%20plan';
 
@@ -173,7 +174,7 @@ export default function RenewalReminder({ tenantId, user, onBusy }) {
       <DialogContent className={cn('rn-card z-[51] max-w-md gap-5 p-5 sm:p-6', paid ? 'rn-green' : `rn-${toneOf(lead.stage)}`)}>
         {busy === 'verifying' ? (
           <div className="flex flex-col items-center gap-4 py-8 text-center">
-            <Spinner className="size-8" />
+            <Loader size="section" />
             <DialogTitle>Confirming your payment…</DialogTitle>
             <DialogDescription>Please keep this page open.</DialogDescription>
           </div>

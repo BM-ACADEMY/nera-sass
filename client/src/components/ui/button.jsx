@@ -29,9 +29,43 @@ const buttonVariants = cva(
   }
 );
 
-function Button({ className, variant, size, asChild = false, ...props }) {
+// A button with a <Spinner> in it keeps the width it had before.
+function useSteadyWidth(ref) {
+  const button = React.useRef(null);
+  const idle = React.useRef(0);
+  React.useLayoutEffect(() => {
+    const el = button.current;
+    if (!el) return;
+    const locked = el.hasAttribute('data-steady');
+    if (!el.querySelector('[data-slot=spinner]')) {
+      if (locked) {
+        el.style.minWidth = el.style.maxWidth = '';
+        el.removeAttribute('data-steady');
+        el.removeAttribute('data-tight');
+      }
+      idle.current = parseFloat(getComputedStyle(el).width) || 0;
+      return;
+    }
+    if (!idle.current) return;
+    el.style.minWidth = el.style.maxWidth = `${idle.current}px`;
+    el.setAttribute('data-steady', '');
+    el.removeAttribute('data-tight');
+    const content = document.createRange();
+    content.selectNodeContents(el);
+    el.toggleAttribute('data-tight', content.getBoundingClientRect().width > el.getBoundingClientRect().width - 12);
+  });
+  return React.useCallback((node) => {
+    button.current = node;
+    if (typeof ref !== 'function') { if (ref) ref.current = node; return undefined; }
+    const cleanup = ref(node);
+    return typeof cleanup === 'function' ? () => { button.current = null; cleanup(); } : undefined;
+  }, [ref]);
+}
+
+function Button({ className, variant, size, asChild = false, ref, ...props }) {
   const Comp = asChild ? Slot : 'button';
-  return <Comp data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+  const steady = useSteadyWidth(ref);
+  return <Comp ref={steady} data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />;
 }
 
 export { Button, buttonVariants };

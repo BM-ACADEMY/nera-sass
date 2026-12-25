@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { shortDate } from '../../utils/time';
+import { Loader } from '@/components/ui/loader';
 
 const apiError = (err, fallback) => err.response?.data?.error || fallback;
 const NOTE_HELP = 'Why you are doing this (3 to 300 characters). It is saved in the audit trail.';
@@ -128,7 +129,7 @@ const BillingCard = ({ tenantId, onChanged }) => {
       </CardHeader>
       <CardContent className="px-4 sm:px-6">
         {!data ? (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground"><Spinner /> Loading</div>
+          <Loader size="section" />
         ) : (
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Stat label="Plan">{sub ? <span className="flex items-center gap-2">{sub.plan_name}<Badge variant={sub.status === 'active' ? 'success' : 'muted'}>{sub.status}</Badge>{sub.trial && <Badge variant="muted">Free trial</Badge>}</span> : null}</Stat>

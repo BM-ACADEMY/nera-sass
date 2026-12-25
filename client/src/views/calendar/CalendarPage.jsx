@@ -9,13 +9,13 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle,
   AlertDialogDescription, AlertDialogAction, AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const LENGTHS = [15, 30, 45, 60, 90, 120];
@@ -146,14 +146,7 @@ const CalendarPage = () => {
     );
   }
 
-  if (!status || !form) {
-    return (
-      <div className="space-y-4 p-4 md:p-8">
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
+  if (!status || !form) return <Loader onRetry={load} />;
 
   const tz = status.settings?.time_zone;
   const canManage = Boolean(status.can_manage);

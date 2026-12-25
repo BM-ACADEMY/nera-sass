@@ -23,10 +23,10 @@ import UserAvatar from '../UserAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { relativeTime, shortDate, fullDateTime } from '../../utils/time';
 import { ErrorCard, Figures } from '../layout/PageKit';
+import { Loader } from '@/components/ui/loader';
 
 const apiError = (err, fallback) => err.response?.data?.error || fallback;
 
@@ -50,18 +50,6 @@ const Section = ({ icon: Icon, title, description, action, children }) => (
     </CardHeader>
     <CardContent className="px-4 sm:px-6">{children}</CardContent>
   </Card>
-);
-
-const DetailSkeleton = () => (
-  <div className="flex flex-col gap-5" role="status" aria-label="Loading workspace">
-    <Skeleton className="h-8 w-64" />
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
-    </div>
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
-    </div>
-  </div>
 );
 
 // Everything about one workspace: who owns it, its login, WhatsApp number,
@@ -106,7 +94,7 @@ const WorkspaceDetail = ({ tenantId, onSuspend, onReinstate, onSendToClient, ref
       </>
     );
   }
-  if (!data) return <DetailSkeleton />;
+  if (!data) return <Loader text="Loading the workspace…" onRetry={load} />;
 
   const { tenant, summary, brand, whatsapp, usage = {}, users = [], invitations = [] } = data;
   const owner = users.find((u) => u.role === 'owner') || users[0] || null;

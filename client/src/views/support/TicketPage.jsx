@@ -3,16 +3,16 @@ import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { FiArrowLeft, FiLock, FiSend } from 'react-icons/fi';
 import { api } from '../../services/api.js';
-import { ErrorCard, HeaderSkeleton, Page, PageHeader, Panel } from '../../components/layout/PageKit.jsx';
+import { ErrorCard, Page, PageHeader, Panel } from '../../components/layout/PageKit.jsx';
 import { when } from '../developer/developerPolicy.js';
 import { TYPE_LABELS } from './supportPolicy.js';
 import { Attachments, FilePicker, StatusBadge } from './SupportKit.jsx';
 import { useSupportUpdates } from './useSupportUpdates.js';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 const columns = 'grid items-start gap-5 @min-[56rem]:grid-cols-[minmax(0,1fr)_18rem]';
 
@@ -37,8 +37,7 @@ export default function TicketPage() {
     return (
       <Page>
         {back}
-        <HeaderSkeleton />
-        <div role="status" aria-label="Loading" className={columns}><Skeleton className="h-96 rounded-2xl" /><Skeleton className="h-56 rounded-2xl" /></div>
+        <Loader onRetry={load} />
       </Page>
     );
   }

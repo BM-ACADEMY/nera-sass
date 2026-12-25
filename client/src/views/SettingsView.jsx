@@ -5,7 +5,7 @@ import { api } from '../services/api.js';
 import { settingsSections, settingsLoadState, findSection, roleLabel } from './settings/settingsPolicy.js';
 import { syncCurrentUser } from '../hooks/useAuth.js';
 import { NOTICE_KEY, NOTICES, USER_KEY } from '../services/session.js';
-import { HeaderSkeleton, LoadError, Page, PageHeader } from '../components/layout/PageKit.jsx';
+import { LoadError, Page, PageHeader } from '../components/layout/PageKit.jsx';
 import { SectionIcon, Callout } from './settings/SettingsKit.jsx';
 import { ProfileSection } from './settings/ProfileSection.jsx';
 import { BrandProfileSection } from './settings/BrandProfileSection.jsx';
@@ -15,8 +15,8 @@ import { ActivitySection } from './settings/ActivitySection.jsx';
 import { DataSection } from './settings/DataSection.jsx';
 import { IntegrationsSection } from './settings/IntegrationsSection.jsx';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 // Customer Settings, a list of sections with the open one beside it
 // (/settings/<section>); on a phone the list comes first. Everything is read from the
@@ -65,17 +65,7 @@ export const SettingsView = () => {
   if (section && !findSection(section)) return <Navigate to="/settings" replace />;
 
   const view = settingsLoadState({ loaded, error });
-  if (view === 'loading') {
-    return (
-      <Page>
-        <HeaderSkeleton />
-        <div role="status" aria-label="Loading" className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
-          <Skeleton className="h-80 rounded-2xl" />
-          <div className="hidden flex-col gap-5 lg:flex"><Skeleton className="h-72 rounded-2xl" /><Skeleton className="h-48 rounded-2xl" /></div>
-        </div>
-      </Page>
-    );
-  }
+  if (view === 'loading') return <Loader onRetry={load} />;
   // Nothing loaded: show the problem and a retry, never empty forms.
   if (view === 'error') return <LoadError title="Settings could not be loaded" error={error} onRetry={load} />;
 

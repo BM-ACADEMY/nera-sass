@@ -10,8 +10,8 @@ import { ConnectGuide, SetupChecklist } from './ConnectGuideDialog.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { Loader } from '@/components/ui/loader';
 
 const QUALITY = { GREEN: ['success', 'High'], YELLOW: ['warning', 'Medium'], RED: ['danger', 'Low'] };
 const title = (s) => String(s || '').toLowerCase().replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
@@ -87,15 +87,7 @@ const WhatsAppNumberPage = () => {
     );
   }
 
-  if (!data) {
-    return (
-      <div className="flex flex-col gap-5 p-4 md:p-8">
-        <Skeleton className="h-40 rounded-xl" />
-        <div className="grid gap-4 sm:grid-cols-3"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-24 rounded-xl" /></div>
-        <Skeleton className="h-64 rounded-xl" />
-      </div>
-    );
-  }
+  if (!data) return <Loader onRetry={load} />;
 
   if (!data.connected) {
     // Owners/Admins can connect their own number (Embedded Signup): the page is a step-by-step guide.

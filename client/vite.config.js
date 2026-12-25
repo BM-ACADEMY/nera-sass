@@ -3,6 +3,19 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
 
+// The first opening shows the dot in index.html before the stylesheet arrives.
+const dotBeforeStyles = {
+  name: 'dot-before-styles',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (html) => {
+      const links = html.match(/<link rel="stylesheet"[^>]*>/g) || []
+      return links.reduce((page, link) => page.replace(link, ''), html).replace('</body>', () => `  ${links.join('')}\n  </body>`)
+    },
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -10,7 +23,7 @@ export default defineConfig(({ mode }) => {
   const apiTarget = new URL(env.VITE_API_URL).origin
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), dotBeforeStyles],
     resolve: {
       // The legal text is shared from ../landingpage (React 18 there); always use this app's React.
       dedupe: ['react', 'react-dom'],

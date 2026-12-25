@@ -17,6 +17,8 @@ import {
   DEFAULT_TZ, getTemplateVariables, getCampaignTemplateError, createDefaultParameterMappings, SOURCE_LABELS, SOURCE_GROUPS, SOURCE_HINTS, renderPreview,
   isMarketing, nowInZone, toZoneInput, formatInZone, formatLocalInput, formatNumber, TIER_TEXT, friendlyError, plainReason, failureAdvice, STATUS_META, statusOf,
 } from './campaigns/helpers.js';
+import { Loader } from '@/components/ui/loader';
+import { Spinner } from '@/components/ui/spinner';
 
 // ── small presentational pieces ─────────────────────────────
 const TONES = {
@@ -1175,7 +1177,7 @@ export const CampaignsView = () => {
               </div>
             )}
             {loadingLogs ? (
-              <p style={{ color: C.muted, fontSize: 13 }}>Loading…</p>
+              <Loader size="section" />
             ) : !campaignLogs.length ? (
               <p style={{ color: C.muted, fontSize: 13 }}>
                 {reportModal.status === 'failed' ? 'This campaign could not start. Check that the template is still approved and that your audience has contacts, then try again.'
@@ -1314,7 +1316,7 @@ const SummaryItem = ({ label, value, note }) => (
 );
 
 const LimitCard = ({ limit, estimate, sendNow }) => {
-  if (!limit) return <div style={{ fontSize: 12, color: C.muted }}>Loading your daily limit…</div>;
+  if (!limit) return <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.muted }}><Spinner aria-hidden="true" /> Loading your daily limit…</div>;
   if (limit.error) return <div style={{ fontSize: 12, color: C.muted }}>{limit.error}</div>;
   if (!limit.connected) return <div style={{ fontSize: 12, color: TONES.amber.fg }}>No WhatsApp number is connected for this brand. Connect it in Settings to send campaigns.</div>;
   const used = Number(limit.used_today || 0);

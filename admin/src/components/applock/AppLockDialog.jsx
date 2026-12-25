@@ -7,6 +7,7 @@ import PasswordInput from '../security/PasswordInput';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { Loader } from '@/components/ui/loader';
 
 const TIMEOUTS = [[1, 'After 1 minute'], [15, 'After 15 minutes'], [60, 'After 1 hour'], [480, 'After 8 hours']];
 const VIEWS = {
@@ -90,7 +91,7 @@ const AppLockDialog = ({ onClose }) => {
             {failed ? (
               <div role="alert" className="flex items-center justify-between gap-3 text-sm text-destructive">{failed}<Button size="sm" variant="outline" onClick={load}>Try again</Button></div>
             ) : !state ? (
-              <div className="grid place-items-center py-6" role="status" aria-label="Loading"><Spinner className="size-6" /></div>
+              <Loader size="section" onRetry={load} />
             ) : !state.available ? (
               <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900">This login is from before app lock existed. Log out and sign in again to turn it on.</p>
             ) : (

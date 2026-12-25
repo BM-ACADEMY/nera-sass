@@ -7,7 +7,7 @@ import { PageHeader } from '../../components/layout/PageKit.jsx';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Loader } from '@/components/ui/loader';
 
 function PluginCard({ logo, name, description, badge, note, children }) {
   return (
@@ -84,14 +84,7 @@ const PluginsPage = () => {
       </div>
     );
   }
-  if (!status) {
-    return (
-      <div className="grid gap-4 p-4 md:grid-cols-2 md:p-8">
-        <Skeleton className="h-44" />
-        <Skeleton className="h-44" />
-      </div>
-    );
-  }
+  if (!status) return <Loader onRetry={load} />;
 
   const canManage = Boolean(status.can_manage);
   const settings = status.settings || {};

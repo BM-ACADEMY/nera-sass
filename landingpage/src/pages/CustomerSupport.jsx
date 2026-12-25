@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Layout from '../components/Layout'
-import { IconArrow } from '../components/Icons'
+import BusyLabel from '../components/BusyLabel'
 
 // Opens a support ticket; the reply comes by email (server/routes/publicSupport.js,
 // which checks the same rules again).
@@ -142,7 +142,7 @@ export default function CustomerSupport() {
                 {err('consent')}
                 {problem && <p className="wl-err" role="alert">{problem}</p>}
                 <button className="btn btn-primary btn-lg" type="submit" disabled={sending}>
-                  {sending ? 'Sending…' : 'Send to support'} <IconArrow width={20} height={20} />
+                  <BusyLabel busy={sending} idle="Send to support" sending="Sending…" />
                 </button>
               </form>
             </>

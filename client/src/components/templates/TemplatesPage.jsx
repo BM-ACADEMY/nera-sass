@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Loader } from '@/components/ui/loader';
 
 const STATUS_VARIANT = { APPROVED: 'success', PENDING: 'warning', IN_APPEAL: 'warning', REJECTED: 'danger', PAUSED: 'muted', DISABLED: 'muted' };
 const STATUS_FILTERS = [['all', 'All'], ['APPROVED', 'Approved'], ['PENDING', 'Pending'], ['REJECTED', 'Rejected']];
@@ -114,7 +115,7 @@ const TemplatesPage = ({ itemId, basePath = '/templates' }) => {
     && (!search.trim() || [t.name, t.category].some((v) => String(v || '').toLowerCase().includes(search.trim().toLowerCase())))), [data, search, status]);
 
   if (itemId) {
-    if (!data) return <div className="p-4 md:p-8"><Skeleton className="h-96 rounded-xl" /></div>;
+    if (!data) return <Loader onRetry={load} />;
     const wrap = (node) => <div className="p-4 md:p-8">{node}</div>;
     if (itemId === 'new') return wrap(<TemplateEditor allowedCategories={data.allowed_categories} onCancel={() => navigate(basePath)} onSaved={async () => { await load(); navigate(basePath); }} />);
     const current = (data.templates || []).find((t) => t.template_id === itemId);

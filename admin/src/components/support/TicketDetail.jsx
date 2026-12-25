@@ -8,11 +8,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { ErrorCard } from '../layout/PageKit';
 import { CHANNELS, PRIORITIES, STATUSES, StatusDot, TYPES, downloadFile, errorText } from './supportFormat';
+import { Loader } from '@/components/ui/loader';
 
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -122,7 +122,7 @@ const TicketDetail = ({ ticketId, onBack }) => {
         {back}
         {error
           ? <ErrorCard title="Could not load this ticket" error={error} onRetry={load} />
-          : <div role="status" aria-label="Loading" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]"><div className="flex flex-col gap-4"><Skeleton className="h-7 w-2/3" /><Skeleton className="h-28 rounded-2xl" /><Skeleton className="h-52 rounded-2xl" /></div><Skeleton className="h-96 rounded-2xl" /></div>}
+          : <Loader onRetry={load} />}
       </div>
     );
   }
