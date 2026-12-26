@@ -2171,6 +2171,11 @@ Write one natural follow-up that continues the unfinished topic. Reference the s
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Only a template made for a booked demo, meeting, call or appointment may carry
+// a demo reminder. "reminder" alone also matches payment and renewal reminders,
+// whose values mean something else (an amount, a plan).
+const DEMO_REMINDER_TEMPLATE = /^(?=.*remind)(?=.*(demo|meeting|appointment|call)).*$/i;
+
 // Demo-call reminder branch used by WF02. Each reminder is claimed with a
 // database uniqueness key, so a repeated n8n execution cannot double-send it.
 router.get('/demo-reminders/due', internalAuth, incomingData, async (req, res) => {
@@ -2298,12 +2303,17 @@ ${chatBrand ? `This call is with ${chatBrand} only. Never name another brand, an
             category: /^utility$/i,
             meta_template_id: { $nin: [null, ''] },
             client_id: { $in: [lead.client_id ?? null, null] },
-            $or: [{ name: /demo|appointment|reminder|followup/i }, { body: /demo|appointment|reminder|call/i }],
+            name: DEMO_REMINDER_TEMPLATE,
           }, { _id: 0, name: 1, language: 1, body: 1, client_id: 1, approved_at: 1, created_at: 1 }).lean();
           const template = candidateTemplates.sort((a, b) => Number(b.client_id === lead.client_id && lead.client_id != null) - Number(a.client_id === lead.client_id && lead.client_id != null)
             || (b.approved_at ? new Date(b.approved_at).getTime() : -Infinity) - (a.approved_at ? new Date(a.approved_at).getTime() : -Infinity)
             || new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
-          if (!template) throw new Error('No approved demo/reminder utility template is available for this brand');
+          if (!template) {
+            // Nothing suitable: send nothing, and do not try again every minute.
+            console.warn(`[Demo Reminder] Lead ${lead_id}: outside the 24-hour window and no approved demo reminder template, not sent`);
+            await DemoCallReminders.updateOne({ id: claim.rows[0].id }, { $set: { status: 'skipped' } });
+            return res.json({ success: true, skipped: true, reason: 'no_demo_reminder_template' });
+          }
 
           const placeholderNumbers = [...String(template.body || '').matchAll(/\{\{(\d+)\}\}/g)].map(match => Number(match[1]));
           const parameterCount = placeholderNumbers.length ? Math.max(...placeholderNumbers) : 0;

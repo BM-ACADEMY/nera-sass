@@ -299,6 +299,33 @@ test('Brand brains', async (t) => {
     }
   });
 
+  await t.test('Reminder outside the 24-hour window: never a payment template; only a demo reminder template (#700)', async () => {
+    const { Templates, DemoCallReminders } = require('../models');
+    const { academyId, client, lead, conversation } = await seed();
+    const start = new Date(Date.now() + 25 * 60 * 1000);
+    await runAsTenant(1, async () => {
+      await Leads.updateOne({ id: lead.id }, { $set: { brand_client_id: academyId, status: 'booked', booking_status: 'confirmed', call_booked_at: start } });
+      await Messages.create({ conversation_id: conversation.id, direction: 'inbound', content: 'ok', msg_type: 'text', sent_at: new Date(Date.now() - 30 * 3600 * 1000) });
+      const base = { client_id: client.id, language: 'en', category: 'UTILITY', status: 'APPROVED' };
+      await Templates.create({ ...base, name: 'gymdesk_dues_reminder', meta_template_id: 'm1', body: 'Hi {{1}}, a payment of Rs {{3}} is pending at {{2}}. Call {{4}}.' });
+    });
+    const remind = (minutes) => request(app).post('/api/demo-reminders/send').set(service(1)).send({ lead_id: lead.id, booking_time: start, reminder_minutes: minutes });
+    const none = await remind(30);
+    assert.strictEqual(none.body.reason, 'no_demo_reminder_template', JSON.stringify(none.body));
+    assert.strictEqual(sends.length, 0);
+    // The next minute's run does not try the same reminder again.
+    assert.strictEqual((await remind(30)).body.reason, 'already_sent_or_processing');
+    assert.strictEqual(await runAsTenant(1, () => DemoCallReminders.countDocuments({ lead_id: lead.id })), 1);
+    assert.strictEqual(await runAsTenant(1, () => Messages.countDocuments({ conversation_id: conversation.id, direction: 'outbound' })), 0);
+
+    await runAsTenant(1, () => Templates.create({ client_id: client.id, language: 'en', category: 'UTILITY', status: 'APPROVED', name: 'demo_reminder', meta_template_id: 'm2', body: 'Hi {{1}}, your demo with {{2}} is at {{3}}.' }));
+    const sent = await remind(10);
+    assert.strictEqual(sent.body.delivered, true, JSON.stringify(sent.body));
+    const out = sends.find((x) => x.body.type === 'template').body.template;
+    assert.strictEqual(out.name, 'demo_reminder');
+    assert.deepStrictEqual(out.components[0].parameters.slice(0, 2).map((p) => p.text), ['Ravi', 'BM Academy']);
+  });
+
   await t.test('One brand brain (after migration 045): the keyword rule works as before', async () => {
     await sys(() => Tenants.create({ id: 3, name: 'T3', status: 'active', timezone: 'Asia/Kolkata' }));
     const { lead, conversation } = await runAsTenant(3, async () => {
