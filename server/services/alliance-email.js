@@ -9,7 +9,7 @@ function getAllianceEmailConfig() {
   return {
     provider: process.env.ALLIANCE_EMAIL_PROVIDER || 'zoho',
     from: process.env.ALLIANCE_EMAIL_FROM || '',
-    fromName: process.env.ALLIANCE_EMAIL_FROM_NAME || 'ABM Groups',
+    fromName: process.env.ALLIANCE_EMAIL_FROM_NAME || 'GetNera by Afra Ventures',
     host: process.env.ALLIANCE_EMAIL_SMTP_HOST || 'smtp.zoho.in',
     port: Number(process.env.ALLIANCE_EMAIL_SMTP_PORT) || 465,
     secure: booleanEnv(process.env.ALLIANCE_EMAIL_SMTP_SECURE, true),
