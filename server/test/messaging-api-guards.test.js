@@ -192,6 +192,17 @@ test('Afra\'s own number is never used for an outside customer', async () => {
   const own = await otp(keys.a);
   assert.strictEqual(own.status, 403);
   assert.strictEqual(own.body.code, 'SENDER_NOT_APPROVED');
+  // The same when it is picked in WhatsApp Numbers and not in the settings.
+  delete process.env.PLATFORM_WA_PHONE_NUMBER_ID;
+  const { refreshPlatformNumber } = require('../services/platformInbox');
+  await sys(() => models.MetaWhatsappPhoneNumbers.create({ phone_number_id: SENDER_A, waba_id: 'WABA1', platform_inbox: true }));
+  await sys(refreshPlatformNumber);
+  try {
+    assert.strictEqual((await otp(keys.a)).body.code, 'SENDER_NOT_APPROVED');
+  } finally {
+    await sys(() => models.MetaWhatsappPhoneNumbers.deleteMany({}));
+    await sys(refreshPlatformNumber);
+  }
   assert.strictEqual(calls.length, 0);
 });
 

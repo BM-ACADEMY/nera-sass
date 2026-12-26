@@ -37,6 +37,12 @@ async function refreshPlatformNumber() {
   return linkedNumber;
 }
 const platformPhoneId = () => linkedNumber?.phone_number_id || envPhoneId();
+// True for any number that is Getnera's own: the one picked in WhatsApp Numbers
+// or the one in the server settings.
+const isPlatformPhoneId = (id) => {
+  const value = String(id ?? '').trim();
+  return value !== '' && [linkedNumber?.phone_number_id, envPhoneId()].some((own) => own && String(own) === value);
+};
 const platformToken = () => (linkedNumber ? inventoryToken() || envToken() : envToken());
 const platformSource = () => (linkedNumber ? 'inventory' : envPhoneId() ? 'env' : null);
 
@@ -771,6 +777,7 @@ module.exports = {
   InboxError,
   WINDOW_MS,
   platformPhoneId,
+  isPlatformPhoneId,
   platformToken,
   platformSource,
   refreshPlatformNumber,

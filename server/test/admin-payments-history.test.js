@@ -27,7 +27,7 @@ test.after(async () => { await stopTestDb(); });
 test.beforeEach(async () => { await clearCollections(); });
 
 async function setup() {
-  const { Users, Tenants, BillingOrders, AuditEvents } = require('../models');
+  const { Users, Tenants, Clients, BillingOrders, AuditEvents } = require('../models');
   const { runAsSystem, runAsTenant } = require('../services/tenantContext');
   const { orders } = require('../services/billing');
   const sys = (fn) => runAsSystem(fn, 'test');
@@ -40,6 +40,7 @@ async function setup() {
   const api = (extra = {}) => ({ enabled: true, approved_phone_number_ids: ['111111111111111'], api_plan: null, ...extra });
   await sys(() => Tenants.create({ id: 1, name: 'Workspace 1', status: 'active', timezone: 'Asia/Kolkata', messaging_api: api() }));
   await sys(() => Tenants.create({ id: 2, name: 'Workspace 2', status: 'active', timezone: 'Asia/Kolkata', messaging_api: api({ enabled: false }) }));
+  await runAsTenant(1, () => Clients.create({ id: 10, tenant_id: 1, name: 'Brand 1', phone_number_id: '111111111111111' }));
 
   let n = 0;
   const order = (tenantId, fields) => runAsTenant(tenantId, async () => {

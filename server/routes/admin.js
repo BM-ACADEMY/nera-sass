@@ -14,6 +14,7 @@ const { sanitizeClient } = require('../services/clientSecrets');
 const { escapeRegex } = require('../db/mongo');
 const provisioning = require('../services/provisioning');
 const messagingApiGate = require('../services/messagingApiGate');
+const { isPlatformPhoneId } = require('../services/platformInbox');
 const workspaceType = require('../services/workspaceType');
 const { confirmPassword } = require('../services/stepUp');
 const messagingApiRules = require('../services/messagingApiRules');
@@ -409,7 +410,7 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
         // None listed: use the workspace's connected WhatsApp number(s).
         const exists = await Tenants.exists({ id: tenantIdParam(req), status: 'active' });
         const connected = exists ? await connectedNumbers(tenantIdParam(req)) : [];
-        settings.approved_phone_number_ids = [...new Set(connected.map((n) => n.phone_number_id))].slice(0, messagingApiGate.MAX_NUMBERS);
+        settings.approved_phone_number_ids = [...new Set(connected.map((n) => n.phone_number_id))].filter((id) => !isPlatformPhoneId(id)).slice(0, messagingApiGate.MAX_NUMBERS);
         if (settings.approved_phone_number_ids.length === 0) {
           return res.status(400).json({ error: 'Connect a WhatsApp number to this workspace, or list an approved sending number, before turning the Messaging API on' });
         }
@@ -417,7 +418,23 @@ function createAdminRouter({ verifyClientWhatsApp, metaInventory } = {}) {
       // A running plan with an end date (paid or granted) keeps it while staff
       // leave the same plan in place; choosing another plan, or one that has
       // ended, makes it a staff plan with no end date.
-      const before = await Tenants.findOne({ id: tenantIdParam(req) }, { _id: 0, messaging_api: 1 }).lean();
+      const before = await Tenants.findOne({ id: tenantIdParam(req) }, { _id: 0, status: 1, messaging_api: 1 }).lean();
+      // Approved numbers must be connected to this workspace, and never Afra's
+      // own number. While the API is off, numbers saved earlier may stay, so
+      // switching off always works.
+      if (before?.status === 'active') {
+        const saved = settings.enabled ? [] : messagingApiGate.settingsOf(before).approved_phone_number_ids;
+        const added = settings.approved_phone_number_ids.filter((id) => !saved.includes(id));
+        const platform = added.filter(isPlatformPhoneId);
+        if (platform.length) {
+          return res.status(400).json({ error: `This is Afra's own WhatsApp number and cannot be a Messaging API sender: ${platform.join(', ')}`, code: 'PLATFORM_NUMBER' });
+        }
+        const own = new Set((await connectedNumbers(tenantIdParam(req))).map((n) => n.phone_number_id));
+        const foreign = added.filter((id) => !own.has(id));
+        if (foreign.length) {
+          return res.status(400).json({ error: `Not connected to this workspace: ${foreign.join(', ')}. Use a WhatsApp number that is connected here.`, code: 'NUMBER_NOT_IN_WORKSPACE' });
+        }
+      }
       const paidUntil = before?.messaging_api?.api_plan_until || null;
       const keepUntil = paidUntil && new Date(paidUntil) > new Date() && settings.api_plan && settings.api_plan === before.messaging_api.api_plan;
       const tenant = await Tenants.findOneAndUpdate(

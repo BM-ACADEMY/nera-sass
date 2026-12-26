@@ -285,7 +285,9 @@ test('Plans and prices', async (t) => {
     const settings = gate.settingsOf(await tenant());
     assert.strictEqual(settings.api_plan_periods.length, 1);
     assert.strictEqual(new Date(settings.api_plan_periods[0].until).getTime(), settings.api_plan_until.getTime());
-    await request(app).put('/api/admin/tenants/1/messaging-api').set(bearer(founder)).send({ enabled: true, approved_phone_number_ids: ['12345'], api_plan: 'starter' });
+    await runAsTenant(1, () => require('../models').Clients.create({ id: 10, tenant_id: 1, name: 'Brand 1', phone_number_id: '12345' }));
+    const saved = await request(app).put('/api/admin/tenants/1/messaging-api').set(bearer(founder)).send({ enabled: true, approved_phone_number_ids: ['12345'], api_plan: 'starter' });
+    assert.strictEqual(saved.status, 200, JSON.stringify(saved.body));
     assert.strictEqual((await held()).messages_month, 10000);
     await pay('subscription', 'desk');
     await ok('full', 'desk', { ai_replies_month: 3 });

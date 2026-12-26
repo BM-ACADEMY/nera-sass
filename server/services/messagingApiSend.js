@@ -18,10 +18,11 @@
  *   7. the workspace's API plan (messages a month), counted with one
  *      conditional update in messagingApiUsage.count, so parallel sends
  *      cannot pass it (PLAN_LIMIT);
- *   8. Afra's platform number (PLATFORM_WA_PHONE_NUMBER_ID) is never a sender
- *      here, and a workspace can only send from a number connected in its
- *      own workspace (Clients is tenant-scoped), so Afra's own number is never
- *      used for an outside customer.
+ *   8. Afra's platform number (picked in WhatsApp Numbers, or
+ *      PLATFORM_WA_PHONE_NUMBER_ID) is never a sender here, and a workspace
+ *      can only send from a number connected in its own workspace (Clients is
+ *      tenant-scoped), so Afra's own number is never used for an outside
+ *      customer.
  *
  * Why this file is EXEMPT from sendPolicy (test/s2-send-policy-audit.test.js,
  * #682, Kamar 19 Dec): sendPolicy decides messages to a workspace's own
@@ -48,6 +49,7 @@ const { Clients, MetaWhatsappTemplates, MessagingApiMessages, MessagingApiOtps, 
 const { runAsSystem } = require('./tenantContext');
 const { tenantCanSend } = require('./lifecycle');
 const tenantSender = require('./tenantSender');
+const { isPlatformPhoneId } = require('./platformInbox');
 const consent = require('./consent');
 const gate = require('./messagingApiGate');
 const rules = require('./messagingApiRules');
@@ -72,8 +74,7 @@ async function senderFor(tenant, requestedPhoneNumberId = null) {
   if (sender.status !== 'verified') throw new ApiError(403, 'WHATSAPP_NOT_VERIFIED', 'The sending number is not verified yet.');
   gate.assertSenderApproved(tenant, sender.phoneNumberId);
   // Afra's platform number is never an API sender for any workspace.
-  const platformId = String(process.env.PLATFORM_WA_PHONE_NUMBER_ID || '').trim();
-  if (platformId && String(sender.phoneNumberId) === platformId) throw new ApiError(403, 'SENDER_NOT_APPROVED', 'This sending number is not approved for the Messaging API.');
+  if (isPlatformPhoneId(sender.phoneNumberId)) throw new ApiError(403, 'SENDER_NOT_APPROVED', 'This sending number is not approved for the Messaging API.');
   return sender;
 }
 
