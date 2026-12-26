@@ -45,6 +45,7 @@ const {
 const { NO_ID, ieq, escapeRegex, insertIgnore, phoneTailRegex, withLock } = require('../db/mongo');
 const founderNotify = require('../services/founderNotify');
 const sendPolicy = require('../services/sendPolicy');
+const brandRouter = require('../services/brandRouter');
 const { snapshotOfPayload } = require('../services/templateText');
 
 // Every WhatsApp send in this file asks the send policy first. A refusal is
@@ -2087,7 +2088,7 @@ router.post('/ai/followup', internalAuth, requireSection('followups'), aiInPlan,
   const { lead_id } = req.body;
   try {
     const lead = await leadWithClient(lead_id, { brand_name: 'name', phone_number_id: 'phone_number_id', client_wa_token: 'wa_access_token' });
-    const brandName = lead?.brand_name || 'ABM Groups';
+    const brandName = await brandRouter.chatBrandName(lead) || lead?.brand_name || 'ABM Groups';
     const touchCount = lead?.touch_count ?? 0;
     const leadName = (lead?.name || '').split(' ')[0] || 'there';
 
@@ -2244,7 +2245,8 @@ router.post('/demo-reminders/send', internalAuth, incomingData, async (req, res)
     if (!claim.rows.length) return res.json({ success: true, skipped: true, reason: 'already_sent_or_processing' });
 
     const firstName = (lead.name || '').split(' ')[0] || 'there';
-    const brand = lead.brand_name || 'our team';
+    const chatBrand = await brandRouter.chatBrandName(lead);
+    const brand = chatBrand || lead.brand_name || 'our team';
     const scheduledTime = new Date(lead.call_booked_at).toLocaleString('en-IN', {
       timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
     });
@@ -2272,7 +2274,7 @@ ${demoSalesNotes}
 Previous conversation (oldest to newest):
 ${conversationContext}
 
-Naturally reference relevant details already discussed when useful. Do not invent facts, prices, offers, links, or meeting details. Be warm and professional, use at most 2 short sentences, and return only the message.`);
+${chatBrand ? `This call is with ${chatBrand} only. Never name another brand, and never mention a service of another brand even if the customer asked about it.\n` : ''}Naturally reference relevant details already discussed when useful. Do not invent facts, prices, offers, links, or meeting details. Be warm and professional, use at most 2 short sentences, and return only the message.`);
       } catch (aiErr) {
         console.error('[Demo Reminder] AI generation fallback:', aiErr.message);
       }

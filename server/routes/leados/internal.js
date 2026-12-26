@@ -22,6 +22,7 @@ const numberHealth = require('../../services/numberHealth');
 const aiLatency = require('../../services/aiLatency');
 const { renderTemplate } = require('../../services/templateText');
 const brainEngine = require('../../services/brainEngine');
+const brandRouter = require('../../services/brandRouter');
 const aiAllowance = require('../../services/billing/aiAllowance');
 const erasure = require('../../services/erasure');
 const { BrainDocs } = ctx;
@@ -275,13 +276,14 @@ app.get('/api/internal/context', internalAuth, async (req, res) => {
     const conversationIds = await Conversations.distinct('id', { lead_id: lead.id });
     const filter = { conversation_id: { $in: conversationIds } };
     if (Number.isInteger(before) && before > 0) filter.id = { $lt: before };
-    const [brain, messages] = await Promise.all([
+    const [chatBrand, brain, messages] = await Promise.all([
+      brandRouter.chatBrandName(lead),
       (lead.brand_client_id ?? lead.client_id) != null ? BrainDocs.find({ client_id: lead.brand_client_id ?? lead.client_id, is_active: { $ne: false } }, { _id: 0, doc_type: 1, content: 1 }).lean() : [],
       Messages.find(filter, { _id: 0, id: 1, direction: 1, content: 1, is_ai: 1, sent_at: 1 }).sort({ id: -1 }).limit(limit).lean(),
     ]);
     const tenant = req.tenant || {};
     res.json({
-      business_name: tenant.name || null,
+      business_name: chatBrand || tenant.name || null,
       language: tenant.ai_language || null,
       tone: tenant.ai_tone || null,
       rules: tenant.ai_rules || null,
