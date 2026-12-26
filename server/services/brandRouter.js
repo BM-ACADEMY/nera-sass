@@ -112,4 +112,15 @@ async function routeLead({ lead, message, earlierInbound = [] }) {
 /** Keeps later messages of this chat on the brand. */
 const fixBrand = (leadId, clientId) => Leads.updateOne({ id: leadId }, { $set: { brand_client_id: clientId } });
 
-module.exports = { MAX_BRANDS, REASONS, loadBrains, loadBrands, workspaceClient, brandsOf, brandQuestion, isBrandQuestion, decide, routeLead, fixBrand };
+/**
+ * The name of the brand this chat is fixed to, or null when no brand is fixed.
+ * Messages sent outside the reply engine (meeting reminders, follow-ups) use it
+ * instead of the workspace name, which can name several brands.
+ */
+async function chatBrandName(lead) {
+  if (lead?.brand_client_id == null) return null;
+  const { brands } = await loadBrands();
+  return brands.find((b) => b.client_id === Number(lead.brand_client_id))?.name || null;
+}
+
+module.exports = { chatBrandName, MAX_BRANDS, REASONS, loadBrains, loadBrands, workspaceClient, brandsOf, brandQuestion, isBrandQuestion, decide, routeLead, fixBrand };
