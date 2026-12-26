@@ -24,6 +24,9 @@ export const IconBook = (p) => (<svg {...base} {...p}><path d="M4 5a2 2 0 0 1 2-
 export const IconTeam = (p) => (<svg {...base} {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20c0-3-1.8-5.2-4.5-5.8" /></svg>)
 export const IconMail = (p) => (<svg {...base} {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>)
 export const IconPhone = (p) => (<svg {...base} {...p}><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg>)
+export const IconChevron = (p) => (<svg {...base} {...p}><path d="m6 9 6 6 6-6" /></svg>)
+export const IconDashboard = (p) => (<svg {...base} {...p}><rect x="3" y="3" width="7.5" height="10" rx="2" /><rect x="13.5" y="3" width="7.5" height="6" rx="2" /><rect x="3" y="16" width="7.5" height="5" rx="2" /><rect x="13.5" y="12" width="7.5" height="9" rx="2" /></svg>)
+export const IconSettings = (p) => (<svg {...base} {...p}><path d="M4 7h9m5 0h2M4 17h2m5 0h9" /><circle cx="15.5" cy="7" r="2.5" /><circle cx="8.5" cy="17" r="2.5" /></svg>)
 
 export function Logo({ size = 30, mark = false }) {
   if (mark) return <img src="/logo-mark.png" height={size} alt="" aria-hidden="true" style={{ display: 'block', width: 'auto', flexShrink: 0 }} />
