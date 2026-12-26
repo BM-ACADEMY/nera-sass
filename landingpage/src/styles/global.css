@@ -117,8 +117,8 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em; }
 .nav-links { display: flex; align-items: center; gap: 6px; }
-.nav-links a { padding: 8px 14px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 0.93rem; text-decoration: none; transition: color 0.25s, background 0.25s; }
-.nav-links a:hover { color: var(--ink); background: rgba(13, 27, 20, 0.05); }
+.nav-links > a { padding: 8px 14px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 0.93rem; text-decoration: none; transition: color 0.25s, background 0.25s; }
+.nav-links > a:hover { color: var(--ink); background: rgba(13, 27, 20, 0.05); }
 .nav-links .nav-cta { background: var(--ink); color: #fff; padding: 9px 18px; }
 .nav-links .nav-cta:hover { background: var(--accent); color: #fff; }
 @media (max-width: 640px) { .nav-links .nav-minor { display: none; } }
@@ -867,10 +867,10 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .nav-inner { padding: 12px 14px 12px 18px; }
 .brand { font-size: 1.55rem; gap: 12px; }
 .nav-links { gap: 10px; }
-.nav-links a { font-size: 1.05rem; padding: 10px 18px; }
+.nav-links > a { font-size: 1.05rem; padding: 10px 18px; }
 .nav-links .nav-cta { padding: 13px 26px; font-size: 1.05rem; }
 .hero-center { padding-top: 150px; }
-@media (max-width: 640px) { .brand { font-size: 1.25rem; } .nav-links a { font-size: 0.95rem; padding: 8px 12px; } .nav-links .nav-cta { padding: 10px 16px; } }
+@media (max-width: 640px) { .brand { font-size: 1.25rem; } .nav-links > a { font-size: 0.95rem; padding: 8px 12px; } .nav-links .nav-cta { padding: 10px 16px; } }
 
 /* ---------- flow v3 (accordion + dark card) ---------- */
 .flow2 { padding: 110px 0; background: linear-gradient(180deg, #fff, var(--bg)); }
@@ -936,7 +936,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
 .hc-rot2-word { position: absolute; left: 0; top: 0; }
 
 /* ---------- responsive pass ---------- */
-.nav-links a { white-space: nowrap; }
+.nav-links > a { white-space: nowrap; }
 @media (max-width: 960px) {
   .nav-links .nav-minor { display: none; }
   .brand { font-size: 1.35rem; }
@@ -947,7 +947,7 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
   .brand { font-size: 1.2rem; gap: 8px; }
   .brand img { width: auto; height: 28px; }
   .nav-links { gap: 4px; }
-  .nav-links a { font-size: 0.88rem; padding: 8px 10px; }
+  .nav-links > a { font-size: 0.88rem; padding: 8px 10px; }
   .nav-links .nav-cta { padding: 9px 14px; font-size: 0.88rem; }
   .hero-center { padding-top: 104px; }
   .hc-badge { font-size: 0.76rem; gap: 6px; padding-right: 10px; }
@@ -964,16 +964,53 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spa
   .flow2-card { padding: 20px 16px; border-radius: 22px; }
   .fv2-box { width: 92px; padding: 10px 6px; }
 }
-@media (max-width: 350px) { .nav-links a:not(.nav-cta):not(.nav-dash) { display: none; } }
-/* signed in on app.getnera.in: name and dashboard link; small screens drop the sign-up button for them */
-.nav-me { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.nav-hi { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 700; }
-@media (max-width: 720px) {
-  .nav-links.is-signed-in .nav-cta { display: none; }
-  .nav-links .nav-dash, .nav-links .nav-dash:hover { background: var(--ink); color: #fff; }
-  .nav-hi { max-width: 5.5em; font-size: 0.88rem; }
+@media (max-width: 350px) { .nav-links > a:not(.nav-cta) { display: none; } }
+/* Signed in on app.getnera.in: account button and its card. Small screens drop the sign-up button for them.
+   Font size and vertical padding follow .nav-cta at every width, so both have the same height. */
+.nav-account { position: relative; flex: none; }
+.nav-account-btn {
+  display: flex; align-items: center; gap: 9px; margin: 0; padding: 13px 14px 13px 9px; border: 0; border-radius: 999px;
+  background: var(--paper); box-shadow: inset 0 0 0 1px rgba(13, 27, 20, 0.14); color: var(--ink);
+  font: inherit; font-size: 1.05rem; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background 0.25s, box-shadow 0.25s;
 }
-@media (max-width: 350px) { .nav-hi { display: none; } }
+.nav-account-btn:hover, .nav-account-btn[aria-expanded=true] { background: var(--soft); box-shadow: inset 0 0 0 1px rgba(13, 27, 20, 0.26); }
+.nav-account-pic {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: -8px 0; border-radius: 50%; overflow: hidden;
+  background: var(--accent); color: #fff; font-size: 0.95rem; font-weight: 800; line-height: 1;
+}
+.nav-account-name { max-width: 8em; overflow: hidden; text-overflow: ellipsis; }
+.nav-account-btn::before { content: '\200b'; width: 0; margin-right: -9px; } /* keeps the text height when the name is hidden */
+.nav-account-arrow { flex: none; transition: transform 0.18s var(--ease); }
+.nav-account-btn[aria-expanded=true] .nav-account-arrow { transform: rotate(180deg); }
+.nav-account-card {
+  position: absolute; top: calc(100% + 10px); right: 0; width: 220px; padding: 8px; border-radius: var(--radius); transform-origin: 100% 0;
+  background: var(--paper); border: 1px solid var(--line); box-shadow: 0 30px 60px -28px rgba(8, 19, 14, 0.45);
+  animation: nav-account-in 0.18s var(--ease);
+}
+@keyframes nav-account-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+.nav-account-who { margin: 0; padding: 6px 12px 10px; font-size: 0.8rem; line-height: 1.4; color: var(--muted); }
+.nav-account-who strong { display: block; color: var(--ink); font-size: 0.98rem; overflow-wrap: anywhere; }
+.nav-account-card a {
+  display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 0 12px; border-radius: 14px;
+  color: var(--ink); font-size: 0.95rem; font-weight: 600; text-decoration: none; transition: background 0.2s;
+}
+.nav-account-card a svg { flex: none; color: var(--muted); }
+.nav-account-card a:hover { background: var(--soft); }
+.nav-account-card .is-main { margin-bottom: 4px; background: var(--ink); color: #fff; font-weight: 700; }
+.nav-account-card .is-main svg { color: inherit; }
+.nav-account-card .is-main:hover { background: var(--accent); }
+.nav-account-btn:focus-visible, .nav-account-card a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 720px) { .nav-links.is-signed-in .nav-cta { display: none; } }
+@media (max-width: 640px) {
+  .nav-account-btn { padding: 10px 12px 10px 6px; font-size: 0.95rem; }
+  .nav-account-pic { width: 32px; height: 32px; }
+}
+@media (max-width: 480px) {
+  .nav-account-btn { padding-top: 9px; padding-bottom: 9px; font-size: 0.88rem; }
+  .nav-account-name { max-width: 6em; }
+}
+@media (max-width: 479.98px) { .nav-account-name { display: none; } }
+@media (prefers-reduced-motion: reduce) { .nav-account-arrow { transition: none; } .nav-account-card { animation: none; } }
 .ap-chat { min-height: 0; } .ap-msgs { min-height: 0; }
 @media (max-width: 480px) { .fv2-box { width: 84px; } .fv2-wire { min-width: 28px; } .fv2-row { gap: 8px; } }
 
@@ -2265,8 +2302,13 @@ img.ap2-logo.tile { width: 20px; height: 20px; border-radius: 5px; }
   .has-menu .nav-inner { gap: 6px; padding-left: 10px; }
   .has-menu .brand { font-size: 1.05rem; gap: 6px; }
   .has-menu .brand img { height: 24px; }
-  .has-menu .nav-links .nav-cta, .has-menu .nav-links .nav-dash { padding: 9px 11px; font-size: 0.82rem; }
+  .has-menu .nav-links .nav-cta { padding: 9px 11px; font-size: 0.82rem; }
+  .has-menu .nav-account-btn { font-size: 0.82rem; }
   .fv-tpl-head { flex-wrap: wrap; }
 }
-@media (max-width: 480px) { .has-menu .nav-hi { display: none; } }
-@media (min-width: 1101px) and (max-width: 1340px) { .has-menu .nav-hi { display: none; } }
+/* All section links plus the account button on one line. */
+@media (min-width: 1101px) and (max-width: 1340px) {
+  .has-menu .nav-links.is-signed-in { gap: 6px; }
+  .has-menu .nav-links.is-signed-in .nav-minor { padding-left: 12px; padding-right: 12px; }
+  .has-menu .nav-account-name { max-width: 6em; }
+}

@@ -234,6 +234,71 @@ test('Brand brains', async (t) => {
     assert.strictEqual((await leadOf(1, other.lead.id)).brand_client_id, undefined, 'a fallback does not fix the brand');
   });
 
+  await t.test('Booking in a brand chat: details are saved, and the reminder and follow-up name only that brand (#700)', async () => {
+    const googleCalendar = require('../services/googleCalendar');
+    const real = { context: googleCalendar.getBookingContext, book: googleCalendar.bookMeeting };
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + 2 * 24 * 3600 * 1000));
+    const start = new Date(`${day}T11:00:00+05:30`);
+    const booked = [];
+    googleCalendar.getBookingContext = async () => ({
+      enabled: true, connected: true, working_hours: '10:00–20:00',
+      settings: { time_zone: 'Asia/Kolkata', meeting_minutes: 30, meet_enabled: true, work_days: [0, 1, 2, 3, 4, 5, 6], work_start: '10:00', work_end: '20:00' },
+    });
+    googleCalendar.bookMeeting = async (input) => {
+      booked.push(input);
+      return { booked: true, start: input.start, event_id: 'ev1', event_url: 'https://calendar.test/ev1', meet_link: 'https://meet.test/abc' };
+    };
+    try {
+      // The workspace itself is named after both brands, like the live one.
+      const { client, academyId, lead, conversation } = await seed();
+      await runAsTenant(1, () => Clients.updateOne({ id: client.id }, { $set: { name: 'BM Academy & BM TechX' } }));
+      await sys(() => Tenants.updateOne({ id: 1 }, { $set: { name: 'BM Academy & BM TechX' } }));
+
+      llmReturns({ reply: 'ok', answered_from: 'booking', in_scope: true, lead_updates: { name: 'Ravi', program: 'Python' }, meeting: { start: `${day}T11:00`, email: 'ravi@example.test', cancel: false } });
+      const ask = await inbound(1, conversation, `Python course demo on ${day} at 11 AM please`);
+      const res = await reply(1, lead.id, ask.id);
+      assert.strictEqual(res.body.sent, true, JSON.stringify(res.body));
+      assert.strictEqual(booked.length, 1);
+      assert.strictEqual(booked[0].brand, 'BM Academy');
+      const saved = await leadOf(1, lead.id);
+      assert.strictEqual(saved.brand_client_id, academyId);
+      assert.strictEqual(saved.booking_status, 'confirmed');
+      assert.strictEqual(new Date(saved.call_booked_at).getTime(), start.getTime());
+      assert.strictEqual(saved.google_meet_link, 'https://meet.test/abc');
+      assert.strictEqual(saved.email, 'ravi@example.test');
+      assert.strictEqual(saved.ai_qualification.program, 'Python');
+
+      // A TechX question later in the same chat does not move it to TechX.
+      llmReturns({ reply: 'This number is for BM Academy courses only.', answered_from: 'business_info', in_scope: true });
+      const other = await inbound(1, conversation, 'I also need a website');
+      const second = await reply(1, lead.id, other.id);
+      assert.strictEqual(second.body.brand_client_id, academyId, JSON.stringify(second.body));
+
+      openRouter.models.generateContent = async ({ contents }) => {
+        prompts.push({ user: String(contents) });
+        return { text: 'Reminder text', usage: {} };
+      };
+      prompts = [];
+      sends = [];
+      const reminder = await request(app).post('/api/demo-reminders/send').set(service(1)).send({ lead_id: lead.id, booking_time: start, reminder_minutes: 60 });
+      assert.strictEqual(reminder.body.delivered, true, JSON.stringify(reminder.body));
+      const written = prompts.length ? prompts[0].user : sends[0].body.text.body;
+      assert.ok(written.includes('BM Academy'), written);
+      assert.ok(!written.includes('BM TechX'), written);
+      if (prompts.length) assert.ok(written.includes('This call is with BM Academy only'), written);
+
+      const context = await request(app).get('/api/internal/context').query({ lead_id: lead.id }).set(service(1));
+      assert.strictEqual(context.body.business_name, 'BM Academy', JSON.stringify(context.body));
+      // No brand fixed yet: the workspace name, as before.
+      const fresh = await runAsTenant(1, async () => (await Leads.create({ name: 'New', phone: '919800000001', client_id: client.id, status: 'new' })).toObject());
+      const plain = await request(app).get('/api/internal/context').query({ lead_id: fresh.id }).set(service(1));
+      assert.strictEqual(plain.body.business_name, 'BM Academy & BM TechX');
+    } finally {
+      googleCalendar.getBookingContext = real.context;
+      googleCalendar.bookMeeting = real.book;
+    }
+  });
+
   await t.test('One brand brain (after migration 045): the keyword rule works as before', async () => {
     await sys(() => Tenants.create({ id: 3, name: 'T3', status: 'active', timezone: 'Asia/Kolkata' }));
     const { lead, conversation } = await runAsTenant(3, async () => {
