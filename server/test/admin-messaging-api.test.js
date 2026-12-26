@@ -21,10 +21,17 @@ test.before(async () => {
 });
 
 test.after(async () => { await stopTestDb(); });
-test.beforeEach(async () => { await clearCollections(); });
+test.beforeEach(async () => {
+  await clearCollections();
+  delete process.env.PLATFORM_WA_PHONE_NUMBER_ID;
+  await refreshPlatform();
+});
+
+// Reloads the "Use for admin WhatsApp" pick from the (test) database.
+const refreshPlatform = () => require('../services/tenantContext').runAsSystem(() => require('../services/platformInbox').refreshPlatformNumber(), 'test');
 
 async function setup() {
-  const { Users, Tenants, MessagingApiUsage } = require('../models');
+  const { Users, Tenants, Clients, MessagingApiUsage } = require('../models');
   const { runAsSystem, runAsTenant } = require('../services/tenantContext');
   const sys = (fn) => runAsSystem(fn, 'test');
   const user = async (fields) => (await sys(() => Users.create({ is_active: true, token_version: 0, password_hash: 'x', ...fields }))).toObject();
@@ -36,11 +43,15 @@ async function setup() {
   await runAsTenant(1, () => MessagingApiUsage.create({ month, otp: 7, notification: 3, total: 10 }));
   await runAsTenant(2, () => MessagingApiUsage.create({ month, otp: 99, notification: 0, total: 99 }));
   const as = (u) => ({ Authorization: `Bearer ${makeToken(u)}` });
-  return { founder, ops, as, month };
+  const connect = (tenantId, phoneNumberId) => runAsTenant(tenantId, () => Clients.create({ id: tenantId * 10, tenant_id: tenantId, name: `Brand ${tenantId}`, phone_number_id: phoneNumberId, whatsapp_number: `91900000000${tenantId}` }));
+  const put = (tenantId, body, user = founder) => request(app).put(`/api/admin/tenants/${tenantId}/messaging-api`).set(as(user)).send({ api_plan: 'starter', ...body });
+  const saved = async (tenantId) => (await sys(() => Tenants.findOne({ id: tenantId }).lean())).messaging_api;
+  return { founder, ops, as, month, sys, connect, put, saved };
 }
 
 test('GET messaging-api: founder sees settings and own-month usage of that workspace only', async () => {
-  const { founder, as, month } = await setup();
+  const { founder, as, month, connect } = await setup();
+  await connect(1, '111111111111111');
   let res = await request(app).get('/api/admin/tenants/1/messaging-api').set(as(founder));
   assert.strictEqual(res.status, 200, JSON.stringify(res.body));
   assert.deepStrictEqual(res.body.messaging_api, { enabled: false, approved_phone_number_ids: [], api_plan: null, api_plan_until: null, changed_at: null, changed_by: null, changed_by_name: null });
@@ -71,9 +82,10 @@ test('GET messaging-api: other staff are refused, unknown workspace is 404', asy
 });
 
 test('PUT messaging-api: switching on needs a number; switching off keeps plan and numbers', async () => {
-  const { founder, as } = await setup();
+  const { founder, as, connect } = await setup();
   const put = (body) => request(app).put('/api/admin/tenants/1/messaging-api').set(as(founder)).send(body);
   assert.strictEqual((await put({ enabled: true, approved_phone_number_ids: [] })).status, 400);
+  await connect(1, '111111111111111');
   assert.strictEqual((await put({ enabled: true, approved_phone_number_ids: ['111111111111111'], api_plan: 'scale' })).status, 200);
   const off = await put({ enabled: false, approved_phone_number_ids: ['111111111111111'], api_plan: 'scale' });
   assert.strictEqual(off.status, 200);
@@ -94,4 +106,64 @@ test('Connected WhatsApp number: listed on GET and used when switching on with n
   const on = await request(app).put('/api/admin/tenants/2/messaging-api').set(as(founder)).send({ enabled: true, approved_phone_number_ids: [], api_plan: 'starter' });
   assert.strictEqual(on.status, 200, JSON.stringify(on.body));
   assert.deepStrictEqual(on.body.messaging_api.approved_phone_number_ids, ['1423662627506348']);
+});
+
+const A = '111111111111111';
+const B = '222222222222222';
+
+test('PUT messaging-api: ops staff cannot save numbers', async () => {
+  const { ops, connect, put, saved } = await setup();
+  await connect(1, A);
+  assert.strictEqual((await put(1, { enabled: true, approved_phone_number_ids: [A] }, ops)).status, 403);
+  assert.ok(!(await saved(1)));
+});
+
+test('PUT messaging-api: another workspace\'s number, an unknown one, or a mix is refused and nothing is saved', async () => {
+  const { connect, put, saved } = await setup();
+  await connect(1, A);
+  await connect(2, B);
+  for (const ids of [[B], ['999999999999999'], [A, B]]) {
+    for (const enabled of [true, false]) {
+      const res = await put(1, { enabled, approved_phone_number_ids: ids });
+      assert.strictEqual(res.status, 400, JSON.stringify(res.body));
+      assert.strictEqual(res.body.code, 'NUMBER_NOT_IN_WORKSPACE');
+      assert.ok(!res.body.error.includes(A), 'only the wrong numbers are named');
+    }
+  }
+  assert.ok(!(await saved(1)));
+  const own = await put(1, { enabled: true, approved_phone_number_ids: [A] });
+  assert.strictEqual(own.status, 200, JSON.stringify(own.body));
+  assert.deepStrictEqual((await saved(1)).approved_phone_number_ids, [A]);
+  assert.strictEqual((await put(999, { enabled: true, approved_phone_number_ids: [A] })).status, 404);
+});
+
+test('PUT messaging-api: Afra\'s own number is refused, from the server settings or picked in WhatsApp Numbers', async () => {
+  const { sys, connect, put, saved } = await setup();
+  const { MetaWhatsappPhoneNumbers } = require('../models');
+  await connect(1, A);
+  const refused = async () => {
+    const listed = await put(1, { enabled: true, approved_phone_number_ids: [A] });
+    assert.strictEqual(listed.status, 400, JSON.stringify(listed.body));
+    assert.strictEqual(listed.body.code, 'PLATFORM_NUMBER');
+    // None listed: it is not filled in from the connected numbers either.
+    assert.strictEqual((await put(1, { enabled: true, approved_phone_number_ids: [] })).status, 400);
+    assert.ok(!(await saved(1)));
+  };
+  process.env.PLATFORM_WA_PHONE_NUMBER_ID = A;
+  await refused();
+  delete process.env.PLATFORM_WA_PHONE_NUMBER_ID;
+  await sys(() => MetaWhatsappPhoneNumbers.create({ phone_number_id: A, waba_id: 'WABA_P', platform_inbox: true }));
+  await refreshPlatform();
+  await refused();
+});
+
+test('PUT messaging-api: switching off works after the number was disconnected; switching on again does not', async () => {
+  const { sys, connect, put, saved } = await setup();
+  const { Clients } = require('../models');
+  await connect(1, A);
+  assert.strictEqual((await put(1, { enabled: true, approved_phone_number_ids: [A] })).status, 200);
+  await sys(() => Clients.updateOne({ id: 10 }, { $set: { phone_number_id: null } }));
+  assert.strictEqual((await put(1, { enabled: false, approved_phone_number_ids: [A] })).status, 200);
+  assert.strictEqual((await saved(1)).enabled, false);
+  assert.strictEqual((await put(1, { enabled: true, approved_phone_number_ids: [A] })).body.code, 'NUMBER_NOT_IN_WORKSPACE');
 });
